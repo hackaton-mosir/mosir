@@ -1,4 +1,4 @@
-import { settingTypes } from "@/src/modules/settings/registry";
+import { settingTypes } from "@/src/modules/settings";
 import { planSchema, planSections } from "./schema";
 import { compilePlan } from "./semantic";
 import { isMap, locate, mergeMaps, parseSource, type Path, type Source } from "./source";

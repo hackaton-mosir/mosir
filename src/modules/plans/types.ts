@@ -1,6 +1,6 @@
 export type WeekRule = { days: number[]; from: string; to: string };
-import type { SettingDeclaration } from "@/src/modules/settings/types";
-export type { SettingDeclaration, SettingLimits, SettingOwner, SettingType } from "@/src/modules/settings/types";
+import type { SettingDeclaration } from "@/src/modules/settings";
+export type { SettingDeclaration, SettingLimits, SettingOwner, SettingType } from "@/src/modules/settings";
 
 /** Compiled, JSON-serializable plan. Durations are numeric, all setting bindings are bare keys. */
 export type FacilityModel = {

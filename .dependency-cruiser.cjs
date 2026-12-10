@@ -3,7 +3,7 @@ const moduleGraph = {
   pricing: [],
   calendar: [],
   settings: [],
-  plans: [],
+  plans: ["settings"],
   booking: ["pricing", "calendar", "settings", "plans"],
   payments: [],
   access: [],
