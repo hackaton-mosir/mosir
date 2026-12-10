@@ -1,0 +1,22 @@
+import { onCredentialsRejected, onBatteryReported, onDeviceOffline, onDeviceOnline, checkOffline } from "./alerts";
+import { evaluateFacilityLights, onReservationChanged } from "./lights";
+export { ackAlert, resolveAlert, checkOffline, onCredentialsRejected, onBatteryReported, onDeviceOffline, onDeviceOnline } from "./alerts";
+export { onScheduleChanged, onReservationChanged, evaluateFacilityLights } from "./lights";
+export { overview, feed } from "./queries";
+export { describeEvent } from "./domain/events";
+export { setScheduleProvider, setReservationFacilityProvider, setCurrentAndNextProvider } from "./ports";
+export type { ScheduleProvider, ReservationFacilityProvider, CurrentAndNextProvider, CurrentAndNext } from "./ports";
+export const dispatchModule = {
+  name: "dispatch",
+  events: {
+    "credentials.rejected": onCredentialsRejected,
+    "device.battery_reported": onBatteryReported,
+    "device.offline": onDeviceOffline,
+    "device.online": onDeviceOnline,
+    "reservation.confirmed": onReservationChanged,
+    "reservation.cancelled": onReservationChanged,
+    "reservation.conflicted": onReservationChanged,
+    "occurrence.rebooked": onReservationChanged,
+  },
+  jobs: { "dispatch.evaluate_lights": evaluateFacilityLights, "dispatch.check_offline": checkOffline },
+};

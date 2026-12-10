@@ -1,13 +1,17 @@
 import { getEnv } from "@/src/core/env";
 import { installModules, registerModule } from "@/src/core/modules";
 import {
-  bookingModule, manageTokenFor, reservationContact, setConfirmationStep,
+  bookingModule, confirmedSchedule, currentAndNext, manageTokenFor, reservationContact,
+  reservationFacilityId, setConfirmationStep,
   setPaymentStatusProvider, setTicketProvider as setBookingTicketProvider,
 } from "@/src/modules/booking";
 import { calendarModule, setCalendarPricing } from "@/src/modules/calendar";
 import { quoteFor } from "@/src/modules/pricing";
 import { confirmationStep, paymentStatus, paymentsModule } from "@/src/modules/payments";
 import { accessModule, ticket } from "@/src/modules/access";
+import {
+  dispatchModule, setCurrentAndNextProvider, setReservationFacilityProvider, setScheduleProvider,
+} from "@/src/modules/dispatch";
 import {
   notifyModule, setManageTokenProvider, setReservationContactProvider, setTicketProvider as setNotifyTicketProvider,
 } from "@/src/modules/notify";
@@ -18,13 +22,14 @@ export type { ModuleRegistration } from "@/src/core/modules";
 /**
  * Jedyne miejsce, które zna wszystkie moduły (docs/plan-pracy.md sekcja 2.4).
  * Kolejność rejestracji to kolejność handlerów dla zdarzeń obsługiwanych przez kilka modułów:
- * reservation.confirmed → access (grant, PIN) przed notify (bilet).
+ * reservation.confirmed → access (grant, PIN) przed notify (bilet), potem dispatch (światło).
  */
 registerModule(calendarModule);
 registerModule(bookingModule);
 registerModule(paymentsModule);
 registerModule(accessModule);
 registerModule(notifyModule);
+registerModule(dispatchModule);
 
 // Porty: moduły niżej w grafie nie importują modułów wyżej.
 setCalendarPricing((model, values, period) => {
@@ -47,6 +52,10 @@ setReservationContactProvider(async (db, reservationId) => {
       .map((o) => ({ start: o.startsAt.toISOString(), end: o.endsAt.toISOString() })),
   };
 });
+
+setScheduleProvider(confirmedSchedule);
+setReservationFacilityProvider(reservationFacilityId);
+setCurrentAndNextProvider((db, facilityId, now) => currentAndNext(db, facilityId, now));
 
 /** Wołane w adapterze HTTP i w workerze. Nie otwiera połączenia z bazą. */
 export function bootstrap(): void {
