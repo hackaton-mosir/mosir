@@ -1,32 +1,62 @@
 import { Suspense } from "react";
-import { PortalLoading } from "../_loading";
 import Link from "next/link";
+import { CalendarClock, SearchX } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { AppBar } from "@/components/portal/app-bar/AppBar";
 import { BottomNav } from "@/components/portal/bottom-nav/BottomNav";
+import { ListingCard } from "@/components/portal/listing-card/ListingCard";
 import { PortalShell } from "@/components/portal/portal-shell/PortalShell";
-import { searchListings, type SearchFilters } from "@/lib/portal";
+import { SearchToolbar } from "@/components/portal/search/SearchToolbar";
+import { readSearchFilters, searchSummary } from "@/components/portal/search/query";
+import { CTA_SECONDARY_CLASS } from "@/components/portal/ui";
+import { formatDateRange, formatPrice } from "@/lib/format";
+import { DEMO_WEEK_START, searchListings } from "@/lib/portal";
+import type { Listing } from "@/lib/portal/types";
+import SearchLoading from "./loading";
 
 export default function SearchPage(props: PageProps<"/szukaj">) {
-  return <Suspense fallback={<PortalLoading title="Szukaj" />}><SearchContent {...props} /></Suspense>;
+  return <Suspense fallback={<SearchLoading />}><SearchContent {...props} /></Suspense>;
 }
 
 async function SearchContent({ searchParams }: PageProps<"/szukaj">) {
-  const params = await searchParams;
-  const single = (key: string) => typeof params[key] === "string" ? params[key] as string : undefined;
-  const sort = single("sort");
-  const filters: SearchFilters = {
-    query: single("q"), dateFrom: single("date_from"), timeFrom: single("time_from"),
-    type: single("type"), discipline: single("discipline"),
-    distanceKm: single("distance_km") ? Number(single("distance_km")) : undefined,
-    priceMax: single("price_max") ? Number(single("price_max")) : undefined,
-    sort: sort === "cheapest" || sort === "earliest" ? sort : "nearest_free",
-  };
+  const filters = readSearchFilters(await searchParams);
   const { listings, total } = await searchListings(filters);
+  const alternative = total === 0 ? (await searchListings({ sort: "earliest" })).listings[0] : undefined;
+  const summary = searchSummary(filters);
   return (
-    <PortalShell header={<AppBar title="Szukaj" backHref="/" />} footer={<BottomNav />}>
-      <h2 className="mk-heading text-xl">Wolne terminy</h2>
-      <p>TODO(screen-agent): filtry i lista wyników. Znaleziono: {total}.</p>
-      {listings.map((listing) => <Link className="flex min-h-11 items-center underline" key={listing.slug} href={`/o/${listing.slug}`}>{listing.title}</Link>)}
+    <PortalShell header={<AppBar title="Wyniki" backHref="/" />} footer={<BottomNav />}>
+      <div className="flex flex-col gap-3">
+        <h2 className="mk-heading text-[32px]">Wolne terminy</h2>
+        <p className="flex min-h-12 items-center gap-2 rounded-xl bg-secondary px-4 py-3 text-sm font-medium wrap-anywhere">
+          <CalendarClock className="size-5 shrink-0" aria-hidden /> {summary}
+        </p>
+        <SearchToolbar filters={filters} weekStart={DEMO_WEEK_START} />
+        <p className="text-sm text-muted-foreground" aria-live="polite"><strong className="text-foreground">{total}</strong> · wyniki z wolnym terminem</p>
+      </div>
+      {listings.length > 0 ? (
+        <ul className="grid min-w-0 gap-4 sm:grid-cols-2">
+          {listings.map((listing) => <li key={listing.slug} className="min-w-0"><ListingCard listing={listing} className="h-full" /></li>)}
+        </ul>
+      ) : <EmptyResults summary={summary} alternative={alternative} />}
     </PortalShell>
+  );
+}
+
+function EmptyResults({ summary, alternative }: { readonly summary: string; readonly alternative?: Listing }) {
+  const slot = alternative?.nextFree[0];
+  return (
+    <section className="mx-auto flex w-full max-w-md flex-col items-center gap-4 py-6 text-center" aria-labelledby="empty-heading">
+      <span className="flex size-20 items-center justify-center rounded-full bg-secondary"><SearchX className="size-9 text-muted-foreground" aria-hidden /></span>
+      <h2 id="empty-heading" className="mk-heading text-2xl">Brak wolnych terminów dla tych filtrów</h2>
+      <p className="text-sm leading-relaxed text-muted-foreground wrap-anywhere">Nie znaleźliśmy terminu spełniającego warunki: {summary}. Zmień dzień, cenę lub typ obiektu.</p>
+      {alternative && slot && <div className="flex w-full flex-col gap-2 rounded-xl border border-border p-4 text-left">
+        <span className="text-xs font-semibold tracking-wide text-slot-free uppercase">Najbliższy wolny poza filtrami</span>
+        <h3 className="mk-heading text-lg">{alternative.title}</h3>
+        <p className="text-sm">{formatDateRange(slot.start, slot.end)}</p>
+        <p className="text-sm text-muted-foreground">{formatPrice(slot.priceGrosze / 100)} za termin</p>
+        <Button asChild variant="secondary" className="mt-1 h-12 w-full"><Link href={`/o/${alternative.slug}/rezerwuj?${new URLSearchParams({ start: slot.start })}`}>Wybierz ten termin</Link></Button>
+      </div>}
+      <Button asChild variant="outline" className={CTA_SECONDARY_CLASS}><Link href="/szukaj">Poluzuj filtry</Link></Button>
+    </section>
   );
 }
