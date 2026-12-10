@@ -1,6 +1,7 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { resolve } from "node:path";
 import { loadPlan } from "./loader";
+import { plansDirectory, readPlanTemplates } from "./templates";
 import type { FacilityModel, PlanError } from "./types";
 
 export class DemoPlanError extends Error {
@@ -16,13 +17,9 @@ export class DemoPlanError extends Error {
  * the directory as a module and break `next build`. npm scripts, Vitest and Docker all run from
  * the repo root; PLANS_DIR overrides it.
  */
-export function loadDemoPlans(plansDirectory = process.env.PLANS_DIR ?? resolve(process.cwd(), "plans")): Record<string, FacilityModel> {
-  const templatesDirectory = resolve(plansDirectory, "templates");
-  const demoDirectory = resolve(plansDirectory, "demo");
-  const templates: Record<string, string> = {};
-  for (const file of readdirSync(templatesDirectory).filter((file) => file.endsWith(".yaml")).sort()) {
-    templates[file.slice(0, -5)] = readFileSync(resolve(templatesDirectory, file), "utf8");
-  }
+export function loadDemoPlans(directory = plansDirectory()): Record<string, FacilityModel> {
+  const demoDirectory = resolve(directory, "demo");
+  const templates = readPlanTemplates(directory);
   const models: Record<string, FacilityModel> = {};
   for (const file of readdirSync(demoDirectory).filter((file) => file.endsWith(".yaml")).sort()) {
     const result = loadPlan(readFileSync(resolve(demoDirectory, file), "utf8"), { templates });

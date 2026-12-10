@@ -7,3 +7,6 @@ export { getFacilityById, getFacilityBySlug, listFacilities } from "./repo";
 export type { FacilityRecord } from "./repo";
 export { publishPlan } from "./publish";
 export type { PublishPlanInput } from "./publish";
+export { readPlanTemplates } from "./templates";
+export { changedSections, checkPlanDraft, planDictionary, planVersions, summarizePlan, templateOf } from "./editor";
+export type { PlanDraftCheck } from "./editor";

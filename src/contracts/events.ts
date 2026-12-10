@@ -7,6 +7,7 @@ type DeviceEvent = { deviceId: string };
 type AlertEvent = { alertId: string; type: string; deviceId: string };
 export interface EventMap {
   "settings.changed": { key: string; version: number; owner: "school" | "operator" };
+  "plan.published": { planVersionId: string; number: number; changedSections: string[] };
   "calendar.conflict_detected": { occurrenceIds: string[]; blockKey: string; note: string };
   "reservation.held": { reservationId: string; type: "single" | "recurring"; occurrences: EventOccurrence[]; holdExpiresAt: string; amount: number };
   "reservation.confirmed": { reservationId: string; occurrences: EventOccurrence[] };

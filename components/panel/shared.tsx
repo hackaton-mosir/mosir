@@ -170,7 +170,7 @@ export function FacilityNav({
   active,
 }: {
   id: string;
-  active: "ustawienia" | "rezerwacje" | "zdarzenia";
+  active: "ustawienia" | "rezerwacje" | "zdarzenia" | "plan";
 }) {
   return (
     <nav
@@ -182,6 +182,7 @@ export function FacilityNav({
           ["ustawienia", "Ustawienia"],
           ["rezerwacje", "Rezerwacje"],
           ["zdarzenia", "Dziennik zdarzeń"],
+          ["plan", "Plan obiektu (DSL)"],
         ] as const
       ).map(([key, label]) => (
         <Link
