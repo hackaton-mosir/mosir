@@ -1,3 +1,4 @@
+import { settingTypes } from "@/src/modules/settings/registry";
 import { planSchema, planSections } from "./schema";
 import { compilePlan } from "./semantic";
 import { isMap, locate, mergeMaps, parseSource, type Path, type Source } from "./source";
@@ -49,6 +50,17 @@ export function loadPlan(yamlSource: string, { templates, settingKeys }: LoadPla
     }
     return { ok: false, errors };
   }
+  for (const [key, declaration] of Object.entries(parsed.data.settings)) {
+    const limits = { granularity: parsed.data.calendar.granularity, ...declaration.limits,
+      ...(declaration.min === undefined ? {} : { min: declaration.min }),
+      ...(declaration.max === undefined ? {} : { max: declaration.max }) };
+    const checked = settingTypes[declaration.type].validate(declaration.default, limits);
+    if (!checked.success) for (const issue of checked.error.issues) {
+      report("invalid_value", ["settings", key, "default", ...issue.path.filter((v): v is string | number => typeof v === "string" || typeof v === "number")],
+        `Nieprawidłowa wartość ustawienia \`${key}\`: ${issue.message}`);
+    }
+  }
+  if (errors.length) return { ok: false, errors };
   const model = compilePlan(parsed.data, report, settingKeys);
   return errors.length ? { ok: false, errors } : { ok: true, model };
 }

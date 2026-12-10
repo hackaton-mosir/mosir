@@ -10,7 +10,7 @@ export const duration = z.union([nonnegative, z.string().regex(/^\d+(m|h|d)$/)])
 const time = z.string().refine((v) => isLocalTime(v) || v === "24:00", "Nieprawidłowa godzina");
 export const weekRuleSchema = z.object({
   days: z.array(z.number().int().min(1).max(7)).min(1), from: time, to: time,
-}).strict().refine((v) => timeToMinutes(v.from) < timeToMinutes(v.to), "Koniec musi być po początku");
+}).strict().refine((v) => !(isLocalTime(v.from) || v.from === "24:00") || !(isLocalTime(v.to) || v.to === "24:00") || timeToMinutes(v.from) < timeToMinutes(v.to), "Koniec musi być po początku");
 const reference = z.string().regex(/^settings\.[\w-]+$/);
 const settingSchema = z.object({
   type: z.enum(["weekly_schedule", "date_blocks", "date_list", "price_table", "duration"]),

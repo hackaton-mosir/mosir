@@ -48,7 +48,7 @@ describe("plan loader U-L1–U-L6", () => {
   });
   it("requires a price table and detects ambiguous implicit bindings", () => {
     const source = validPlan.replace("pricing: { table: settings.cennik }", "pricing: {}");
-    error(source.replace("type: price_table", "type: date_blocks"), "missing_setting", "pricing:");
+    error(source.replace(/  cennik:\n[\s\S]*?(?=  hold:)/, ""), "missing_setting", "pricing:");
     error(source.replace("  hold: { type: duration", "  drugi_cennik: { type: price_table, owner: operator, label: Drugi, default: [] }\n  hold: { type: duration"), "ambiguous_binding");
   });
   it("resolves setting references and checks their type", () => {
@@ -89,5 +89,19 @@ describe("plan loader U-L1–U-L6", () => {
     expect(result).toMatchObject({ ok: false, errors: [{ code: "unknown_template" }] });
     error("[]", "invalid_value");
     error("x: *absent", "yaml_syntax");
+  });
+});
+
+describe("plan default validation", () => {
+  it("rejects malformed or overlapping defaults with their YAML location", () => {
+    error(validPlan.replace("price_per_hour: 12000", "price_per_hour: -1"), "invalid_value", "price_per_hour: -1");
+    error(validPlan.replace('from: "08:00"', 'from: "99:00"'), "invalid_value");
+    error(validPlan.replace('from: "16:00"', 'from: "29:00"'), "invalid_value");
+  });
+  it("applies duration declaration limits to the referenced hold", () => {
+    error(validPlan.replace("default: 15 }", "default: 45, min: 5, max: 30 }"), "invalid_value", "default: 45");
+  });
+  it("infers an unambiguous price-table binding", () => {
+    expect(load(validPlan.replace("pricing: { table: settings.cennik }", "pricing: {}")).ok).toBe(true);
   });
 });

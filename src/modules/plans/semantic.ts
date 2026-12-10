@@ -8,7 +8,7 @@ export function compilePlan(plan: ParsedPlan, report: Report, settingKeys: reado
     key, type: declaration.type, owner: declaration.owner, label: declaration.label, help: declaration.help,
     limits: { ...declaration.limits, ...(declaration.min === undefined ? {} : { min: declaration.min }),
       ...(declaration.max === undefined ? {} : { max: declaration.max }) }, default: declaration.default,
-  }]));
+  } as SettingDeclaration]));
   function bind(ref: string | undefined, type: SettingType, path: Path): string | undefined {
     if (!ref) {
       const candidates = Object.keys(settings).filter((key) => settings[key].type === type);

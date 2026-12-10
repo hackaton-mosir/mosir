@@ -1,16 +1,6 @@
 export type WeekRule = { days: number[]; from: string; to: string };
-export type SettingType = "weekly_schedule" | "date_blocks" | "date_list" | "price_table" | "duration";
-export type SettingOwner = "school" | "operator";
-export type SettingLimits = { min?: number; max?: number; granularity?: number };
-export type SettingDeclaration = {
-  key: string;
-  type: SettingType;
-  owner: SettingOwner;
-  label: string;
-  help: string;
-  limits: SettingLimits;
-  default: unknown;
-};
+import type { SettingDeclaration } from "@/src/modules/settings/types";
+export type { SettingDeclaration, SettingLimits, SettingOwner, SettingType } from "@/src/modules/settings/types";
 
 /** Compiled, JSON-serializable plan. Durations are numeric, all setting bindings are bare keys. */
 export type FacilityModel = {
