@@ -7,7 +7,7 @@ import { advance, wallNowMs } from "@/src/core/clock";
 import { newId } from "@/src/core/ids";
 import { getEnv } from "@/src/core/env";
 import { devMailbox, engineClock, eventLog, job, payment, planVersion, reservation } from "@/src/db/schema";
-import { DevInboxTransport, rememberManageToken, setReservationContactProvider, setTicketProvider, type ReservationContact, type Ticket } from "@/src/modules/notify";
+import { DevInboxTransport, setManageTokenProvider, setReservationContactProvider, setTicketProvider, type ReservationContact, type Ticket } from "@/src/modules/notify";
 import { setupTestDb, truncateAll } from "./helpers/db";
 import { createFacility } from "./helpers/fixtures";
 
@@ -26,13 +26,13 @@ beforeEach(async () => {
   ticket = { pin: "927463", windows: [{ from: "2026-12-15T18:55:00.000Z", to: "2026-12-15T20:05:00.000Z" }], entryPath: ["Brama — wpisz PIN", "Zaplecze sanitarne — wpisz PIN"] };
   setReservationContactProvider(async () => contact);
   setTicketProvider(async () => ticket);
-  await withCtx({ db, now: base }, (ctx) => rememberManageToken(ctx, reservationId, "private-customer-key"));
+  setManageTokenProvider(async () => "private-customer-key");
 });
 it("I-N1: renders the PIN only in the inbox and never persists it in events or job payloads", async () => {
   await withCtx({ db, now: base }, (ctx) => ctx.emit("reservation.confirmed", { reservationId, occurrences: [occurrence] }));
   const jobs = await db.select().from(job);
   expect(jobs.filter((entry) => entry.payload.kind === "reminder")).toMatchObject([{ runAt: new Date("2026-12-15T17:00:00Z") }]);
-  expect(await runDueJobs(base, { db })).toBe(2);
+  expect(await runDueJobs(base, { db })).toBe(1);
   const messages = await db.select().from(devMailbox);
   expect(messages).toHaveLength(1);
   expect(messages[0]).toMatchObject({ to: "customer@example.org" });
@@ -44,6 +44,7 @@ it("I-N1: renders the PIN only in the inbox and never persists it in events or j
   const payloads = JSON.stringify((await db.select().from(job)).map((record) => record.payload));
   for (const data of [events, payloads]) { expect(data).not.toContain("927463"); expect(data).not.toContain("customer@example.org"); }
   expect(events).not.toContain("private-customer-key");
+  expect(payloads).not.toContain("private-customer-key");
   // Providers and events can serialize the same ISO instant with different precision.
   contact!.occurrences[0] = { start: "2026-12-15T19:00:00Z", end: "2026-12-15T20:00:00Z" };
   await advance(61, db);
@@ -59,7 +60,7 @@ it.each([null, ""])("skips anonymised/missing email (%s) when sending", async (e
   await withCtx({ db, now: base }, (ctx) => ctx.emit("reservation.confirmed", { reservationId, occurrences: [occurrence] }));
   await runDueJobs(base, { db });
   expect(await db.select().from(devMailbox)).toHaveLength(0);
-  expect((await db.select().from(job)).filter((entry) => entry.status === "done")).toHaveLength(2);
+  expect((await db.select().from(job)).filter((entry) => entry.status === "done")).toHaveLength(1);
 });
 it("skips missing reservation and revoked tickets at send time", async () => {
   contact = null;
@@ -108,8 +109,8 @@ it("rebooking replaces the old reminder and queues a fresh ticket and reminder",
   expect(jobs.filter((entry) => entry.payload.kind === "reminder" && entry.status === "cancelled")).toHaveLength(1);
   expect(jobs.filter((entry) => entry.payload.kind === "ticket")).toHaveLength(2);
 });
-it("requires the internal hold-time token instead of silently sending an unusable manage link", async () => {
-  await db.delete(job);
+it("retries instead of sending an unusable manage link when the token can't be resolved", async () => {
+  setManageTokenProvider(async () => null);
   await withCtx({ db, now: base }, (ctx) => ctx.emit("reservation.expired", { reservationId, reason: "no_payment" }));
   await runDueJobs(base, { db });
   expect(await db.select().from(devMailbox)).toHaveLength(0);
