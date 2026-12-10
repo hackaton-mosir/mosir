@@ -1,0 +1,92 @@
+# Hala sportowa.
+# Lekcje, wydarzenia, godziny, ceny, kody i światło działają same (z CMS-u).
+
+spaces:
+  hala:
+    slot: 90m
+    parts: 3
+    devices: [furtka, drzwi, swiatlo]
+    sell:
+      residents: {}
+      clubs: { recurring: true, payment: invoice }
+
+devices:
+  furtka:  { type: lock,  driver: ttlock, open: remote }
+  drzwi:   { type: lock,  driver: nuki,   open: code }
+  swiatlo: { type: light, driver: shelly }
+
+payment: przelewy24
+
+webhooks:
+  sprzatanie:
+    request: POST https://api.czystosc.pl/zlecenia
+    headers:
+      Authorization: "Bearer {{ secrets.czystosc_token }}"
+    body:
+      adres: "{{ facility.address }}"
+      od: "{{ booking.end }}"
+      minut: 30
+    response:
+      numer: text
+
+rules:
+  - name: Sprzątanie co 3 rezerwacje
+    when: booking.ended
+    if: space.bookings_today % 3 == 0
+    do:
+      - block: hala
+        for: 30m
+        reason: Sprzątanie
+      - send: sprzatanie
+      - notify: admin
+        text: "Zamówiono sprzątanie hali, zlecenie nr {{ webhooks.sprzatanie.numer }}."
+
+  - name: Mieszkaniec najwyżej 2 razy dziennie
+    when: booking.requested
+    if: customer.group == residents and customer.bookings_today >= 2
+    do:
+      - reject: Możesz mieć najwyżej 2 rezerwacje dziennie.
+
+  - name: Weekend drożej, last minute taniej
+    when: booking.pricing
+    do:
+      - choose:
+          - if: booking.starts_in < 3h
+            do:
+              - set: { price: price * 0.7 }
+          - if: booking.weekday in [sat, sun]
+            do:
+              - set: { price: price * 1.2 }
+
+  - name: Furtka otwarta podczas wydarzeń szkolnych
+    when: schedules.school_events.started
+    do:
+      - hold_open: furtka
+
+  - name: Furtka zamknięta po wydarzeniu
+    when: schedules.school_events.ended
+    do:
+      - lock: furtka
+
+messages:
+  ticket:
+    subject: "Bilet: {{ facility.name }}, {{ booking.start | date }}"
+    body: |
+      Cześć {{ customer.name }}!
+
+      {{ booking.start | date }}, {{ booking.start | time }}–{{ booking.end | time }}
+      {% if booking.part %}Masz {{ booking.part }} hali.{% endif %}
+
+      1. Furtkę od boiska otworzysz przyciskiem:
+      {{ @button("Otwórz furtkę", links.open) }}
+
+      2. Drzwi hali otworzysz kodem:
+      {{ @code(ticket.code) }}
+
+      {{ @photo(wejscie) }}
+      {{ @map }}
+      {{ @calendar }}
+
+      {% if booking.recurring %}Twoje terminy:
+      {{ @dates }}{% endif %}
+      {{ @button("Odwołaj rezerwację", links.cancel) }}

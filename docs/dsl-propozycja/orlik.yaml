@@ -1,0 +1,66 @@
+# Orlik samoobsługowy.
+# Gra za darmo z limitem tygodniowym, turnieje płatne po akceptacji, mecze ligi blokują boisko.
+
+spaces:
+  boisko:
+    slot: 60m
+    season: 1 apr - 31 oct
+    closed_during: [liga]
+    devices: [brama, reflektory]
+    sell:
+      residents: { payment: free }
+      organizers: { slot: 4h, approval: true }
+
+devices:
+  brama:      { type: lock,  driver: ttlock,     open: code }
+  reflektory: { type: light, driver: relay-http, only: dark }
+
+payment: przelewy24
+
+extra_schedules:
+  liga: { label: Mecze ligi szkolnej }
+
+extra_fields:
+  weekly_limit: { type: number, default: 2, label: Darmowe rezerwacje na tydzień }
+
+webhooks:
+  pogoda:
+    receive:
+      level: number
+      from: datetime
+      to: datetime
+
+rules:
+  - name: Limit darmowego grania
+    when: booking.requested
+    if: customer.group == residents and customer.bookings_this_week >= fields.weekly_limit
+    do:
+      - reject: "Wykorzystałeś limit {{ fields.weekly_limit }} darmowych rezerwacji w tym tygodniu."
+
+  - name: Brama otwarta na mecz ligi
+    when: schedules.liga.started
+    do:
+      - hold_open: brama
+      - turn_on: reflektory
+
+  - name: Brama zamknięta po meczu
+    when: schedules.liga.ended
+    do:
+      - lock: brama
+
+  - name: Burza
+    when: webhooks.pogoda.received
+    if: event.level >= 2
+    do:
+      - close: boisko
+        from: event.from
+        until: event.to
+        reason: Ostrzeżenie przed burzą.
+
+messages:
+  cancelled:
+    subject: "Odwołane: {{ facility.name }}, {{ booking.start | date }}"
+    body: |
+      {{ reason }}
+      {% if booking.price > 0 %}{{ booking.price | money }} wróci na Twoje konto.{% endif %}
+      {{ @button("Wybierz inny termin", links.rebook) }}

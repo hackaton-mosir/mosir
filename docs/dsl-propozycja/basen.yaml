@@ -1,0 +1,81 @@
+# Basen szkolny.
+# Mieszkańcy kupują miejsce na torze, kluby cały tor. Bez ratownika basen jest zamknięty.
+
+spaces:
+  basen:
+    slot: 60m
+    parts: 6                       # tory
+    open_during: [ratownicy]       # tylko gdy jest ratownik
+    devices: [kolowrot, szafki]
+    sell:
+      residents:
+        places: 8                  # 8 osób na torze
+        ask:
+          age: { type: number, label: Wiek }
+          with_guardian: { type: toggle, label: Z opiekunem }
+      clubs:
+        only_parts: [1, 2]
+        recurring: true
+        payment: invoice
+
+devices:
+  kolowrot: { type: turnstile, driver: gunnebo, open: qr }
+  szafki:   { type: locker,    driver: metra }
+
+payment: payu
+
+extra_schedules:
+  ratownicy: { label: Dyżury ratowników }
+
+webhooks:
+  karta_miejska:                   # kołowrót czyta QR z miejskiego systemu biletowego
+    curl: |
+      curl -X POST https://bilety.lublin.eu/api/v2/passes
+        -H "X-Api-Key: {{ secrets.karta_miejska_key }}"
+        -d '{"email": "{{ customer.email }}", "valid_from": "{{ booking.start }}", "valid_to": "{{ booking.end }}"}'
+    response:
+      qr: text
+    timeout: 5s
+
+rules:
+  - name: Bilet z karty miejskiej
+    when: booking.confirmed
+    do:
+      - send: karta_miejska
+      - set: { ticket.code: webhooks.karta_miejska.qr }
+
+  - name: Dzieci do 13 lat tylko z opiekunem
+    when: booking.requested
+    if: booking.answers.age < 13 and not booking.answers.with_guardian
+    do:
+      - reject: Dzieci poniżej 13 lat wchodzą tylko z opiekunem.
+
+  - name: Ratownik zszedł z dyżuru, a basen jest zajęty
+    when: schedules.ratownicy.ended
+    if: space.is_booked
+    do:
+      - alert: dispatcher
+        text: Na basenie są ludzie, a dyżur ratownika się skończył.
+
+  - name: Złe badanie wody
+    when: "button: Zły wynik badania wody"
+    do:
+      - close: basen
+        until: tomorrow
+        reason: Wyniki badania wody nie pozwalają otworzyć basenu.
+      - alert: dispatcher
+        text: Basen zamknięty po badaniu wody.
+
+messages:
+  ticket:
+    subject: "Basen {{ booking.start | date }}, {{ booking.start | time }}"
+    body: |
+      Cześć {{ customer.name }}!
+
+      Pokaż ten kod przy kołowrocie:
+      {{ @qr(ticket.code) }}
+      {{ @wallet }}
+
+      Szafkę dostaniesz automatycznie przy wejściu.
+      {% if booking.answers.age < 13 %}Pamiętaj o opiekunie.{% endif %}
+      {{ @calendar }}
