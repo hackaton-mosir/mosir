@@ -1,0 +1,37 @@
+import { z } from "zod";
+import { IdSchema, IntervalShape, ServerTimeShape, UtcInstantSchema } from "./common";
+
+export const DeviceStateShape = {
+  id: IdSchema, name: z.string(), online: z.boolean(), locked: z.boolean().optional(),
+  batteryPct: z.number().min(0).max(100).optional(),
+};
+const DispatchReservationSchema = z.object({ shortCode: z.string(), ...IntervalShape });
+export const DispatchOverviewSchema = z.object({
+  ...ServerTimeShape,
+  facilities: z.array(z.object({
+    slug: IdSchema, name: z.string(), light: z.enum(["on", "off"]).nullable(),
+    current: DispatchReservationSchema.optional(), next: DispatchReservationSchema.optional(),
+    devices: z.array(z.object(DeviceStateShape)),
+  })),
+  alerts: z.array(z.object({
+    id: IdSchema, type: z.enum(["BRUTE_FORCE", "LOW_BATTERY", "OFFLINE"]),
+    severity: z.enum(["warning", "error"]), facilitySlug: IdSchema, deviceName: z.string(),
+    openedAt: UtcInstantSchema, status: z.enum(["open", "acknowledged"]),
+  })),
+  intercomCalls: z.array(z.object({ id: IdSchema, facilitySlug: IdSchema, at: UtcInstantSchema })),
+});
+export const DispatchFeedQuerySchema = z.object({ since: UtcInstantSchema.optional() }).strict();
+export const FeedEventSchema = z.object({
+  id: IdSchema, at: UtcInstantSchema, type: z.string(),
+  severity: z.enum(["info", "success", "warning", "error"]), text: z.string(),
+});
+export const DispatchFeedResponseSchema = z.object({
+  ...ServerTimeShape, events: z.array(FeedEventSchema),
+});
+export const UnlockRequestSchema = z.object({ reason: z.string().trim().min(1) }).strict();
+// Unlock returns HTTP 204 and therefore has no JSON response schema.
+export type DispatchOverview = z.infer<typeof DispatchOverviewSchema>;
+export type DispatchFeedQuery = z.infer<typeof DispatchFeedQuerySchema>;
+export type FeedEvent = z.infer<typeof FeedEventSchema>;
+export type DispatchFeedResponse = z.infer<typeof DispatchFeedResponseSchema>;
+export type UnlockRequest = z.infer<typeof UnlockRequestSchema>;
