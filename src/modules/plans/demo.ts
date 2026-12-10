@@ -7,7 +7,7 @@ import type { FacilityModel, PlanError } from "./types";
 
 export class DemoPlanError extends Error {
   constructor(public readonly file: string, public readonly errors: PlanError[]) {
-    super(`Nieprawidłowy plan ${file}: ${errors.map((error) => `${error.file ?? file}:${error.line}:${error.column} ${error.message}`).join("; ")}`);
+    super(`Nieprawidłowy plan ${file}: ${errors.map((error) => `${file}:${error.line}:${error.column} ${error.message}`).join("; ")}`);
     this.name = "DemoPlanError";
   }
 }

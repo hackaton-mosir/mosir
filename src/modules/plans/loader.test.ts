@@ -58,6 +58,42 @@ extra_fields:
     expect(m.resources.map((r) => r.name)).toEqual(["boisko-1", "boisko-2", "boisko-3"]);
   });
 
+  it("names resources the way the portal shows them: whole space, places, numbered parts", () => {
+    const unlabeled = validPlan.replace("    label: Całe boisko\n", "");
+    expect(model(unlabeled).resources).toEqual([{ name: "boisko", capacityLabel: "Boisko" }]);
+    expect(model(unlabeled.replace("    slot: 60m", "    slot: 60m\n    places: 12")).resources).toEqual([{ name: "boisko", capacityLabel: "12 miejsc" }]);
+    expect(model(validPlan.replace("    slot: 60m", "    slot: 60m\n    parts: 2\n    places: 8")).resources[1])
+      .toEqual({ name: "boisko-2", capacityLabel: "Całe boisko: część 2 z 2, 8 miejsc" });
+    expect(model(unlabeled.replace("    slot: 60m", "    slot: 60m\n    parts: 2")).resources[0])
+      .toEqual({ name: "boisko-1", capacityLabel: "Boisko: część 1 z 2" });
+  });
+
+  it("tells the customer how to pass each entry, depending on how its device opens", () => {
+    const m = model(`spaces:
+  hala:
+    slot: 60m
+    devices: [kolowrot, drzwi_glowne, drzwi_sali, szafki, czujnik]
+devices:
+  kolowrot:     { type: turnstile, driver: gunnebo, accepts: qr }
+  drzwi_glowne: { type: lock, driver: sim, accepts: pin }
+  drzwi_sali:   { type: lock, driver: shelly }
+  szafki:       { type: locker, driver: metra }
+  czujnik:      { type: sensor, driver: sim }
+`);
+    expect(m.access.paths[0]).toEqual({ name: "default", points: ["kolowrot", "drzwi_glowne", "drzwi_sali"], label: [
+      "Kolowrot: przyłóż kod QR z biletu.", "Drzwi glowne: wpisz PIN z biletu.", "Drzwi sali: otwórz przyciskiem z wiadomości.",
+    ] });
+    // Lockers and sensors have no simulator counterpart yet: they stay in the plan, not in the access setup.
+    expect(m.access.devices.map((d) => [d.name, d.kind])).toEqual([["kolowrot", "lock"], ["drzwi_glowne", "lock"], ["drzwi_sali", "lock"]]);
+    expect(m.lighting).toBeUndefined();
+  });
+
+  it("stores a duration field as a duration setting, other fields as numbers", () => {
+    const m = model(`${validPlan}extra_fields:\n  przerwa: { type: duration, default: 30m, label: Przerwa }\n  oplata: { type: money, default: 5zł, label: Opłata }\n`);
+    expect(m.settings.pole_przerwa).toMatchObject({ type: "duration", default: 30, help: expect.stringContaining("w minutach") });
+    expect(m.settings.pole_oplata).toMatchObject({ type: "number", default: 5, help: expect.stringContaining("w złotych") });
+  });
+
   it("takes initial setting values and device telemetry from CMS seed data, never from the plan", () => {
     const m = model(validPlan, { devices: { brama: { battery: 18, bring: "baterie AA" } }, settings: { dlugosc_pinu: 4 } });
     expect(m.access.devices[0]).toMatchObject({ battery: 18, bring: "baterie AA" });

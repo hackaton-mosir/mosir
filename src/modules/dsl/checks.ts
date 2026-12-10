@@ -2,9 +2,9 @@
 import {
   ACTION, BUILTINS, DEVICE_KINDS, EMBEDS, FILTERS, QUERY, SCHEDULE, SETTABLE, SPACE, WEBHOOK, type Builtin, type MethodSpec,
 } from "./catalog";
-import { ExprError, chainOf, chainsIn, parseExpr, type Chain, type Node } from "./expr";
+import { ExprError, chainOf, chainsIn, tryParseExpr, type Chain, type Node } from "./expr";
 import type { Step } from "./model";
-import { TemplateError, isTemplated, parseTemplate, walkTemplate } from "./template";
+import { TemplateError, isTemplated, tryParseTemplate, walkTemplate } from "./template";
 import { capital, describe, isObj, parseDuration, type Ctx, type Path, type Unit } from "./source";
 
 export function createChecks(u: Unit) {
@@ -59,41 +59,25 @@ export function createChecks(u: Unit) {
   const checkExpr = (value: unknown, path: Path, ctx: Ctx, key = false): string | null => {
     if (value === null || value === undefined || (typeof value === "string" && !value.trim())) { error(path, "Brakuje wyrażenia.", 0, key); return null; }
     const source = String(value);
-    let node: Node;
-    try { node = parseExpr(source); } catch (e) {
-      if (e instanceof ExprError) { error(path, `Wyrażenie: ${e.message}.`, e.at, key); return null; }
-      throw e;
-    }
+    const node = tryParseExpr(source);
+    if (node instanceof ExprError) { error(path, `Wyrażenie: ${node.message}.`, node.at, key); return null; }
     for (const chain of chainsIn(node)) checkChain(chain, ctx, path, 0, key);
     return source;
   };
 
+  /** Text with {{ }} and {% %}: every name, filter and embed must exist where the text is used. */
   const checkText = (value: unknown, path: Path, ctx: Ctx, customerFacing: boolean): string | null => {
     if (value === null || value === undefined) { error(path, "Brakuje tekstu."); return null; }
     const source = String(value);
     if (!isTemplated(source)) return source;
-    try {
-      walkTemplate(parseTemplate(source), {
-        expr: (node) => { for (const chain of chainsIn(node)) checkChain(chain, ctx, path, 0, false); },
-        embed: (embed) => checkEmbed(embed, path, ctx, customerFacing),
-      });
-    } catch (e) {
-      if (e instanceof TemplateError) { error(path, `Szablon: ${e.message}.`, e.at); return null; }
-      throw e;
-    }
+    const parts = tryParseTemplate(source);
+    if (parts instanceof TemplateError) { error(path, `Szablon: ${parts.message}.`, parts.at); return null; }
+    walkTemplate(parts, {
+      expr: (node) => { for (const chain of chainsIn(node)) checkChain(chain, ctx, path, 0, false); },
+      filter: (f) => { if (!FILTERS.includes(f.name)) error(path, `Nieznany filtr „${f.name}”. Dostępne: ${FILTERS.join(", ")}.`, f.at); },
+      embed: (embed) => checkEmbed(embed, path, ctx, customerFacing),
+    });
     return source;
-  };
-
-  const checkFilters = (source: string, path: Path) => {
-    try {
-      const visit = (parts: ReturnType<typeof parseTemplate>) => {
-        for (const p of parts) {
-          if (p.k === "out") for (const f of p.filters) if (!FILTERS.includes(f.name)) error(path, `Nieznany filtr „${f.name}”. Dostępne: ${FILTERS.join(", ")}.`, f.at);
-          if (p.k === "if") { p.branches.forEach((b) => visit(b.body)); visit(p.otherwise); }
-        }
-      };
-      visit(parseTemplate(source));
-    } catch { /* syntax errors are reported by checkText */ }
   };
 
   /** A reference a customer may trigger: `furtka.open`, `booking.extend(by = 30m)`, `wejscie`. */
@@ -106,6 +90,7 @@ export function createChecks(u: Unit) {
       if (isObj(action) && action.who !== "customer") error(path, `Akcja „${name}” jest dla ${action.who === "staff" ? "obsługi" : "administratora"}; klientowi można dać tylko akcje who: customer.`, node.at);
       return true;
     }
+    if (name === "bookings") { error(path, "Operacji na wielu rezerwacjach nie można dać klientowi.", node.at); return true; }
     if (segments.length !== 1) return false;
     const method = segments[0];
     if (kinds.get(name) === "device") {
@@ -125,7 +110,6 @@ export function createChecks(u: Unit) {
       }
       return true;
     }
-    if (name === "bookings") { error(path, "Operacji na wielu rezerwacjach nie można dać klientowi.", node.at); return true; }
     return false;
   };
 
@@ -219,12 +203,9 @@ export function createChecks(u: Unit) {
   };
 
   const callStep = (key: string, value: unknown, path: Path, ctx: Ctx, line: number, keyed: boolean): Step | null => {
-    let node: Node;
-    try { node = parseExpr(key); } catch (e) {
-      if (e instanceof ExprError) { error(keyed ? [...path, key] : path, `Krok: ${e.message}.`, e.at, keyed); return null; }
-      throw e;
-    }
     const at = keyed ? [...path, key] : path;
+    const node = tryParseExpr(key);
+    if (node instanceof ExprError) { error(at, `Krok: ${node.message}.`, node.at, keyed); return null; }
     const chain = chainOf(node);
     const last = chain?.segments[chain.segments.length - 1];
     if (!chain || !last || last.args) { error(at, "Krok to obiekt.metoda, np. furtka.open albo booking.cancel: { refund: 100% }.", 0, keyed); return null; }
@@ -260,7 +241,7 @@ export function createChecks(u: Unit) {
         if (param.kind === "message") {
           if (!messageNames.has(String(v))) error(ap, `Nie ma wiadomości „${String(v)}” w messages.`);
           args[name] = String(v);
-        } else if (param.kind === "text") { const t = checkText(v, ap, ctx, false); if (t !== null) { checkFilters(t, ap); args[name] = t; } }
+        } else if (param.kind === "text") { const t = checkText(v, ap, ctx, false); if (t !== null) args[name] = t; }
         else { const e = checkExpr(typeof v === "number" ? String(v) : v, ap, ctx); if (e) args[name] = e; }
       }
     }
@@ -274,5 +255,5 @@ export function createChecks(u: Unit) {
     return { k: "call", target: key.slice(0, last.at - 1), method: last.name, args, line };
   };
 
-  return { ctxFor, bookingRoots, checkExpr, checkText, checkFilters, parseSteps };
+  return { ctxFor, bookingRoots, checkExpr, checkText, parseSteps };
 }

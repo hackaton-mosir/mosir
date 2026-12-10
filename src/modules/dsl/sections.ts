@@ -3,7 +3,9 @@ import {
   ASK_TYPES, BUILTIN_SCHEDULES, CUSTOMER_GROUPS, DEFAULT_MESSAGES, DEVICE_KINDS, DRIVERS, FIELD_TYPES, PAYMENTS,
   SPACE_OPTIONS, WEBHOOK_FIELD_TYPES, type DeviceKind,
 } from "./catalog";
-import type { AskSpec, DeviceSpec, FieldSpec, ScheduleSpec, SellSpec, SpaceSpec } from "./model";
+import type { AskSpec, DeviceSpec, FieldSpec, ScheduleSpec, SellSpec, SpaceSpec, WebhookSpec } from "./model";
+
+type OutWebhook = Extract<WebhookSpec, { dir: "out" }>;
 import { NAME, RESERVED, isObj, parseCurl, parseDuration, type NameKind, type Path, type Unit } from "./source";
 
 const FIELD_HINT: Record<FieldSpec["type"], string> = {
@@ -54,7 +56,8 @@ export function compileSections(u: Unit) {
     unknownKeys(raw, ["type", "driver", "accepts", "only"], path);
     const type = raw.type as DeviceKind;
     if (!(type in DEVICE_KINDS)) { error([...path, "type"], `Nieznany rodzaj urządzenia. Dostępne: ${Object.keys(DEVICE_KINDS).join(", ")}.`); continue; }
-    const driver = String(raw.driver ?? "");
+    if (raw.driver === undefined) { error(path, "Urządzenie potrzebuje driver, np. sim albo ttlock.", 0, true); continue; }
+    const driver = String(raw.driver);
     const spec = DRIVERS[driver];
     if (!spec) { error([...path, "driver"], `Sterownik „${driver}” nie jest zainstalowany. Dostępne: ${Object.keys(DRIVERS).join(", ")}.`); continue; }
     if (!spec.kinds.includes(type)) error([...path, "driver"], `Sterownik „${driver}” nie obsługuje rodzaju „${type}” (obsługuje: ${spec.kinds.join(", ")}).`);
@@ -128,6 +131,8 @@ export function compileSections(u: Unit) {
       (raw[key] as unknown[]).forEach((s, i) => {
         const sn = String(s);
         if (kinds.get(sn) !== "schedule") error([...path, key, i], `„${sn}” nie jest grafikiem (wbudowane: ${Object.keys(BUILTIN_SCHEDULES).join(", ")}; własne w extra_schedules).`);
+        // Built-in schedules already shape the calendar; closing during them would double-book their data.
+        else if (key === "closed_during" && sn in BUILTIN_SCHEDULES) error([...path, key, i], `„${sn}” jest grafikiem wbudowanym i system sam go uwzględnia. W closed_during podaj grafik z extra_schedules.`);
         else (key === "open_during" ? space.openDuring : space.closedDuring).push(sn);
       });
     }
@@ -170,7 +175,7 @@ export function compileSections(u: Unit) {
   u.messageNames = messageNames;
 
   // ------------------------------------------------------------ webhooks
-  const pendingOnError: [string, unknown][] = [];
+  const pendingOnError: { name: string; spec: OutWebhook; raw: unknown }[] = [];
   for (const [name, raw] of Object.entries(webhooksIn)) {
     const path = ["webhooks", name];
     if (!isObj(raw)) { error(path, "Webhook: receive: {…} albo request/curl + response."); continue; }
@@ -216,8 +221,9 @@ export function compileSections(u: Unit) {
     if (timeoutMs === null || timeoutMs > 30_000) error([...path, "timeout"], "timeout: np. 5s (najwyżej 30s).");
     const retry = raw.retry === undefined ? 2 : Number(raw.retry);
     if (!Number.isInteger(retry) || retry < 0 || retry > 5) error([...path, "retry"], "retry: liczba od 0 do 5.");
-    webhooks[name] = { dir: "out", method, url, headers, body, response, timeoutMs: timeoutMs ?? 10_000, retry, onError: [] };
-    if (raw.on_error !== undefined) pendingOnError.push([name, raw.on_error]);
+    const spec: OutWebhook = { dir: "out", method, url, headers, body, response, timeoutMs: timeoutMs ?? 10_000, retry, onError: [] };
+    webhooks[name] = spec;
+    if (raw.on_error !== undefined) pendingOnError.push({ name, spec, raw: raw.on_error });
   }
 
   return { spaces, schedules, fields, payment, messagesIn, pendingOnError, askSpec };

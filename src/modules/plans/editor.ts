@@ -19,7 +19,6 @@ export function cardOf(model: FacilityModel): FacilityCard {
 
 /** What the plan means, in the shape the panel renders next to the editor. */
 export function summarizePlan(model: FacilityModel): PlanSummary {
-  const devices = new Map(model.access.devices.map((device) => [device.name, device]));
   const points = new Map(model.access.points.map((point) => [point.name, point]));
   return {
     name: model.name, type: model.type, slug: model.slug, template: null,
@@ -33,15 +32,16 @@ export function summarizePlan(model: FacilityModel): PlanSummary {
     devices: model.access.devices.map(({ name, driver, kind, battery }) => ({ name, driver, kind, ...(battery === undefined ? {} : { battery }) })),
     paths: model.access.paths.map((path) => ({
       name: path.name, label: path.label,
-      points: path.points.map((name) => ({ name, device: devices.get(points.get(name)?.device ?? "")?.name ?? "?" })),
+      // Points on a path always exist: the bridge builds both from the same space devices.
+      points: path.points.map((name) => ({ name, device: points.get(name)!.device })),
     })),
     activePath: model.access.path,
     valid: model.access.valid,
-    rules: model.dsl?.rules.map((rule) => ({ name: rule.name, when: rule.when })) ?? [],
-    actions: Object.entries(model.dsl?.actions ?? {}).map(([name, action]) => ({ name, label: action.label, who: action.who })),
-    webhooks: Object.entries(model.dsl?.webhooks ?? {}).map(([name, hook]) => ({ name, dir: hook.dir })),
-    extraSchedules: Object.entries(model.dsl?.schedules ?? {}).filter(([, s]) => !s.builtin).map(([name, s]) => ({ name, label: s.label })),
-    messages: Object.keys(model.dsl?.messages ?? {}),
+    rules: model.dsl.rules.map((rule) => ({ name: rule.name, when: rule.when })),
+    actions: Object.entries(model.dsl.actions).map(([name, action]) => ({ name, label: action.label, who: action.who })),
+    webhooks: Object.entries(model.dsl.webhooks).map(([name, hook]) => ({ name, dir: hook.dir })),
+    extraSchedules: Object.entries(model.dsl.schedules).filter(([, s]) => !s.builtin).map(([name, s]) => ({ name, label: s.label })),
+    messages: Object.keys(model.dsl.messages),
   };
 }
 
@@ -49,15 +49,15 @@ export function summarizePlan(model: FacilityModel): PlanSummary {
 export function changedSections(previous: FacilityModel, next: FacilityModel): string[] {
   const a = previous.dsl; const b = next.dsl;
   const changes: [string, boolean][] = [
-    ["spaces", !sameJson([previous.resources, previous.booking, a?.spaces], [next.resources, next.booking, b?.spaces])],
-    ["devices", !sameJson([previous.access, a?.devices], [next.access, b?.devices])],
-    ["payment", !sameJson(a?.payment, b?.payment)],
-    ["extra_schedules", !sameJson(a?.schedules, b?.schedules)],
-    ["extra_fields", !sameJson(a?.fields, b?.fields)],
-    ["webhooks", !sameJson(a?.webhooks, b?.webhooks)],
-    ["actions", !sameJson(a?.actions, b?.actions)],
-    ["rules", !sameJson(a?.rules.map((rule) => ({ ...rule, line: 0 })), b?.rules.map((rule) => ({ ...rule, line: 0 })))],
-    ["messages", !sameJson(a?.messages, b?.messages)],
+    ["spaces", !sameJson([previous.resources, previous.booking, a.spaces], [next.resources, next.booking, b.spaces])],
+    ["devices", !sameJson([previous.access, a.devices], [next.access, b.devices])],
+    ["payment", !sameJson(a.payment, b.payment)],
+    ["extra_schedules", !sameJson(a.schedules, b.schedules)],
+    ["extra_fields", !sameJson(a.fields, b.fields)],
+    ["webhooks", !sameJson(a.webhooks, b.webhooks)],
+    ["actions", !sameJson(a.actions, b.actions)],
+    ["rules", !sameJson(a.rules.map((rule) => ({ ...rule, line: 0 })), b.rules.map((rule) => ({ ...rule, line: 0 })))],
+    ["messages", !sameJson(a.messages, b.messages)],
   ];
   return changes.filter(([, changed]) => changed).map(([name]) => name);
 }

@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { FACILITIES } from "@/lib/mock/facilities";
 import { eachLocalDay, weekdayOf } from "@/src/core/time";
-import { loadDemoPlans } from "./demo";
+import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { DemoPlanError, loadDemoPlans } from "./demo";
 
 const plans = loadDemoPlans();
 describe("demo plans", () => {
@@ -71,5 +74,26 @@ describe("demo plans", () => {
   it("keeps pool sales disabled", () => {
     expect(plans["basen-rury"].booking.types).toEqual([]);
     expect(plans["basen-rury"].description.toLowerCase()).toContain("wkrótce");
+  });
+});
+
+describe("demo plan loading", () => {
+  const demo = (files: Record<string, string>) => {
+    const root = mkdtempSync(join(tmpdir(), "mosir-plans-"));
+    mkdirSync(join(root, "demo"));
+    for (const [name, text] of Object.entries(files)) writeFileSync(join(root, "demo", name), text);
+    return root;
+  };
+  const cms = "hala:\n  card: { slug: hala, urlSlug: hala, name: Hala, type: sala, school: sp-31, address: X, description: '', amenities: [], disciplines: [], photoHue: 0 }\n";
+
+  it("stops the seed with the file, line and reason when a demo plan is invalid", () => {
+    const root = demo({ "cms.yaml": cms, "hala.yaml": "spaces:\n  hala: { slot: 50m }\n" });
+    expect(() => loadDemoPlans(root)).toThrow(DemoPlanError);
+    expect(() => loadDemoPlans(root)).toThrow(/hala\.yaml:2:\d+ slot: wielokrotność 15 minut/);
+  });
+
+  it("refuses a demo plan without its facility card in cms.yaml", () => {
+    const root = demo({ "cms.yaml": cms, "basen.yaml": "spaces:\n  basen: { slot: 60m }\n" });
+    expect(() => loadDemoPlans(root)).toThrow("Brak karty obiektu basen w plans/demo/cms.yaml");
   });
 });

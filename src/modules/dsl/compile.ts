@@ -26,12 +26,12 @@ export function compileDsl(text: string): CompileResult {
   const warn = (path: Path, message: string, offset = 0, key = false) => warnings.push({ ...src.at(path, offset, key), message, severity: "warning" });
 
   for (const e of src.doc.errors) {
-    const pos = e.linePos?.[0] ?? { line: 1, col: 1 };
+    const pos = src.counter.linePos(e.pos[0]);
     errors.push({ line: pos.line, column: pos.col, message: `Błąd składni YAML: ${e.message.split("\n")[0]}`, severity: "error" });
   }
   if (errors.length) return { ok: false, errors, warnings };
   const root = src.doc.toJS() as unknown;
-  if (!isObj(root)) return { ok: false, errors: [{ line: 1, column: 1, message: "Plan musi być mapą sekcji (spaces, devices, rules, …).", severity: "error" }], warnings };
+  if (!isObj(root)) { error([], "Plan musi być mapą sekcji (spaces, devices, rules, …)."); return { ok: false, errors, warnings }; }
 
   for (const key of Object.keys(root)) {
     if (CMS_SECTIONS[key]) error([key], CMS_SECTIONS[key], 0, true);
@@ -45,7 +45,7 @@ export function compileDsl(text: string): CompileResult {
     },
   };
   const { spaces, schedules, fields, payment, messagesIn, pendingOnError, askSpec } = compileSections(u);
-  const { ctxFor, bookingRoots, checkExpr, checkText, checkFilters, parseSteps } = createChecks(u);
+  const { ctxFor, bookingRoots, checkExpr, checkText, parseSteps } = createChecks(u);
   const { kinds, devices, webhooks, unknownKeys, actionsIn } = u;
 
   // ------------------------------------------------------------ actions
@@ -64,10 +64,8 @@ export function compileDsl(text: string): CompileResult {
     if (!actions[name].steps.length && !errors.some((e) => e.line === src.at(path).line)) error(path, "Akcja potrzebuje kroków w do.", 0, true);
   }
 
-  for (const [name, raw] of pendingOnError) {
-    const wh = webhooks[name];
-    if (wh?.dir === "out") wh.onError = parseSteps(raw, ["webhooks", name, "on_error"], ctxFor("webhook.error", ["error"]));
-  }
+  // Steps may call actions and other webhooks, so they are checked once every name is known.
+  for (const { name, spec, raw } of pendingOnError) spec.onError = parseSteps(raw, ["webhooks", name, "on_error"], ctxFor("webhook.error", ["error"]));
 
   // ------------------------------------------------------------ rules
   const rules: RuleSpec[] = [];
@@ -81,7 +79,7 @@ export function compileDsl(text: string): CompileResult {
     if (!trigger) return;
     const { trig, ctx } = trigger;
     const cond = raw.if === undefined ? undefined : checkExpr(raw.if, [...path, "if"], ctx) ?? undefined;
-    if (!Array.isArray(raw.do) || !raw.do.length) { error(path, "Reguła potrzebuje kroków w do.", 0, false); return; }
+    if (!Array.isArray(raw.do) || !raw.do.length) { error(raw.do === undefined ? path : [...path, "do"], "Reguła potrzebuje kroków w do (lista, każdy krok od „- ”)."); return; }
     rules.push({ name: String(raw.name ?? `Reguła ${i + 1}`), line: src.at(path).line, when: String(raw.when), trigger: trig, ...(cond ? { if: cond } : {}), steps: parseSteps(raw.do, [...path, "do"], ctx) });
   });
 
@@ -103,7 +101,7 @@ export function compileDsl(text: string): CompileResult {
     if (!m) { error(path, "when: obiekt.zdarzenie (np. booking.ended), 2h before booking albo every day 06:30."); return null; }
     const [, object, event] = m;
     const kind = kinds.get(object);
-    const bad = (events: readonly string[]) => { error(path, `„${object}” nie ma zdarzenia „${event}”${events.length ? ` (są: ${events.join(", ")})` : ""}.`); return null; };
+    const bad = (events: readonly string[]) => { error(path, `„${object}” nie ma zdarzenia „${event}” (są: ${events.join(", ")}).`); return null; };
     if (object === "booking") {
       if (!(BUILTINS.booking.events as readonly string[]).includes(event)) return bad(BUILTINS.booking.events);
       const trig = `booking.${event}`;
@@ -140,9 +138,7 @@ export function compileDsl(text: string): CompileResult {
     if (isObj(raw)) unknownKeys(raw, ["subject", "body"], path);
     const bodyPath = typeof raw === "string" ? path : [...path, "body"];
     const body = checkText(spec.body, bodyPath, messageCtx, true);
-    if (body !== null) checkFilters(body, bodyPath);
     const subject = spec.subject === undefined ? undefined : checkText(spec.subject, [...path, "subject"], messageCtx, false);
-    if (subject) checkFilters(subject, [...path, "subject"]);
     if (body !== null) messages[name] = { body, ...(subject ? { subject } : {}) };
   }
 

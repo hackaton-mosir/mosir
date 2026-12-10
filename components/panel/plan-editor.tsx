@@ -65,7 +65,7 @@ export const PlanEditor = forwardRef<PlanEditorHandle, {
   const lines = value.split("\n");
   const errorLines = useMemo(() => {
     const map = new Map<number, string>();
-    for (const error of errors) if (!error.file && !map.has(error.line)) map.set(error.line, error.message);
+    for (const error of errors) if (!map.has(error.line)) map.set(error.line, error.message);
     return map;
   }, [errors]);
   useImperativeHandle(ref, () => ({

@@ -73,10 +73,10 @@ export const MonthlyReportResponseSchema = z.object({
 });
 export type MonthlyReport = z.infer<typeof MonthlyReportResponseSchema>;
 
-// Plan obiektu (DSL): edytor w panelu. Błędy niosą linię i kolumnę w YAML-u (albo w szablonie, wtedy `file`).
+// Plan obiektu (DSL): edytor w panelu. Błędy i ostrzeżenia niosą linię i kolumnę w YAML-u planu.
 export const PlanErrorSchema = z.object({
   code: z.string(), line: z.number().int().positive(), column: z.number().int().positive(),
-  message: z.string(), file: z.string().optional(),
+  message: z.string(),
 });
 const WeekRuleSchema = z.object({ days: z.array(z.number().int()), from: z.string(), to: z.string() });
 export const PlanSummarySchema = z.object({

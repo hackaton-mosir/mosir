@@ -38,6 +38,26 @@ describe("plan editor", () => {
     expect(changedSections(fromDb, { ...current, booking: { ...current.booking, slotMinutes: 90 } })).toEqual(["spaces"]);
   });
 
+  it("treats values like jsonb does: absent keys are absent, undefined in a list is null", () => {
+    const withNote = { ...current, access: { ...current.access, valid: { ...current.access.valid, note: undefined } } };
+    expect(changedSections(current, withNote as typeof current)).toEqual([]);
+    const listWithHole = { ...current, resources: [...current.resources, undefined] };
+    const listWithNull = { ...current, resources: [...current.resources, null] };
+    expect(changedSections(listWithHole as never, listWithNull as never)).toEqual([]);
+  });
+
+  it("summarizes a plan for the panel: devices without telemetry, webhooks, schedules and messages", () => {
+    const draft = `${yaml.replace("devices:\n", "devices:\n  bramka: { type: lock, driver: sim }\n").trimEnd()}\nextra_schedules:\n  liga: { label: Liga }\nwebhooks:\n  pogoda:\n    receive: { opad: number }\nmessages:\n  ticket: Do zobaczenia!\n`;
+    const result = checkPlanDraft(draft, { current });
+    if (!result.ok) throw new Error(JSON.stringify(result.errors));
+    const summary = summarizePlan(result.model);
+    expect(summary.devices.find((d) => d.name === "bramka")).toEqual({ name: "bramka", driver: "sim", kind: "lock" });
+    expect(summary.devices.find((d) => d.name === "brama")).toHaveProperty("battery");
+    expect(summary).toMatchObject({ webhooks: [{ name: "pogoda", dir: "in" }], extraSchedules: [{ name: "liga", label: "Liga" }], messages: ["ticket"] });
+    expect(summary.paths[0].points).toEqual([{ name: "brama", device: "brama" }, { name: "zaplecze", device: "zaplecze" }]);
+    expect(result.warnings).toEqual([expect.objectContaining({ code: "warning", message: expect.stringContaining("„bramka” nie jest przypisane") })]);
+  });
+
   it("ignores comments: same meaning, no changed sections", () => {
     expect(checkPlanDraft(`# komentarz operatora\n${yaml}`, { current }).changedSections).toEqual([]);
   });

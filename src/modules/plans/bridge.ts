@@ -74,7 +74,8 @@ export function toFacilityModel(dsl: DslModel, card: FacilityCard, seed: Facilit
     if (settings[key]) settings[key] = { ...settings[key], default: value } as SettingDeclaration;
   }
 
-  const closedKeys = space.closedDuring.map((name) => dsl.schedules[name]?.settingKey).filter((k): k is string => !!k && k !== "blokady_szkoly");
+  // closed_during names only extra schedules (the compiler refuses built-ins), and each has its own setting.
+  const closedKeys = space.closedDuring.map((name) => dsl.schedules[name].settingKey!);
 
   return {
     ...card,

@@ -49,7 +49,7 @@ export class Source {
       if (scalar.type === "BLOCK_LITERAL" || scalar.type === "BLOCK_FOLDED") {
         const before = String(scalar.value).slice(0, offset);
         const line = start.line + 1 + (before.match(/\n/g)?.length ?? 0);
-        const raw = this.lines[line - 1] ?? "";
+        const raw = this.lines[line - 1];
         const indent = raw.length - raw.trimStart().length;
         return { line, column: indent + 1 + before.length - (before.lastIndexOf("\n") + 1) };
       }

@@ -30,7 +30,7 @@ function ErrorList({ errors, goTo }: { errors: PlanError[]; goTo: (error: PlanEr
         <li key={i}>
           <button type="button" onClick={() => goTo(error)} className="flex w-full items-start gap-3 px-4 py-2.5 text-left text-sm hover:bg-red-100/60">
             <span className="shrink-0 rounded-md bg-red-600 px-1.5 py-0.5 font-mono text-xs text-white">
-              {error.file ? `${error.file}:` : "L"}{error.line}:{error.column}
+              L{error.line}:{error.column}
             </span>
             <span className="min-w-0">
               <span className="block text-red-900">{error.message}</span>

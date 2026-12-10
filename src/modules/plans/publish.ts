@@ -10,15 +10,15 @@ import { assignBlockIds } from "@/src/modules/settings";
 import { sameJson } from "./source";
 import type { FacilityModel } from "./types";
 
-export type PublishPlanInput = { schoolId: string; facilityId?: string; model: FacilityModel; yaml: string; createdBy?: string };
+/** `facilityId` is assigned by the CMS (seed or panel); the plan never names its facility. */
+export type PublishPlanInput = { schoolId: string; facilityId: string; model: FacilityModel; yaml: string; createdBy?: string };
 /** Caller owns the transaction. Recompute calendar blocks after publication in the same context. */
 export async function publishPlan(context: Ctx | Tx, input: PublishPlanInput) {
   const tx = "tx" in context ? context.tx : context;
   const businessNow = "now" in context ? context.now : await now(tx);
-  const { model } = input;
-  await lockKeys({ tx }, [`plan:${input.facilityId ?? model.slug}`]);
-  const [existing] = await tx.select().from(facility).where(input.facilityId ? eq(facility.id, input.facilityId) : eq(facility.slug, model.slug));
-  const facilityId = existing?.id ?? input.facilityId ?? newId();
+  const { model, facilityId } = input;
+  await lockKeys({ tx }, [`plan:${facilityId}`]);
+  const [existing] = await tx.select().from(facility).where(eq(facility.id, facilityId));
   await lockKeys({ tx }, [`settings:${facilityId}`]);
   const resources = await tx.select({ id: resource.id }).from(resource).where(eq(resource.facilityId, facilityId));
   await lockKeys({ tx }, resources.map((row) => `resource:${row.id}`));

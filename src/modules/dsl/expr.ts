@@ -185,6 +185,29 @@ export function parseExpr(src: string): Node {
   return new Parser(tokenize(src)).parse();
 }
 
+/** Moves every position in a freshly parsed tree by `delta`, e.g. from an expression to the text around it. */
+export function shiftPositions(node: Node, delta: number): Node {
+  node.at += delta;
+  switch (node.k) {
+    case "list": node.items.forEach((n) => shiftPositions(n, delta)); break;
+    case "member": shiftPositions(node.obj, delta); break;
+    case "call": shiftPositions(node.fn, delta); node.args.forEach((a) => shiftPositions(a.value, delta)); break;
+    case "un": shiftPositions(node.arg, delta); break;
+    case "bin": shiftPositions(node.l, delta); shiftPositions(node.r, delta); break;
+    case "range": shiftPositions(node.from, delta); shiftPositions(node.to, delta); break;
+  }
+  return node;
+}
+
+/** Parses, or returns the syntax error to report. Anything else is a bug and propagates. */
+export function tryParseExpr(src: string): Node | ExprError {
+  try { return parseExpr(src); } catch (e) {
+    /* v8 ignore next -- only syntax errors are expected; anything else is a bug and must surface */
+    if (!(e instanceof ExprError)) throw e;
+    return e;
+  }
+}
+
 // ---------------------------------------------------------------- static view
 
 /** A reference like `bookings.where(…).count`: root name plus member/call segments. */
@@ -303,7 +326,8 @@ export async function evalArgs(args: Arg[], scope: Scope): Promise<EvalArgs> {
   return out;
 }
 
-function binary(op: BinOp, l: unknown, r: unknown, at: number): unknown {
+/** Every operator returns or throws; the return type makes TypeScript check that no operator is left out. */
+function binary(op: Exclude<BinOp, "and" | "or">, l: unknown, r: unknown, at: number): boolean | number | string | Date | null {
   switch (op) {
     case "==": return valuesEqual(l, r);
     case "!=": return !valuesEqual(l, r);
@@ -332,5 +356,4 @@ function binary(op: BinOp, l: unknown, r: unknown, at: number): unknown {
     case "/": if (b === 0) throw new EvalError("Dzielenie przez zero", at); return a / b;
     case "%": if (b === 0) throw new EvalError("Dzielenie przez zero", at); return a % b;
   }
-  throw new EvalError(`Nieznany operator „${op}”`, at);
 }

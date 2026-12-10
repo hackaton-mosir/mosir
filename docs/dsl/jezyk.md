@@ -69,7 +69,7 @@ Opcje przestrzeni. Każdą można nadpisać dla jednej grupy w `sell`.
 | `payment` | `free`, `on_site`, `invoice` albo dostawca |
 | `season` | kiedy przestrzeń działa (np. `1 apr - 31 oct`) |
 | `open_during` | rezerwacja możliwa tylko w czasie tych grafików (np. `[ratownicy]`) |
-| `closed_during` | te grafiki blokują rezerwacje jak lekcje (np. `[liga]`) |
+| `closed_during` | dodatkowe grafiki (z `extra_schedules`), które blokują rezerwacje jak lekcje (np. `[liga]`); wbudowane system uwzględnia sam |
 | `ask` | dodatkowe pytania w formularzu rezerwacji |
 | `label` | nazwa przestrzeni dla klienta (np. `Boisko ze sztuczną trawą`) |
 | `max_slots` | ile slotów z rzędu można zarezerwować naraz |
@@ -109,7 +109,7 @@ extra_schedules:
   liga:      { label: Mecze ligi szkolnej }
 ```
 
-Wbudowane i dodatkowe grafiki działają tak samo: `open_during` / `closed_during` w przestrzeni, zdarzenia `liga.started` / `liga.ended`, właściwości `ratownicy.active`, `ratownicy.covers_booking`, `liga.next_start`. Wbudowanych plan nie zmienia.
+Wbudowane i dodatkowe grafiki działają tak samo: `open_during` w przestrzeni, zdarzenia `liga.started` / `liga.ended`, właściwości `ratownicy.active`, `ratownicy.covers_booking`, `liga.next_start`. Wbudowanych plan nie zmienia. `closed_during` przyjmuje tylko grafiki dodatkowe — szkolne i systemowe blokady system stosuje zawsze.
 
 ### `extra_fields`
 

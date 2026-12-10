@@ -3,7 +3,7 @@
  * and embeds `{{ @button("Otwórz", furtka.open) }}`. No loops. Embed arguments stay unevaluated,
  * because `furtka.open` names a method to link to, not a value.
  */
-import { ExprError, evaluate, parseExpr, truthy, type Arg, type Node, type Scope } from "./expr";
+import { ExprError, evaluate, shiftPositions, truthy, tryParseExpr, type Arg, type Node, type Scope } from "./expr";
 
 export type Filter = { name: string; args: Node[]; at: number };
 export type Part =
@@ -44,11 +44,18 @@ function splitPipes(body: string): { text: string; offset: number }[] {
   return parts;
 }
 
+/** Parses an expression found at `offset` of the template; positions in the result are template offsets. */
 function expr(src: string, offset: number): Node {
-  try { return parseExpr(src); } catch (e) {
-    if (e instanceof ExprError) throw new TemplateError(e.message, Math.max(0, offset + e.at));
-    throw e;
-  }
+  const node = tryParseExpr(src);
+  if (node instanceof ExprError) throw new TemplateError(node.message, Math.max(0, offset + node.at));
+  return shiftPositions(node, offset);
+}
+
+/** Arguments of `name(...)` in an embed or a filter. `at` points at the opening parenthesis. */
+function callArgs(inner: string, at: number, lead: number): Arg[] {
+  const call = expr(`x.f(${inner})`, at - 3);
+  if (call.k !== "call") throw new TemplateError("Błędne argumenty: zamknij nawias tylko raz, na końcu", lead);
+  return call.args;
 }
 
 function parseOut(tag: Tag): Part {
@@ -57,12 +64,7 @@ function parseOut(tag: Tag): Part {
   if (body.startsWith("@")) {
     const m = /^@([\p{L}_][\p{L}\p{N}_]*)\s*(\(([\s\S]*)\))?\s*$/u.exec(body);
     if (!m) throw new TemplateError("Wstawka ma postać @nazwa albo @nazwa(argumenty)", lead);
-    let args: Arg[] = [];
-    if (m[2]) {
-      const call = expr(`x.f(${m[3]})`, lead + m[0].indexOf("(") - 3);
-      if (call.k !== "call") throw new TemplateError("Błędne argumenty wstawki", lead);
-      args = call.args;
-    }
+    const args = m[2] ? callArgs(m[3], lead + m[0].indexOf("("), lead) : [];
     return { k: "embed", name: m[1], args, at: lead };
   }
   const [head, ...rest] = splitPipes(tag.body);
@@ -70,11 +72,7 @@ function parseOut(tag: Tag): Part {
     const at = tag.bodyAt + offset;
     const m = /^\s*([\p{L}_][\p{L}\p{N}_]*)\s*(\(([\s\S]*)\))?\s*$/u.exec(text);
     if (!m) throw new TemplateError("Filtr ma postać nazwa albo nazwa(argumenty)", at);
-    let args: Node[] = [];
-    if (m[2]) {
-      const call = expr(`x.f(${m[3]})`, at + text.indexOf("(") - 3);
-      if (call.k === "call") args = call.args.map((a) => a.value);
-    }
+    const args = m[2] ? callArgs(m[3], at + text.indexOf("("), at).map((a) => a.value) : [];
     return { name: m[1], args, at };
   });
   return { k: "out", expr: expr(head.text, tag.bodyAt), filters, at: lead };
@@ -98,12 +96,12 @@ export function parseTemplate(src: string): Part[] {
     const [, word, rest] = m;
     const top = stack[stack.length - 1];
     if (word === "if") {
-      const node: Frame["node"] = { k: "if", branches: [{ cond: expr(rest, tag.bodyAt + 3), body: [] }], otherwise: [], at: tag.at };
+      const node: Frame["node"] = { k: "if", branches: [{ cond: expr(rest, tag.bodyAt + tag.body.length - rest.length), body: [] }], otherwise: [], at: tag.at };
       target().push(node);
       stack.push({ node, body: node.branches[0].body });
     } else if (!top) throw new TemplateError(`„${word}” bez wcześniejszego „if”`, tag.at);
     else if (word === "elif") {
-      const branch = { cond: expr(rest, tag.bodyAt + 5), body: [] as Part[] };
+      const branch = { cond: expr(rest, tag.bodyAt + tag.body.length - rest.length), body: [] as Part[] };
       top.node.branches.push(branch); top.body = branch.body;
     } else if (word === "else") top.body = top.node.otherwise;
     else stack.pop();
@@ -112,10 +110,19 @@ export function parseTemplate(src: string): Part[] {
   return root;
 }
 
-/** Visits every expression and embed, e.g. for validation. */
-export function walkTemplate(parts: Part[], visit: { expr(node: Node): void; embed(part: Extract<Part, { k: "embed" }>): void }) {
+/** Parses, or returns the syntax error to report. Anything else is a bug and propagates. */
+export function tryParseTemplate(src: string): Part[] | TemplateError {
+  try { return parseTemplate(src); } catch (e) {
+    /* v8 ignore next -- only syntax errors are expected; anything else is a bug and must surface */
+    if (!(e instanceof TemplateError)) throw e;
+    return e;
+  }
+}
+
+/** Visits every expression, filter and embed, e.g. for validation. */
+export function walkTemplate(parts: Part[], visit: { expr(node: Node): void; filter(filter: Filter): void; embed(part: Extract<Part, { k: "embed" }>): void }) {
   for (const p of parts) {
-    if (p.k === "out") { visit.expr(p.expr); p.filters.forEach((f) => f.args.forEach(visit.expr)); }
+    if (p.k === "out") { visit.expr(p.expr); p.filters.forEach((f) => { visit.filter(f); f.args.forEach(visit.expr); }); }
     else if (p.k === "embed") visit.embed(p);
     else if (p.k === "if") {
       for (const b of p.branches) { visit.expr(b.cond); walkTemplate(b.body, visit); }
