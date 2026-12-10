@@ -1,10 +1,10 @@
 # Local hackathon demo only. All credentials below are public demo values.
 x-app: &app
-  image: mosir-demo
+  image: ${COMPOSE_PROJECT_NAME:-mosir}-demo
   build: .
   environment: &demo-env
     DATABASE_URL: postgres://mosir:mosir@postgres:5432/mosir_core
-    APP_URL: http://localhost:3000
+    APP_URL: http://localhost:${MOSIR_HTTP_PORT:-3000}
     DEV_MODULES: "1"
     SESSION_SECRET: demo-only-session-secret-change-before-deploy
     PIN_SECRET_V1: demo-only-pin-secret-v1-change-before-deploy
@@ -18,8 +18,7 @@ services:
       POSTGRES_USER: mosir
       POSTGRES_PASSWORD: mosir
       POSTGRES_DB: mosir_core
-    ports:
-      - "5433:5432"
+    # Database stays on the project network; the shared developer DB owns :5433.
     volumes:
       - mosir_core_data:/var/lib/postgresql/data
     healthcheck:
@@ -37,7 +36,13 @@ services:
     <<: *app
     command: ["npm", "run", "start"]
     ports:
-      - "3000:3000"
+      - "${MOSIR_HTTP_PORT:-3000}:3000"
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/v1/dev/clock').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 3s
+      timeout: 5s
+      retries: 30
+      start_period: 5s
     depends_on:
       migrate:
         condition: service_completed_successfully
