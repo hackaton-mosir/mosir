@@ -2,7 +2,7 @@ import { UpdateSettingRequestSchema } from "@/src/contracts/api";
 import { putSetting } from "@/src/modules/settings";
 import { route } from "@/src/server/http";
 import { staffActor, staffFacility } from "@/src/server/panel";
-import { revalidateCatalog } from "@/lib/portal/catalog";
+import { revalidateCatalog } from "@/src/server/catalog-cache";
 
 const put = route({ auth: "staff", body: UpdateSettingRequestSchema, handler: async (input, ctx) => {
   const { id } = await staffFacility(ctx, ctx.params.id, ctx.session);

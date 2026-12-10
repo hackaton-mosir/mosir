@@ -1,7 +1,7 @@
 import { route } from "@/src/server/http";
 import { resetDemo } from "@/src/server/dev";
 import { ResetRequestSchema } from "@/src/server/dev-contracts";
-import { revalidateCatalog } from "@/lib/portal/catalog";
+import { revalidateCatalog } from "@/src/server/catalog-cache";
 
 const reset = route({ auth: "dev", body: ResetRequestSchema, transaction: false, handler: () => resetDemo() });
 

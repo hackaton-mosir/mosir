@@ -18,6 +18,8 @@ import { loadCatalog, type Catalog, type CatalogEntry } from "./catalog";
 import { slotModel, reservationModel, portalError } from "@/lib/portal/core";
 import type { CreateReservationInput, Listing, SearchFilters, Slot, Result, Quote } from "@/lib/portal/types";
 
+export { facilityCatalog } from "./catalog-cache";
+
 function run<T>(fn: (ctx: Ctx) => Promise<T>): Promise<T> { bootstrap(); return withCtx({}, fn); }
 async function result<T>(fn: () => Promise<T>): Promise<Result<T>> {
   try { return await fn(); } catch (error) { if (error instanceof DomainError) return portalError(error.code); throw error; }
