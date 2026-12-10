@@ -1,7 +1,7 @@
 import { beforeEach, expect, test } from "vitest";
 import { and, eq, sql } from "drizzle-orm";
 import { runSeed } from "@/src/db/seed";
-import { eventLog, occurrence, payment, reservation } from "@/src/db/schema";
+import { eventLog, occurrence, payment, reservation, settingValue } from "@/src/db/schema";
 import { monthlyReport } from "@/src/modules/reports";
 import { setupTestDb, truncateAll } from "./helpers/db";
 import { demoId } from "./helpers/demo";
@@ -54,4 +54,20 @@ test("school scope covers totals, baselines and incidents and a month without hi
   expect(report.totals).toMatchObject({ bookedHours: 272, revenueGrosze: 2866000, incidentCount: 14, sellableHours: 531 });
   expect(report.baseline?.bookedHours).toBe(130);
   expect((await monthlyReport(db, "2026-10", {})).totals).toMatchObject({ bookedHours: 0, revenueGrosze: 0, incidentCount: 0 });
+});
+
+
+test("capacity uses the latest operator settings and school blocks rather than plan defaults alone", async () => {
+  const before = await monthlyReport(db, "2026-11", { schoolId: demoId(1) });
+  await db.insert(settingValue).values([
+    { id: demoId(30001), facilityId: demoId(100), key: "godziny_operatora", version: 2,
+      value: [{ days: [1, 2, 3, 4, 5], from: "17:00", to: "22:00" }, { days: [6, 7], from: "08:00", to: "22:00" }] },
+    { id: demoId(30002), facilityId: demoId(100), key: "blokady_szkoly", version: 2,
+      value: [{ id: demoId(30003), from: "2026-11-02T18:00", to: "2026-11-02T20:00" }] },
+  ]);
+  const after = await monthlyReport(db, "2026-11", { schoolId: demoId(1) });
+  expect(after.facilities[0].sellableHours).toBe(229); // 252 - 21 weekday hours - 2 school hours
+  expect(after.totals.sellableHours).toBe(before.totals.sellableHours - 23);
+  expect(after.facilities[1].sellableHours).toBe(before.facilities[1].sellableHours);
+  expect(after.totals.bookedHours).toBe(before.totals.bookedHours);
 });

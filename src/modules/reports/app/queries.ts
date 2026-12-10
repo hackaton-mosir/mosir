@@ -1,6 +1,6 @@
-import { and, eq, exists, gt, gte, inArray, lt, sql } from "drizzle-orm";
+import { and, desc, eq, exists, gt, gte, inArray, lt, sql } from "drizzle-orm";
 import type { DbExecutor } from "@/src/core/db";
-import { alert, eventLog, occurrence, payment, reservation, resource } from "@/src/db/schema";
+import { alert, eventLog, occurrence, payment, reservation, resource, settingValue } from "@/src/db/schema";
 import { listFacilities } from "@/src/modules/plans";
 import { aggregateReport, monthPeriod } from "../domain/aggregate";
 import { beforePilot } from "../domain/baseline";
@@ -12,6 +12,13 @@ export async function monthlyReport(db: DbExecutor, month: string, scope: { scho
   const range = monthPeriod(month);
   const ids = records.map(record => record.id);
   if (!ids.length) return aggregateReport({ month, facilities: [], terms: [], incidents: [], baselines: beforePilot });
+  const settings = await db.select().from(settingValue).where(inArray(settingValue.facilityId, ids)).orderBy(desc(settingValue.version));
+  const values = new Map<string, Record<string, unknown>>();
+  for (const setting of settings) {
+    const facilityValues = values.get(setting.facilityId) ?? {};
+    if (!Object.hasOwn(facilityValues, setting.key)) facilityValues[setting.key] = setting.value;
+    values.set(setting.facilityId, facilityValues);
+  }
   const resources = await db.select({ facilityId: resource.facilityId }).from(resource).where(inArray(resource.facilityId, ids));
   const terms = await db.select({ id: occurrence.id, facilityId: reservation.facilityId,
     start: occurrence.startsAt, end: occurrence.endsAt, revenueGrosze: occurrence.priceAmount }).from(occurrence)
@@ -28,7 +35,7 @@ export async function monthlyReport(db: DbExecutor, month: string, scope: { scho
       sql`${eventLog.payload}->>'alertId' = ${alert.id}::text`))
     .where(and(inArray(alert.facilityId, ids), gte(eventLog.occurredAt, range.start), lt(eventLog.occurredAt, range.end)));
   return aggregateReport({ month, terms, incidents, baselines: beforePilot, facilities: records.map(record => ({
-    id: record.id, slug: record.slug, name: record.model.name, calendar: reportCalendar(record.model),
+    id: record.id, slug: record.slug, name: record.model.name, calendar: reportCalendar(record.model, values.get(record.id)),
     resourceCount: resources.filter(item => item.facilityId === record.id).length,
   })) });
 }
