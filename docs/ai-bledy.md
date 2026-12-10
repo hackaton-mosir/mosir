@@ -19,10 +19,11 @@ Wspólny wniosek: moduły działające osobno przechodziły swoje testy, a więk
 | 11 | Test resetu demo zakładał pustą skrzynkę po resecie, a seed poprawnie wysyła 6 biletów. | Pełny zestaw testów po dodaniu prawdziwego seeda. | Test sprawdza, że reset czyści stare wiadomości i zostają tylko te z seeda. |
 | 12 | Przewijanie zegara i działający worker mogły jednocześnie przetwarzać te same zadania z różnym `ctx.now`. | Testy kolejki zadań w module rdzenia. | Koordynacja przewijania z workerem. Commit `9fdd5c6`. |
 | 13 | Panel ustawień pokazywał opis „Ceny za godzinę w groszach” przy polu w złotych, a dyspozytor i symulator wyświetlały techniczne nazwy urządzeń (`gate_lock`). | Zrzuty ekranu z testu dymnego wszystkich stron. | Poprawiony opis w szablonach planów i polskie nazwy urządzeń w `lib/device-label.ts`. Commit `3c6be58`. |
+| 14 | Generator historii do raportu S9 wpisał basenowi 132 godziny i 18 480 zł przychodu za listopad, choć basen nie jest sprzedawany w MVP. Testy przeszły, bo sprawdzały tylko stałość liczb, a nie ich sens. | Przegląd wyników raportu przed scaleniem: liczby porównane z README. | Generator i raport pomijają obiekty bez włączonej sprzedaży (`booking.types`), a wartości sprzed pilotażu liczone są dla tego samego zestawu obiektów. Commit `1200e06`. |
 
 ## Jak weryfikowaliśmy kod AI
 
 - **Granice modułów** sprawdza dependency-cruiser w CI. Moduł nie może sięgnąć do wnętrza innego modułu ani zaimportować modułu wyżej w grafie.
 - **Niezmienniki w bazie**: dwa ograniczenia `EXCLUDE`, `CHECK`, unikalne indeksy częściowe. Błąd w kodzie aplikacji nie wpuści podwójnej rezerwacji ani rezerwacji w czasie szkoły (test `I-K1` robi surowy `INSERT` z pominięciem aplikacji).
 - **Testy przez publiczny interfejs**: jednostkowe dla czystej logiki, integracyjne na prawdziwym Postgresie, scenariusze S1–S4 przez route handlery, E-S1 w przeglądarce.
-- **Uruchomienie całości**: przejście S1, S2, S3, S6 i S8 przez HTTP na działającej aplikacji z workerem oraz `docker compose up --build` ze świeżego klonu.
+- **Uruchomienie całości**: przejście S1, S2, S3, S6, S7 i S8 przez HTTP na działającej aplikacji z workerem oraz `docker compose up --build` ze świeżego klonu.
