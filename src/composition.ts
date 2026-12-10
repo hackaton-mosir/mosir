@@ -1,3 +1,4 @@
+import { bookingModule } from "@/src/modules/booking";
 import { calendarModule, setCalendarPricing } from "@/src/modules/calendar";
 import { quoteFor } from "@/src/modules/pricing";
 import { getEnv } from "@/src/core/env";
@@ -52,3 +53,4 @@ export function bootstrap(): void {
 
 setCalendarPricing((model, values, period) => { const result = quoteFor(model, values, period); return "amount" in result ? result.amount : null; });
 registerModule(calendarModule);
+registerModule(bookingModule);
