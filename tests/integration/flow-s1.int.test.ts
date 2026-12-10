@@ -5,7 +5,7 @@ import { withCtx } from "@/src/core/ctx";
 import { advance, setClock } from "@/src/core/clock";
 import { newId } from "@/src/core/ids";
 import { hold, manageView } from "@/src/modules/booking";
-import { createMockProvider, createPaymentSession, gatewayPay, processWebhook } from "@/src/modules/payments";
+import { createMockProvider, createPaymentSession, gatewayFail, gatewayPay, processWebhook } from "@/src/modules/payments";
 import { simDevices, simKeypad, ensureSimDevices } from "@/src/modules/access";
 import { devMailbox, eventLog, job } from "@/src/db/schema";
 import { setupTestDb, truncateAll } from "./helpers/db";
@@ -62,4 +62,26 @@ test("H-S1 (moduły): rezerwacja, płatność, bilet i PIN na bramie w oknie", a
   await advance(75, db);
   const rejected = await withCtx({ db }, (ctx) => simKeypad(ctx, gate.id, pin));
   expect(rejected).toMatchObject({ result: "rejected" });
+});
+
+test("odrzucona płatność: „Zapłać” tworzy nową próbę i druga płatność potwierdza rezerwację", async () => {
+  const held = await withCtx({ db, now: demoNow }, (ctx) => hold(ctx, {
+    type: "single", facilitySlug: "orlik-husarska", start: "2026-12-15T18:00:00Z", slots: 1,
+    email: "retry@example.test", termsAccepted: true,
+  }, { idempotencyKey: newId() }));
+  const token = held.manageUrl.split("/").at(-1)!;
+  const provider = createMockProvider(db);
+  const deliver = async (_url: string, rawBody: string, headers: Headers) => processWebhook(db, provider, rawBody, headers);
+
+  const first = await createPaymentSession(db, held.reservationId, { returnUrl: held.manageUrl });
+  await gatewayFail(first!.paymentUrl.split("/").at(-1)!, db, deliver);
+  expect((await withCtx({ db, now: demoNow }, (ctx) => manageView(ctx, token))).reservation.status).toBe("held");
+
+  const retry = await createPaymentSession(db, held.reservationId, { returnUrl: held.manageUrl });
+  expect(retry?.paymentUrl).toBeDefined();
+  expect(retry!.paymentUrl).not.toBe(first!.paymentUrl);
+  await gatewayPay(retry!.paymentUrl.split("/").at(-1)!, db, deliver);
+  const view = await withCtx({ db, now: demoNow }, (ctx) => manageView(ctx, token));
+  expect(view.reservation.status).toBe("confirmed");
+  expect(view.payment.status).toBe("paid");
 });

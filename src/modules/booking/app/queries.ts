@@ -52,11 +52,26 @@ export async function weekView(ctx: Ctx, facilityId: string, from: string, to: s
       start: item.startsAt.toISOString(), end: item.endsAt.toISOString(), status: item.status,
       paymentStatus: (await paymentStatusProvider(ctx, row.id)).status, ...(row.holdExpiresAt ? { holdExpiresAt: row.holdExpiresAt.toISOString() } : {}) }))) };
 }
-export async function currentAndNext(ctx: Ctx, facilityId: string) {
-  const rows = await ctx.tx.select({ occurrence, reservation }).from(occurrence).innerJoin(reservation, eq(reservation.id, occurrence.reservationId))
-    .where(and(eq(reservation.facilityId, facilityId), eq(reservation.status, "confirmed"), eq(occurrence.status, "active"), gt(occurrence.endsAt, ctx.now))).orderBy(occurrence.startsAt);
+/** Bieżący i następny potwierdzony termin obiektu (panel dyspozytora). */
+export async function currentAndNext(db: DbExecutor | Ctx, facilityId: string, now?: Date) {
+  const executor = "tx" in db ? db.tx : db;
+  const at = now ?? ("now" in db ? db.now : undefined);
+  if (!at) throw new Error("currentAndNext wymaga czasu biznesowego");
+  const rows = await executor.select({ occurrence, reservation }).from(occurrence).innerJoin(reservation, eq(reservation.id, occurrence.reservationId))
+    .where(and(eq(reservation.facilityId, facilityId), eq(reservation.status, "confirmed"), eq(occurrence.status, "active"), gt(occurrence.endsAt, at))).orderBy(occurrence.startsAt);
   const dto = (row: typeof rows[number] | undefined) => row ? { shortCode: shortCode(row.reservation.id), start: row.occurrence.startsAt.toISOString(), end: row.occurrence.endsAt.toISOString() } : undefined;
-  return { current: dto(rows.find((row) => row.occurrence.startsAt <= ctx.now)), next: dto(rows.find((row) => row.occurrence.startsAt > ctx.now)) };
+  return { current: dto(rows.find((row) => row.occurrence.startsAt <= at)), next: dto(rows.find((row) => row.occurrence.startsAt > at)) };
+}
+/** Potwierdzone, aktywne terminy nachodzące na [from, to) — światło wyzwalane stanem. */
+export async function confirmedSchedule(db: DbExecutor, facilityId: string, from: Date, to: Date) {
+  const rows = await db.select({ start: occurrence.startsAt, end: occurrence.endsAt }).from(occurrence).innerJoin(reservation, eq(reservation.id, occurrence.reservationId))
+    .where(and(eq(reservation.facilityId, facilityId), eq(reservation.status, "confirmed"), eq(occurrence.status, "active"), lt(occurrence.startsAt, to), gt(occurrence.endsAt, from)))
+    .orderBy(occurrence.startsAt);
+  return rows;
+}
+export async function reservationFacilityId(db: DbExecutor, reservationId: string): Promise<string | null> {
+  const [row] = await db.select({ facilityId: reservation.facilityId }).from(reservation).where(eq(reservation.id, reservationId));
+  return row?.facilityId ?? null;
 }
 export async function reservationContact(db: DbExecutor, reservationId: string) {
   const [row] = await db.select({ reservation, facility }).from(reservation).innerJoin(facility, eq(facility.id, reservation.facilityId)).where(eq(reservation.id, reservationId));

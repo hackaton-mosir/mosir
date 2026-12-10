@@ -1,7 +1,6 @@
 import { and, desc, eq, inArray, ne } from "drizzle-orm";
 import { withCtx, type Ctx } from "@/src/core/ctx";
 import type { Db, DbExecutor } from "@/src/core/db";
-import { now } from "@/src/core/clock";
 import { getEnv } from "@/src/core/env";
 import { newId } from "@/src/core/ids";
 import { lockKeys } from "@/src/core/locks";
@@ -20,13 +19,30 @@ export const confirmationStep = {
     await ctx.emit("payment.created", { paymentId: id, reservationId: input.reservationId, amount: input.amount }, { subjectId: input.reservationId });
   },
 };
+/**
+ * Płatność do (ponownej) próby: najnowsza `pending`, a po odrzuconej przez bramkę (`failed`)
+ * nowa `pending` z tą samą kwotą i terminem, dopóki trwa hold. Tylko jedna próba naraz.
+ */
+async function retryablePayment(database: Db, reservationId: string) {
+  return withCtx({ db: database }, async (ctx) => {
+    await lockKeys(ctx, [`payment-reservation:${reservationId}`]);
+    const [latest] = await ctx.tx.select().from(payment).where(eq(payment.reservationId, reservationId)).orderBy(desc(payment.createdAt), desc(payment.id)).limit(1);
+    if (!latest || latest.expiresAt <= ctx.now) return null;
+    if (latest.status === "pending") return latest;
+    if (latest.status !== "failed") return null;
+    const id = newId();
+    const [created] = await ctx.tx.insert(payment).values({ id, reservationId, provider: latest.provider, amount: latest.amount, expiresAt: latest.expiresAt }).returning();
+    await ctx.emit("payment.created", { paymentId: id, reservationId, amount: latest.amount }, { subjectId: reservationId });
+    return created;
+  });
+}
 /** Called only after the hold commits. Network failure leaves a retryable pending payment. */
 export async function createPaymentSession(database: Db, reservationId: string, options: { returnUrl?: string } = {}): Promise<{ paymentUrl: string } | null> {
   const returnUrl = options.returnUrl ?? "/";
   const parsedReturnUrl = new URL(returnUrl, getEnv().APP_URL);
   if (parsedReturnUrl.origin !== new URL(getEnv().APP_URL).origin) throw new DomainError("validation_failed", { field: "returnUrl" });
-  const [record] = await database.select().from(payment).where(and(eq(payment.reservationId, reservationId), eq(payment.status, "pending"))).orderBy(desc(payment.createdAt)).limit(1);
-  if (!record || record.expiresAt <= await now(database)) return null;
+  const record = await retryablePayment(database, reservationId);
+  if (!record) return null;
   try {
     const session = await createMockProvider(database).createSession({ paymentId: record.id, amount: record.amount, currency: "PLN", expiresAt: record.expiresAt, returnUrl, webhookUrl: `${getEnv().APP_URL}/api/v1/payments/mock/webhook`, description: "Rezerwacja Sport po dzwonku" });
     await database.update(payment).set({ externalId: session.externalId }).where(and(eq(payment.id, record.id), eq(payment.status, "pending")));
