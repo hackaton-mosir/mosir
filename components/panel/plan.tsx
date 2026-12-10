@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { toast } from "sonner";
-import { AlertTriangle, BookOpen, CheckCircle2, FileCode2, History, Loader2, LockKeyhole, RotateCcw, Rocket, ScanSearch, Sparkles } from "lucide-react";
+import { AlertTriangle, BookOpen, Bot, CheckCircle2, Download, FileCode2, History, Loader2, LockKeyhole, RotateCcw, Rocket, ScanSearch, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -381,14 +381,34 @@ function StatusPill({ status, count }: { status: "clean" | "checking" | "ok" | "
   return <span className="inline-flex items-center gap-1.5 rounded-full bg-red-100 px-3 py-1 font-medium text-red-900"><AlertTriangle className="size-3.5" aria-hidden /> {count} {count === 1 ? "błąd" : count < 5 ? "błędy" : "błędów"}</span>;
 }
 
+function PlanDownloads() {
+  return (
+    <div className="flex flex-wrap gap-2">
+      <Button asChild variant="outline" className="h-11">
+        <a href="/api/v1/panel/plan-docs/skill" download title="Plik SKILL.md dla agenta AI (Claude Code, Codex). Zapisz jako .claude/skills/mosir-plan-dsl/SKILL.md albo wklej do rozmowy z agentem.">
+          <Bot className="size-4" aria-hidden /> Pobierz skill dla agenta
+        </a>
+      </Button>
+      <Button asChild variant="outline" className="h-11">
+        <a href="/api/v1/panel/plan-docs/docs" download title="Pełna dokumentacja DSL planu ze słownikiem pól i szablonami wygenerowanymi z kodu.">
+          <Download className="size-4" aria-hidden /> Pobierz pełną dokumentację
+        </a>
+      </Button>
+    </div>
+  );
+}
+
 export function PlanScreen({ id }: { id: string }) {
   const resource = useResource(`${facilityPath(id)}/plan`, PlanResponseSchema);
   return (
     <>
       <FacilityHeading id={id} title="Plan obiektu">
-        <p className="max-w-3xl text-muted-foreground">
-          Plan w DSL opisuje, jak obiekt działa: sloty, warstwy kalendarza, urządzenia i ścieżkę wejścia. Dane zmieniane co tydzień (blokady, cennik, godziny) są w ustawieniach.
-        </p>
+        <div className="flex flex-wrap items-end justify-between gap-4">
+          <p className="max-w-3xl text-muted-foreground">
+            Plan w DSL opisuje, jak obiekt działa: sloty, warstwy kalendarza, urządzenia i ścieżkę wejścia. Dane zmieniane co tydzień (blokady, cennik, godziny) są w ustawieniach.
+          </p>
+          <PlanDownloads />
+        </div>
       </FacilityHeading>
       <FacilityNav id={id} active="plan" />
       {resource.loading && <LoadingState />}

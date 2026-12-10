@@ -1,0 +1,31 @@
+import { describe, expect, it } from "vitest";
+import { loadPlan } from "./loader";
+import { planSections } from "./schema";
+import { readPlanHandbook } from "./handbook";
+import { readPlanTemplates } from "./templates";
+
+const templates = readPlanTemplates();
+const yamlBlocks = (markdown: string) => [...markdown.matchAll(/```yaml\n([\s\S]*?)```/g)].map((match) => match[1]);
+
+describe("plan handbooks", () => {
+  it.each(["docs", "skill"] as const)("%s carries the generated dictionary and every template", (kind) => {
+    const { markdown } = readPlanHandbook(kind);
+    expect(markdown).toContain("## Dodatek A: słownik DSL");
+    for (const section of planSections) expect(markdown).toContain(`### \`${section.name}\``);
+    for (const [name, yaml] of Object.entries(templates)) {
+      expect(markdown).toContain(`### \`${name}\``);
+      expect(markdown).toContain(yaml.trimEnd());
+    }
+  });
+
+  it("skill starts with agent skill frontmatter", () => {
+    expect(readPlanHandbook("skill").markdown).toMatch(/^---\nname: mosir-plan-dsl\ndescription: .+\n---\n/);
+  });
+
+  it("every complete plan example in the docs and the skill passes the loader", () => {
+    const examples = ["docs", "skill"].flatMap((kind) => yamlBlocks(readPlanHandbook(kind as "docs" | "skill").markdown))
+      .filter((yaml) => /^extends: .+\nfacility:/m.test(yaml));
+    expect(examples.length).toBeGreaterThanOrEqual(2);
+    for (const yaml of examples) expect(loadPlan(yaml, { templates })).toMatchObject({ ok: true });
+  });
+});

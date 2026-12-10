@@ -7,6 +7,7 @@ import { AvailabilityResponseSchema, PlanCheckResponseSchema, PlanPublishRespons
 import { GET as plan } from "@/app/api/v1/panel/facilities/[id]/plan/route";
 import { POST as validate } from "@/app/api/v1/panel/facilities/[id]/plan/validate/route";
 import { POST as publish } from "@/app/api/v1/panel/facilities/[id]/plan/publish/route";
+import { GET as handbook } from "@/app/api/v1/panel/plan-docs/[kind]/route";
 import { GET as availability } from "@/app/api/v1/facilities/[slug]/availability/route";
 import { httpSetup, loginHttp, params, payHttp, request, reserveHttp, responseBody } from "./helpers";
 
@@ -59,4 +60,19 @@ test("with future access codes a booking change publishes, a path change is refu
   expect(await responseBody(await publish(request(path, "POST", { yaml: longerSlots, expectedVersion: 1 }, { cookie: operator }), params({ id })))).toMatchObject({ number: 2, changedSections: ["booking"] });
   const newPath = `${longerSlots}paths:\n  default:\n    points: [brama]\n    label: [Wpisz PIN na bramie.]\n`;
   expect(await responseBody(await publish(request(path, "POST", { yaml: newPath, expectedVersion: 2 }, { cookie: operator }), params({ id })), 422)).toMatchObject({ error: "paths_in_use" });
+});
+
+test("plan DSL docs and agent skill download as Markdown for staff only", async () => {
+  expect(await responseBody(await handbook(request("panel/plan-docs/skill"), params({ kind: "skill" })), 401)).toMatchObject({ error: "unauthorized" });
+  const cookie = await loginHttp(fixture.seed.users.sp31);
+  for (const [kind, filename, start] of [["skill", "SKILL.md", "---\nname: mosir-plan-dsl"], ["docs", "dsl-planu-dokumentacja.md", "# DSL planu obiektu"]] as const) {
+    const response = await handbook(request(`panel/plan-docs/${kind}`, "GET", undefined, { cookie }), params({ kind }));
+    expect(response.status).toBe(200);
+    expect(response.headers.get("content-type")).toBe("text/markdown; charset=utf-8");
+    expect(response.headers.get("content-disposition")).toBe(`attachment; filename="${filename}"`);
+    const text = await response.text();
+    expect(text.startsWith(start)).toBe(true);
+    expect(text).toContain("## Dodatek B: szablony");
+  }
+  expect(await responseBody(await handbook(request("panel/plan-docs/secrets", "GET", undefined, { cookie }), params({ kind: "secrets" })), 404)).toMatchObject({ error: "not_found" });
 });

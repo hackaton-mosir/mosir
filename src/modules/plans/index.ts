@@ -10,3 +10,5 @@ export type { PublishPlanInput } from "./publish";
 export { readPlanTemplates } from "./templates";
 export { changedSections, checkPlanDraft, planDictionary, planVersions, summarizePlan, templateOf } from "./editor";
 export type { PlanDraftCheck } from "./editor";
+export { PLAN_HANDBOOKS, planReference, readPlanHandbook } from "./handbook";
+export type { PlanHandbook } from "./handbook";
