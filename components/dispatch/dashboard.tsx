@@ -17,6 +17,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import {
   DispatchOverviewSchema,
+  ServiceTasksResponseSchema,
   type DispatchOverview,
 } from "@/src/contracts/api";
 import { formatDateRange, formatDay, formatTime } from "@/lib/format";
@@ -32,6 +33,7 @@ import { sortedAlerts } from "./feed-values";
 import { LiveFeed } from "./feed";
 import { UnlockForm } from "./unlock-form";
 import { ServiceCodeForm } from "./service-code-form";
+import { ServiceTasksSection } from "./service-tasks";
 import { deviceLabel } from "@/lib/device-label";
 
 type Facility = DispatchOverview["facilities"][number];
@@ -233,6 +235,8 @@ export function DispatchScreen() {
     DispatchOverviewSchema,
     3000,
   );
+  const tasks = useResource("/dispatch/service-tasks", ServiceTasksResponseSchema, 3000);
+  const refresh = () => { resource.refresh(); tasks.refresh(); };
   const data = resource.data;
   return (
     <>
@@ -242,6 +246,11 @@ export function DispatchScreen() {
             <Radio className="size-4" aria-hidden />
             Aktualizacja co 3 sekundy
           </span>
+          {tasks.data && (
+            <a href="#zadania-serwisowe" className="font-medium underline underline-offset-4">
+              Zadania do obsłużenia: {tasks.data.tasks.filter(task => task.status === "open" || task.status === "in_progress").length}
+            </a>
+          )}
           {data && (
             <span>
               Zegar obiektów: {formatDay(data.serverNow)},{" "}
@@ -288,7 +297,7 @@ export function DispatchScreen() {
                 </div>
                 <UnlockForm
                   devices={facility.devices}
-                  refresh={resource.refresh}
+                  refresh={refresh}
                 />
               </div>
             )}
@@ -313,7 +322,7 @@ export function DispatchScreen() {
               <FacilityCard
                 key={facility.slug}
                 facility={facility}
-                refresh={resource.refresh}
+                refresh={refresh}
                 serverNow={data.serverNow}
               />
             ))}
@@ -340,11 +349,14 @@ export function DispatchScreen() {
                   data.facilities.find((f) => f.slug === alert.facilitySlug)
                     ?.name ?? alert.facilitySlug
                 }
-                refresh={resource.refresh}
+                refresh={refresh}
               />
             ))}
         </aside>
       </div>
+      {tasks.loading && <LoadingState />}
+      {tasks.error !== undefined && <ErrorState error={tasks.error} retry={tasks.refresh} />}
+      {tasks.data && <ServiceTasksSection data={tasks.data} refresh={refresh} />}
       <section className="border-t pt-8">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
           <h2 className="mk-heading text-2xl">Na żywo</h2>

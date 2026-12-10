@@ -13,6 +13,10 @@ export function describeEvent(event: { type: string; payload: Record<string, unk
     case "alert.opened": return { text: event.payload.type === "BRUTE_FORCE" ? "Alarm: wielokrotne błędne próby dostępu" : event.payload.type === "LOW_BATTERY" ? "Alarm: niski poziom baterii" : "Alarm: urządzenie bez połączenia", severity: event.payload.type === "BRUTE_FORCE" ? "error" : "warning" };
     case "alert.acknowledged": return { text: "Operator przyjął alert", severity: "info" };
     case "alert.resolved": return { text: "Zamknięto alert", severity: "success" };
+    case "service_task.created": return { text: "Utworzono zadanie serwisowe", severity: "warning" };
+    case "service_task.taken": return { text: "Operator przyjął zadanie serwisowe", severity: "info" };
+    case "service_task.completed": return { text: "Zakończono zadanie serwisowe", severity: "success" };
+    case "service_task.cancelled": return { text: "Anulowano zadanie serwisowe", severity: "info" };
     case "light.switched": return { text: event.payload.on ? "Włączono oświetlenie" : "Wyłączono oświetlenie", severity: "info" };
     case "reservation.held": return { text: "Utworzono rezerwację oczekującą na płatność", severity: "info" };
     case "reservation.confirmed": return { text: "Potwierdzono rezerwację", severity: "success" };

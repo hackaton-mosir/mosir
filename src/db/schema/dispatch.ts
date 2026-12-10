@@ -9,5 +9,6 @@ export const alert = pgTable("alert", {
 }, (t) => [uniqueIndex("alert_unresolved_device_type").on(t.deviceId, t.type).where(sql`${t.status} <> 'resolved'`), check("alert_status_check", sql`${t.status} IN ('open','acknowledged','resolved')`)]);
 export const serviceTask = pgTable("service_task", {
   id: uuid("id").primaryKey(), alertId: uuid("alert_id").references(() => alert.id), facilityId: uuid("facility_id").notNull().references(() => facility.id), description: text("description").notNull(), bring: text("bring").array().notNull().default(sql`'{}'::text[]`),
+  assignedTo: uuid("assigned_to"), completionNote: text("completion_note"), cancellationReason: text("cancellation_reason"),
   status: text("status", { enum: ["open", "in_progress", "done", "cancelled"] }).notNull().default("open"), createdAt: createdAt(),
 }, (t) => [check("service_task_status_check", sql`${t.status} IN ('open','in_progress','done','cancelled')`)]);

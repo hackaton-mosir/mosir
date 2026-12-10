@@ -20,3 +20,4 @@ export const dispatchModule = {
   },
   jobs: { "dispatch.evaluate_lights": evaluateFacilityLights, "dispatch.check_offline": checkOffline },
 };
+export { listServiceTasks, takeServiceTask, completeServiceTask, cancelServiceTask } from "./service-tasks";

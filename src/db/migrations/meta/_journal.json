@@ -29,6 +29,13 @@
       "when": 1796920411031,
       "tag": "0003_mushy_dorian_gray",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1796921876048,
+      "tag": "0004_old_tarot",
+      "breakpoints": true
     }
   ]
 }

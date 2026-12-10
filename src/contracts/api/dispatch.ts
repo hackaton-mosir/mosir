@@ -43,3 +43,24 @@ export type DispatchFeedQuery = z.infer<typeof DispatchFeedQuerySchema>;
 export type FeedEvent = z.infer<typeof FeedEventSchema>;
 export type DispatchFeedResponse = z.infer<typeof DispatchFeedResponseSchema>;
 export type UnlockRequest = z.infer<typeof UnlockRequestSchema>;
+
+export const ServiceTaskStatusSchema = z.enum(["open", "in_progress", "done", "cancelled"]);
+export const ServiceTasksQuerySchema = z.object({
+  status: ServiceTaskStatusSchema.optional(), facilitySlug: IdSchema.optional(),
+}).strict();
+export const CompleteServiceTaskRequestSchema = z.object({ note: z.string().trim().min(1).max(2000) }).strict();
+export const CancelServiceTaskRequestSchema = z.object({ reason: z.string().trim().min(1).max(2000) }).strict();
+export const ServiceTasksResponseSchema = z.object({
+  ...ServerTimeShape,
+  tasks: z.array(z.object({
+    id: z.uuid(), alertId: z.uuid().nullable(), alertType: z.string().nullable(),
+    facilitySlug: IdSchema, facilityName: z.string(), deviceName: z.string().nullable(),
+    description: z.string(), bring: z.array(z.string()), status: ServiceTaskStatusSchema,
+    createdAt: UtcInstantSchema, assignedTo: z.uuid().nullable(), assigneeName: z.string().nullable(),
+    completionNote: z.string().nullable(), cancellationReason: z.string().nullable(),
+  })),
+});
+export type ServiceTaskStatus = z.infer<typeof ServiceTaskStatusSchema>;
+export type ServiceTasksQuery = z.infer<typeof ServiceTasksQuerySchema>;
+export type ServiceTasksResponse = z.infer<typeof ServiceTasksResponseSchema>;
+export type ServiceTask = ServiceTasksResponse["tasks"][number];

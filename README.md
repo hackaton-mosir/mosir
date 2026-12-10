@@ -125,12 +125,13 @@ Testy: `I-D1`, `sim.int.test.ts`.
 ### S7 — bateria 18%, obsługa przez dyspozytora
 
 1. W [/dyspozytor](http://localhost:3000/dyspozytor) po resecie jest już alert **`LOW_BATTERY`** dla kłódki bramy Orlika Kraśnicka. W [symulatorze](http://localhost:3000/dev/symulator?facility=orlik-krasnicka) karta bramy pokazuje **18%**. Ponowne wywołanie progu: zmień baterię na 30%, zapisz, następnie na 18% i zapisz.
-2. Przyjmij alert w panelu. Moduł tworzy też rekord `service_task` z opisem i wyposażeniem serwisu; osobnego ekranu obsługi tych zadań jeszcze nie ma.
+2. Przyjmij alert w panelu. W sekcji **„Zadania serwisowe”** jest otwarte zadanie z opisem i listą wyposażenia. Kliknij **„Przyjmij zadanie”** — przejdzie do realizacji i zapisze zalogowanego operatora. Listę można filtrować po statusie i obiekcie.
 3. Na karcie obiektu wybierz zamek, wpisz **powód zdalnego otwarcia**, kliknij **„Otwórz zdalnie”**, a w oknie potwierdzenia **„Potwierdzam, otwórz”**. Worker wykona polecenie; sprawdź stan zamka i wpis z operatorem oraz powodem w dzienniku. Zdalne otwarcie wymaga urządzenia online.
 4. Kliknij **„Kod serwisowy”** na karcie obiektu, wybierz **„Kłódka bramy”**, wpisz powód, np. „Wymiana baterii przez serwis”, i potwierdź wydanie kodu. Zapisz jednorazowo pokazany PIN i godzinę ważności. Kod działa przez **30 minut zegara obiektów od wydania**, bez rezerwacji i tylko na wybranym punkcie.
-5. W symulatorze wpisz PIN na bramie: otworzy się. Ten sam PIN na zamku zaplecza zostanie odrzucony. Po upływie 30 minut PIN jest odrzucany także na bramie, a worker usuwa go z zamka. Do pokazania wygaśnięcia przesuń zegar `/dev` o 30 minut; przed powrotem do wspólnego skryptu wykonaj reset. Jeśli kod wydano przy zamku offline, instalacja poczeka na łączność, ale koniec ważności się nie przesunie.
+5. Po wymianie baterii kliknij **„Zakończ”** przy zadaniu, wpisz notatkę, np. „Wymieniono baterię, sprawdzono zamek”, i potwierdź wykonanie. Bateria w panelu i symulatorze wróci do **100%**, powiązany alert zniknie, a dziennik pokaże zakończenie zadania, raport baterii i rozwiązanie alertu. Zadanie pozostaje w historii (filtr „Zakończone”); anulowanie wymaga powodu i nie wymienia baterii.
+6. W symulatorze wpisz PIN na bramie: otworzy się. Ten sam PIN na zamku zaplecza zostanie odrzucony. Po upływie 30 minut PIN jest odrzucany także na bramie, a worker usuwa go z zamka. Do pokazania wygaśnięcia przesuń zegar `/dev` o 30 minut; przed powrotem do wspólnego skryptu wykonaj reset. Jeśli kod wydano przy zamku offline, instalacja poczeka na łączność, ale koniec ważności się nie przesunie.
 
-Testy: `I-D2`, `I-D5`, `I-D6`, `service-codes.int.test.ts`, `routes-dispatch.int.test.ts`.
+Testy: `I-D2`, `I-D5`, `I-D6`, `service-tasks.int.test.ts`, `service-codes.int.test.ts`, `routes-dispatch.int.test.ts`.
 
 ### S8 — domofon i światło o 21:05
 
@@ -323,7 +324,7 @@ Tabela aktualizuje założenia z [pierwotnej wizji](docs/Tab_1.md) do stanu impl
 | Bramka nie utworzy sesji | Hold pozostaje zapisany. Strona rezerwacji pozwala ponowić płatność przed końcem holda. | Prawdziwy dostawca płatności nie jest podłączony. |
 | Webhook się spóźni lub przyjdzie drugi raz | Podpis, kwota i stan są sprawdzane. Powtórka nie potwierdza drugi raz; spóźniona lub nadmiarowa wpłata trafia do zwrotu. | W MVP zwrot realizuje mock. |
 | Wiadomość nie zostanie wysłana | Bilet jest dostępny na stronie. Zadanie wysyłki ma ponowienia i stan `failed` po wyczerpaniu prób. | Transport zapisuje pocztę do `/dev/poczta`; nie ma SMTP ani odzyskiwania linków po e-mailu. |
-| Bateria poniżej 20% | Alert `LOW_BATTERY` i rekord zadania serwisowego z opisem wyposażenia. | Wymiana baterii jest czynnością serwisu, panel zadań serwisowych nie powstał. |
+| Bateria poniżej 20% | Alert `LOW_BATTERY` i zadanie w panelu dyspozytora: przyjęcie przez operatora, zakończenie z notatką lub anulowanie z powodem. | Zakończenie wymiany w symulatorze przywraca 100% baterii i rozwiązuje powiązany alert. Fizyczną wymianę wykonuje serwis. |
 | Kod nie działa na miejscu | Domofon zgłasza wezwanie; operator może zlecić zdalne otwarcie albo wydać kod serwisowy na jeden punkt na 30 min, zawsze z powodem. | Nowy kod wymaga łączności do instalacji; przy offline poczeka na powrót zamka bez przedłużania ważności. |
 | Brak prądu lub uszkodzony zamek | Symulator nie realizuje fizycznego obejścia. | Proponowana procedura pilotażu: klucz awaryjny w kontrolowanym depozycie, weryfikacja rezerwacji przez dyspozytora i zapis interwencji. Nie jest to wdrożona funkcja. |
 
@@ -381,6 +382,7 @@ Konfiguracja sama uruchamia migracje testowej bazy, ustawia `DEV_MODULES=1` i `T
 | `I-K3`–`I-K7`: konflikt, propozycje, zmiana i zwrot | [booking-conflicts.int.test.ts](tests/integration/booking-conflicts.int.test.ts) |
 | `I-D1`–`I-D5`: próby, bateria, offline, światło, zdalne otwarcie | [dispatch.int.test.ts](tests/integration/dispatch.int.test.ts) |
 | `I-D6`: kod serwisowy na jeden punkt, 30 min, usunięcie, offline i audyt; HTTP wyłącznie operatora | [service-codes.int.test.ts](tests/integration/service-codes.int.test.ts), [routes-dispatch.int.test.ts](tests/integration/routes-dispatch.int.test.ts) |
+| Serwis: CAS, wykonawca, notatka/powód, wymiana baterii i rozwiązanie alertu; autoryzacja operatora | [service-tasks.int.test.ts](tests/integration/service-tasks.int.test.ts), [routes-service-tasks.int.test.ts](tests/integration/routes-service-tasks.int.test.ts) |
 | `I-J1`–`I-J3`: rollback zadania, kolejność i równolegli wykonawcy | [core-jobs.int.test.ts](tests/integration/core-jobs.int.test.ts) |
 | `H-S1`: przepływ wszystkich podpiętych modułów, mail i PIN | [flow-s1.int.test.ts](tests/integration/flow-s1.int.test.ts) |
 | `H-S1`, `H-S2`: rezerwacja przez HTTP, podpisana płatność i wygaśnięcie | [booking-flow.http.test.ts](tests/http/booking-flow.http.test.ts) |
@@ -405,7 +407,7 @@ W [rejestrze błędów AI](docs/ai-bledy.md) zapisaliśmy rzeczywiste pomyłki, 
 
 1. Integracja sandboxa PayU/P24, sterownika sprzętowego i transportu SMTP. Sprawdzenie ograniczeń TTLock dotyczących tego samego PIN-u w wielu oknach, limitu kodów i odwołania przy offline.
 2. Wykonywanie retencji danych i pełna rotacja sekretów. Produkcyjne logowanie personelu i odzyskiwanie linków mieszkańca.
-3. Ekran obsługi zadań serwisu, a potem check-in ze szkodą (S5).
+3. Check-in ze zgłoszeniem szkody (S5). Panel zadań serwisowych i wymiana baterii w symulatorze są dostępne w `/dyspozytor`.
 4. Pilotaż jednego obiektu, procedury dostępu awaryjnego i pomiary. Przy rozszerzeniu z 5 do 40 obiektów najpierw zmierzyć koszt liczenia dostępności; w razie potrzeby dodać cache unieważniany zdarzeniami. Nie wykonaliśmy testu obciążeniowego dla 40 obiektów. Limity w pamięci procesu wymagają wspólnego magazynu przy wielu instancjach WWW; broker może przejąć publikację zdarzeń z outboxa.
 
 ## Dokumenty
