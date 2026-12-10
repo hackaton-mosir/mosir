@@ -1,5 +1,5 @@
 import { Suspense } from "react";
-import { PortalLoading } from "../../_loading";
+import { PortalLoading } from "../../../_loading";
 import { notFound } from "next/navigation";
 import { ListingAvailability } from "@/components/portal/availability/ListingAvailability";
 import { ListingHeader } from "@/components/portal/listing/ListingHeader";
@@ -7,7 +7,7 @@ import { RulesAccordion } from "@/components/portal/listing/RulesAccordion";
 import { getAvailability, getListing } from "@/lib/portal";
 
 export default function ListingPage(props: PageProps<"/o/[slug]">) {
-  return <Suspense fallback={<PortalLoading title="Obiekt" />}><ListingContent {...props} /></Suspense>;
+  return <Suspense fallback={<PortalLoading tabPage title="Obiekt" />}><ListingContent {...props} /></Suspense>;
 }
 
 async function ListingContent({ params }: PageProps<"/o/[slug]">) {

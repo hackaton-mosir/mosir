@@ -2,7 +2,6 @@ import { Suspense } from "react";
 import Link from "next/link";
 import { ArrowUpRight, MapPin } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
-import { BottomNav } from "@/components/portal/bottom-nav/BottomNav";
 import { DisciplineIcon } from "@/components/portal/icons/DisciplineIcon";
 import { ListingCard } from "@/components/portal/listing-card/ListingCard";
 import { MockMap } from "@/components/portal/mock-map/MockMap";
@@ -20,7 +19,7 @@ export default function HomePage() {
 
 function HomeLoading() {
   return (
-    <PortalShell footer={<BottomNav />} className="max-w-5xl">
+    <PortalShell tabPage className="max-w-5xl">
       <Skeleton className="h-56 w-full" />
       <h1 className="mk-heading text-[32px]">Czego szukasz?</h1>
       <Skeleton className="h-52 w-full" />
@@ -43,16 +42,16 @@ async function HomeContent() {
     { label: "Sala", href: "/szukaj?typ=Sala" },
   ];
   return (
-    <PortalShell footer={<BottomNav />} className="max-w-5xl gap-0 px-0 py-0">
+    <PortalShell tabPage className="max-w-5xl gap-0 px-0 py-0">
       <section aria-labelledby="start-heading">
         <div className="relative h-60 overflow-hidden sm:h-72 sm:rounded-b-2xl">
-          <MockMap pins={catalog.listings.map(({ facility, title }) => ({ ...facility.mapPin, label: title }))} title="Poglądowa mapa obiektów sportowych w Lublinie" />
+          <MockMap className="home-map" pins={catalog.listings.map(({ facility, title }) => ({ ...facility.mapPin, label: title }))} title="Poglądowa mapa obiektów sportowych w Lublinie" />
           <p className="absolute top-4 left-4 inline-flex min-h-11 items-center gap-2 rounded-full bg-background px-4 text-sm font-semibold shadow-sm">
             <MapPin className="size-4" aria-hidden /> Sport po dzwonku · Lublin
           </p>
           <span className="absolute right-4 bottom-9 rounded bg-background/90 px-2 py-1 text-xs text-muted-foreground">Mapa poglądowa</span>
         </div>
-        <div className="relative -mt-6 rounded-t-3xl bg-background px-4 pt-3 shadow-[0_-8px_24px_-12px_oklch(0_0_0/0.25)] sm:mx-auto sm:max-w-xl">
+        <div className="home-search relative -mt-6 rounded-t-3xl bg-background px-4 pt-3 shadow-[0_-8px_24px_-12px_oklch(0_0_0/0.25)] sm:mx-auto sm:max-w-xl">
           <div className="mx-auto mb-4 h-1 w-10 rounded-full bg-border" aria-hidden />
           <h1 id="start-heading" className="mk-heading mb-4 text-[32px]">Czego szukasz?</h1>
           <SearchPanel weekStart={today} />

@@ -1,11 +1,10 @@
 import { AppBar } from "@/components/portal/app-bar/AppBar";
-import { BottomNav } from "@/components/portal/bottom-nav/BottomNav";
 import { PortalShell } from "@/components/portal/portal-shell/PortalShell";
 import { RecoveryForm } from "@/components/portal/reservation/RecoveryForm";
 
 export default function MyReservationsPage() {
   return (
-    <PortalShell header={<AppBar title="Rezerwacje" backHref="/" />} footer={<BottomNav />}>
+    <PortalShell header={<AppBar title="Rezerwacje" backHref="/" />} tabPage>
       <h2 className="mk-heading text-3xl">Moje rezerwacje</h2>
       <RecoveryForm />
     </PortalShell>

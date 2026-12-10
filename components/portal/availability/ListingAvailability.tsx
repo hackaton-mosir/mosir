@@ -54,8 +54,8 @@ export function ListingAvailability({ listing, days, introduction, children, ide
   }, [router]);
 
   return (
-    <PortalShell header={<AppBar title="Obiekt" backHref="/szukaj" />} footer={
-      mode === "single" ? <StickyCta hint={<span aria-live="polite">{chosen.length ? formatDateRange(chosen[0].start, chosen[chosen.length - 1].end) : "Zaznacz godzinę, możesz dobrać sąsiednią"}</span>}>
+    <PortalShell tabPage header={<AppBar title="Obiekt" backHref="/szukaj" />} footer={
+      mode === "single" ? <StickyCta className="bottom-(--portal-nav-height) pb-3" hint={<span aria-live="polite">{chosen.length ? formatDateRange(chosen[0].start, chosen[chosen.length - 1].end) : "Zaznacz godzinę, możesz dobrać sąsiednią"}</span>}>
         {chosen.length ? (
           <Button asChild className={CTA_CLASS}>
             <Link prefetch={false} href={`/o/${encodeURIComponent(listing.slug)}/rezerwuj?${new URLSearchParams({ start: chosen[0].start, slots: String(chosen.length) })}`}>Rezerwuj · {formatPrice(total)}</Link>

@@ -32,6 +32,8 @@ export interface Facility {
   readonly photoHue: number;
   readonly notice?: string;
   readonly mapPin: { readonly x: number; readonly y: number };
+  /** WGS84 position for the live map. */
+  readonly coords: { readonly lat: number; readonly lng: number };
   /** Długość PIN-u do zamków obiektu (4–8 cyfr). Ustawia operator obiektu. */
   readonly pinLength: number;
 }

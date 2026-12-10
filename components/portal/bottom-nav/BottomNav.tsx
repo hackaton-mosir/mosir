@@ -1,5 +1,6 @@
 "use client";
 
+import { Suspense } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Compass, Search, Ticket } from "lucide-react";
@@ -14,9 +15,16 @@ const ITEMS = [
 
 /** In normal flow: reserves its full height, including the safe area. */
 export function BottomNav() {
-  const pathname = usePathname();
+  return <Suspense fallback={<NavLinks pathname="" />}><CurrentNav /></Suspense>;
+}
+
+function CurrentNav() {
+  return <NavLinks pathname={usePathname()} />;
+}
+
+function NavLinks({ pathname }: { pathname: string }) {
   return (
-    <nav aria-label="Nawigacja główna" className="sticky bottom-0 z-20 mt-auto border-t border-border bg-background/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-md">
+    <nav aria-label="Nawigacja główna" className="sticky bottom-0 z-20 mt-auto h-(--portal-nav-height) shrink-0 border-t border-border bg-background/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-md">
       <div className="mx-auto grid w-full max-w-3xl grid-cols-3">
         {ITEMS.map(({ href, label, Icon }) => {
           const active = pathname === href || (href === "/moje-rezerwacje" && pathname.startsWith("/r/"));

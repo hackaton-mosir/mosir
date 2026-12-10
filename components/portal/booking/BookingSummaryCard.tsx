@@ -7,7 +7,7 @@ import type { Listing, Quote } from "@/lib/portal/types";
 
 export function BookingSummaryCard({ listing, quote }: { readonly listing: Listing; readonly quote: Quote }) {
   return (
-    <Card className="mk-surface gap-0 overflow-hidden p-0">
+    <Card className="booking-reveal mk-surface gap-0 overflow-hidden p-0">
       <div className="flex items-center gap-3 p-3">
         <div className="w-20 shrink-0 overflow-hidden rounded-lg">
           <FacilityPhoto facility={listing.facility} width={80} height={72} />

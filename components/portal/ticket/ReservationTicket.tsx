@@ -5,9 +5,9 @@ import type { Listing, Reservation } from "@/lib/portal/types";
 
 export function ReservationTicket({ reservation: r, listing }: { readonly reservation: Reservation; readonly listing: Listing }) {
   return <>
-    <article aria-label="Bilet z kodem wejścia" className="overflow-hidden rounded-xl border border-border">
+    <article aria-label="Bilet z kodem wejścia" className="booking-reveal overflow-hidden rounded-xl border border-border">
       <div className="flex flex-col gap-2 p-4">
-        <Badge className="h-8 gap-1.5 self-start bg-state-ok/15 px-3 text-sm text-state-ok"><CircleCheck aria-hidden /> Opłacona</Badge>
+        <Badge className="h-8 gap-1.5 self-start bg-state-ok/15 px-3 text-sm text-state-ok"><CircleCheck className="ticket-check" aria-hidden /> Opłacona</Badge>
         <h2 className="mk-heading text-3xl leading-tight">{listing.facility.name}</h2>
         <p className="text-sm text-muted-foreground">{listing.facility.address}</p>
         <p className="pt-2 text-base font-semibold">{formatDateRange(r.start, r.end)}</p>

@@ -59,7 +59,7 @@ function FreeSlot({ slot, isSelected, onToggle }: { slot: Slot; isSelected: bool
       aria-pressed={isSelected}
       onClick={() => onToggle(slot.id)}
       className={cn(
-        "flex h-16 w-full flex-col items-center justify-center rounded-[var(--radius)] border-2 text-sm transition-[transform,background-color] active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
+        "portal-press flex h-16 w-full flex-col items-center justify-center rounded-[var(--radius)] border-2 text-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
         isSelected
           ? "border-primary bg-primary text-primary-foreground"
           : "border-slot-free bg-slot-free/10 text-foreground hover:border-slot-free",

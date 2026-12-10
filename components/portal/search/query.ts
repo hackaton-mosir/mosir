@@ -40,7 +40,8 @@ export function readSearchFilters(params: SearchParams): SearchFilters {
   };
 }
 
-export function searchHref(filters: SearchFilters): string {
+/** `base` lets the map tab reuse the same shareable filter URL. */
+export function searchHref(filters: SearchFilters, base: "/szukaj" | "/mapa" = "/szukaj"): string {
   const params = new URLSearchParams();
   const fields = {
     q: filters.query, date_from: filters.dateFrom, time_from: filters.timeFrom,
@@ -51,7 +52,7 @@ export function searchHref(filters: SearchFilters): string {
     if (value !== undefined && value !== "") params.set(key, String(value));
   }
   for (const amenity of filters.amenities ?? []) params.append("amenity", amenity);
-  return params.size ? `/szukaj?${params}` : "/szukaj";
+  return params.size ? `${base}?${params}` : base;
 }
 
 export function searchSummary(filters: SearchFilters): string {

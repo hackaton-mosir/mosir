@@ -3,7 +3,6 @@ import Link from "next/link";
 import { CalendarClock, SearchX } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { AppBar } from "@/components/portal/app-bar/AppBar";
-import { BottomNav } from "@/components/portal/bottom-nav/BottomNav";
 import { ListingCard } from "@/components/portal/listing-card/ListingCard";
 import { PortalShell } from "@/components/portal/portal-shell/PortalShell";
 import { SearchToolbar } from "@/components/portal/search/SearchToolbar";
@@ -24,7 +23,7 @@ async function SearchContent({ searchParams }: PageProps<"/szukaj">) {
   const alternative = total === 0 ? (await searchListings({ sort: "earliest" })).listings[0] : undefined;
   const summary = searchSummary(filters);
   return (
-    <PortalShell header={<AppBar title="Wyniki" backHref="/" />} footer={<BottomNav />}>
+    <PortalShell header={<AppBar title="Wyniki" backHref="/" />} tabPage>
       <div className="flex flex-col gap-3">
         <h2 className="mk-heading text-[32px]">Wolne terminy</h2>
         <p className="flex min-h-12 items-center gap-2 rounded-xl bg-secondary px-4 py-3 text-sm font-medium wrap-anywhere">

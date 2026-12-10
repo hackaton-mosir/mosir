@@ -19,7 +19,7 @@ export function ListingCard({ listing, href = `/o/${listing.slug}`, className }:
   const hourlyPrice = listing.priceFromGrosze / 100 * 60 / facility.slotMinutes;
   return (
     <Card className={cn("mk-surface gap-0 overflow-hidden p-0", className)}>
-      <Link href={href} className="group block rounded-[var(--radius)] focus-visible:outline-2 focus-visible:outline-ring">
+      <Link href={href} className="listing-preview group block rounded-[var(--radius)] focus-visible:outline-2 focus-visible:outline-ring">
         <FacilityPhoto facility={facility} width={390} height={120} />
         <div className="flex flex-col gap-1 px-4 pt-3">
           <div className="flex items-start justify-between gap-3">

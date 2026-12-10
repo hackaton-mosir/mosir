@@ -23,6 +23,7 @@ export const FACILITIES: readonly Facility[] = [
     photoHue: 142,
     notice: "19.12 boisko zamknięte, wymiana siatek",
     mapPin: { x: 58, y: 42 },
+    coords: { lat: 51.23489, lng: 22.49762 },
     pinLength: 4,
   },
   {
@@ -41,6 +42,7 @@ export const FACILITIES: readonly Facility[] = [
     amenities: ["Oświetlenie", "Kosz", "Szatnia"],
     photoHue: 96,
     mapPin: { x: 30, y: 60 },
+    coords: { lat: 51.24553, lng: 22.51397 },
     pinLength: 6,
   },
   {
@@ -59,6 +61,7 @@ export const FACILITIES: readonly Facility[] = [
     amenities: ["Szatnia", "Prysznice", "Siatki", "Trybuna"],
     photoHue: 28,
     mapPin: { x: 62, y: 46 },
+    coords: { lat: 51.23541, lng: 22.49851 },
     pinLength: 4,
   },
   {
@@ -77,6 +80,7 @@ export const FACILITIES: readonly Facility[] = [
     amenities: ["Szatnia", "Stoły do tenisa"],
     photoHue: 210,
     mapPin: { x: 24, y: 72 },
+    coords: { lat: 51.22912, lng: 22.53031 },
     pinLength: 6,
   },
   {
@@ -95,6 +99,7 @@ export const FACILITIES: readonly Facility[] = [
     amenities: ["Tor 25 m", "Prysznice", "Suszarki"],
     photoHue: 195,
     mapPin: { x: 20, y: 76 },
+    coords: { lat: 51.22871, lng: 22.52958 },
     pinLength: 6,
   },
 ] as const;
