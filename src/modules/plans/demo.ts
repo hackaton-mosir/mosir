@@ -1,6 +1,5 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { resolve } from "node:path";
-import { fileURLToPath } from "node:url";
 import { loadPlan } from "./loader";
 import type { FacilityModel, PlanError } from "./types";
 
@@ -11,8 +10,13 @@ export class DemoPlanError extends Error {
   }
 }
 
-/** Node-only seed boundary. Templates and plans are read from this repository, independent of cwd. */
-export function loadDemoPlans(plansDirectory = fileURLToPath(new URL("../../../plans/", import.meta.url))): Record<string, FacilityModel> {
+/**
+ * Node-only seed boundary. Plans are read from `<repo>/plans`. The path is built from cwd at
+ * runtime, because `new URL("../../../plans/", import.meta.url)` makes Turbopack try to resolve
+ * the directory as a module and break `next build`. npm scripts, Vitest and Docker all run from
+ * the repo root; PLANS_DIR overrides it.
+ */
+export function loadDemoPlans(plansDirectory = process.env.PLANS_DIR ?? resolve(process.cwd(), "plans")): Record<string, FacilityModel> {
   const templatesDirectory = resolve(plansDirectory, "templates");
   const demoDirectory = resolve(plansDirectory, "demo");
   const templates: Record<string, string> = {};
