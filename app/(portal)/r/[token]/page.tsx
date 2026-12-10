@@ -1,7 +1,6 @@
 import { Suspense } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { CalendarX2, CircleX, Hourglass, School, TimerOff } from "lucide-react";
 import { PortalLoading } from "../../_loading";
 import { AppBar } from "@/components/portal/app-bar/AppBar";
 import { BottomNav } from "@/components/portal/bottom-nav/BottomNav";
@@ -13,73 +12,60 @@ import { findAlternativeQuotes } from "@/lib/portal/alternatives";
 import { ReservationCountdown } from "@/components/portal/reservation/ReservationCountdown";
 import { ReservationTicket } from "@/components/portal/ticket/ReservationTicket";
 import { AddToCalendarButton } from "@/components/portal/ticket/AddToCalendarButton";
-import { RefundDrawer } from "@/components/portal/ticket/RefundDrawer";
-import { refundPreviewGrosze } from "@/components/portal/ticket/refund";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { formatDateRange, formatPrice } from "@/lib/format";
-import { getAvailability, getListing, getReservation, PAYMENT_HOLD_MINUTES } from "@/lib/portal";
-
+import { formatDateRange, formatAmount } from "@/lib/format";
+import { getAvailability, getListing, getReservation } from "@/lib/portal";
+import { manageReservationAction, payAndReturnAction } from "@/lib/portal/actions";
+import { portalError } from "@/lib/portal/core";
+import { ERROR_CODES, type ErrorCode } from "@/src/contracts/errors";
 export default function ReservationPage(props: PageProps<"/r/[token]">) {
   return <Suspense fallback={<PortalLoading title="Rezerwacja" />}><ReservationContent {...props} /></Suspense>;
 }
-
-async function ReservationContent({ params }: PageProps<"/r/[token]">) {
+async function ReservationContent({ params, searchParams }: PageProps<"/r/[token]">) {
   const { token } = await params;
-  const r = await getReservation(token);
-  if (!r) notFound();
-  const listing = await getListing(r.slug);
-  if (!listing) notFound();
-  // eslint-disable-next-line react-hooks/purity -- Request-time Server Component, after the portal's connection() boundary.
-  const now = Date.now();
-  const reservationHref = `/bramka/${encodeURIComponent(token)}`;
-  const totalSeconds = PAYMENT_HOLD_MINUTES * 60;
-  const alternatives = r.status === "expired" || r.status === "conflicted"
-    ? findAlternativeQuotes(r.slug, await getAvailability(r.slug) ?? [], r.slots, { disjoint: true }) : [];
-
-  return <PortalShell header={<AppBar title={r.status === "confirmed" ? "Bilet" : "Twoja rezerwacja"} backHref="/moje-rezerwacje" />} footer={r.status === "held" ?
-    <StickyCta><Button asChild className={CTA_CLASS}><Link href={reservationHref}>Zapłać · {formatPrice(r.priceGrosze / 100)}</Link></Button></StickyCta> :
-    r.status === "conflicted" ? <StickyCta hint="Zmiana terminu i zwrot wymagają obsługi operatora.">
-      <Button asChild className={CTA_CLASS}><Link href={`/o/${r.slug}`}><CalendarX2 aria-hidden /> Wybierz inny termin</Link></Button>
-      <RefundDrawer refundGrosze={r.priceGrosze} conflict />
-    </StickyCta> : <BottomNav />}>
-    {r.status === "confirmed" ? <>
-      <ReservationTicket reservation={r} listing={listing} />
-      <div className="flex flex-col gap-2">
-        <AddToCalendarButton event={{ id: r.id, name: listing.facility.name, address: listing.facility.address, start: r.start, end: r.end }} />
-        <RefundDrawer refundGrosze={refundPreviewGrosze(r.start, r.priceGrosze, now)} />
-      </div>
-    </> : r.status === "held" ? <>
-      <Badge className="h-8 gap-1.5 self-start bg-state-hold/15 px-3 text-sm text-state-hold"><Hourglass aria-hidden /> Czeka na płatność</Badge>
-      <ReservationCountdown expiresAt={r.holdExpiresAt} secondsLeft={Math.max(0, Math.min(totalSeconds, Math.ceil((Date.parse(r.holdExpiresAt) - now) / 1000)))} totalSeconds={totalSeconds} />
-      <p className="text-center text-muted-foreground">{r.paymentStatus === "failed" ? "Płatność została odrzucona. Możesz spróbować ponownie." : "Dokończ płatność, aby dostać bilet z PIN-em."} Po upływie czasu termin wróci do puli.</p>
-      <section aria-label="Podsumowanie rezerwacji" className="flex flex-col gap-2 rounded-xl border p-4">
-        <h2 className="mk-heading text-2xl">{listing.facility.name}</h2>
-        <p className="text-sm text-muted-foreground">{listing.facility.address}</p>
-        <p className="font-semibold">{formatDateRange(r.start, r.end)}</p>
-        <p className="flex justify-between gap-2 pt-2"><span>Do zapłaty</span><strong>{formatPrice(r.priceGrosze / 100)}</strong></p>
-      </section>
+  const r = await getReservation(token); if (!r) notFound();
+  const listing = await getListing(r.slug); if (!listing) notFound();
+  const query = await searchParams;
+  const error = typeof query.error === "string" && ERROR_CODES.includes(query.error as ErrorCode) ? portalError(query.error as ErrorCode).message : undefined;
+  const alternatives = r.status === "expired" ? findAlternativeQuotes(r.slug, await getAvailability(r.slug) ?? [], r.slots, { disjoint: true }).slice(0, 3) : [];
+  const manage = manageReservationAction.bind(null, token);
+  return <PortalShell header={<AppBar title={r.status === "confirmed" ? "Bilet" : "Twoja rezerwacja"} backHref="/moje-rezerwacje" />} footer={r.status === "held" && r.actions.pay ?
+    <StickyCta><form action={payAndReturnAction.bind(null, token)}><Button type="submit" className={CTA_CLASS}>Zapłać · {formatAmount(r.priceGrosze)}</Button></form></StickyCta> : <BottomNav />}>
+    {error && <p role="alert" className="rounded-xl bg-state-conflict/10 p-4 text-state-conflict">{error}</p>}
+    {r.status === "held" ? <>
+      <h2 className="mk-heading text-2xl text-state-hold">Czeka na płatność</h2>
+      <ReservationCountdown expiresAt={r.holdExpiresAt} serverNow={r.serverNow} totalSeconds={listing.holdMinutes * 60} />
+      <p className="text-center text-muted-foreground">Dokończ płatność, aby dostać bilet z PIN-em. Po upływie czasu termin wróci do puli.</p>
+      <h3 className="mk-heading text-2xl">{listing.title}</h3>
+      <p>{formatDateRange(r.start, r.end)}</p><p>Do zapłaty: <strong>{formatAmount(r.priceGrosze)}</strong></p>
+    </> : r.status === "confirmed" ? <>
+      {r.pin ? <ReservationTicket reservation={r} listing={listing} /> : <><h2 className="mk-heading text-2xl">Rezerwacja opłacona</h2><p>Kod do kolidującego terminu jest nieaktywny. Wybierz zmianę lub zwrot poniżej.</p></>}
+      {r.pin && <AddToCalendarButton event={{ id: r.id, name: listing.title, address: listing.facility.address, start: r.start, end: r.end }} />}
+      {r.actions.cancel.allowed && <form action={manage} className="flex flex-col gap-3 rounded-xl border p-4">
+        <p>Anulowanie do {r.actions.cancel.until && formatDateRange(r.actions.cancel.until, r.actions.cancel.until)}. Zwrot: {formatAmount(r.actions.cancel.refundAmount ?? 0)}.</p>
+        <Button type="submit" name="operation" value="cancel" variant="outline" className="min-h-12">Anuluj rezerwację</Button>
+      </form>}
     </> : <>
-      <div className="flex flex-col items-start gap-3">
-        {r.status === "expired" ? <Badge variant="outline" className="h-8 gap-2 px-3 text-sm"><TimerOff aria-hidden /> Wygasła</Badge> :
-          r.status === "conflicted" ? <Badge className="h-8 gap-2 bg-state-conflict/10 px-3 text-sm text-state-conflict"><School aria-hidden /> Konflikt ze szkołą</Badge> :
-          <Badge variant="outline" className="h-8 gap-2 px-3 text-sm"><CircleX aria-hidden /> Anulowana</Badge>}
-        <h2 className="mk-heading text-3xl leading-tight">{r.status === "expired" ? "Termin wrócił do puli" : r.status === "conflicted" ? "Szkoła potrzebuje tego terminu" : "Rezerwacja anulowana"}</h2>
-        <p className="text-muted-foreground">{r.status === "expired" ? "Płatność nie dotarła w ciągu 15 minut. Zwolniliśmy termin, nic nie zostało pobrane." :
-          r.status === "conflicted" ? "Termin koliduje z wydarzeniem szkoły. Kod do tego terminu jest nieaktywny. Możesz sprawdzić inne terminy lub poprosić operatora o pełny zwrot." :
-          "Ten bilet jest nieaktywny. Kod nie otworzy wejścia. Możesz zarezerwować nowy termin."}</p>
-      </div>
-      <section aria-label="Poprzedni termin" className="flex flex-col gap-2 rounded-xl border bg-muted/40 p-4">
-        <h3 className="mk-heading text-xl">{listing.facility.name}</h3>
-        <p className="text-sm text-muted-foreground">{listing.facility.address}</p>
-        <p className="text-muted-foreground line-through">{formatDateRange(r.start, r.end)}</p>
-        {r.status === "conflicted" && <p>Pełny zwrot: <strong>{formatPrice(r.priceGrosze / 100)}</strong></p>}
-      </section>
-      {r.status !== "cancelled" && <>
-        {r.status === "conflicted" && <p className="text-sm text-muted-foreground">Propozycje pokazują aktualne ceny. Link otwiera nową rezerwację; automatyczne przeniesienie bez dopłaty nie jest jeszcze dostępne.</p>}
-        <AlternativeSlots alternatives={alternatives} />
-      </>}
-      <Button asChild variant="secondary" className={CTA_CLASS}><Link href="/szukaj">Znajdź inny termin</Link></Button>
+      <h2 className="mk-heading text-3xl">{r.status === "expired" ? "Termin wrócił do puli" : r.status === "completed" ? "Rezerwacja zakończona" : "Rezerwacja anulowana"}</h2>
+      <p className="text-muted-foreground">{r.status === "expired" ? r.expiredReason === "school_block" ? "Termin został zablokowany przez szkołę. Rezerwacja wygasła." : "Płatność nie dotarła przed upływem czasu na opłacenie. Termin jest ponownie dostępny." : "Kod do tego biletu jest nieaktywny."}</p>
+      <AlternativeSlots alternatives={alternatives} />
+      <Button asChild className={CTA_CLASS}><Link href="/szukaj">Znajdź inny termin</Link></Button>
     </>}
+    {(r.type === "recurring" || r.occurrences.some(o => o.conflict)) && <section aria-label="Terminy rezerwacji" className="flex flex-col gap-4">
+      <h2 className="mk-heading text-xl">Terminy rezerwacji</h2>
+      {r.occurrences.map(o => <article key={o.id} className="flex flex-col gap-3 rounded-xl border p-4">
+        <h3 className="font-semibold">{formatDateRange(o.start, o.end)}</h3>
+        {o.conflict ? <>
+          <p role="status" className="text-state-conflict">{o.conflict.note}. Kod do tego terminu jest nieaktywny.</p>
+          <p className="text-sm">Wybierz zmianę przed {formatDateRange(o.conflict.decideBy, o.conflict.decideBy)} lub odbierz zwrot.</p>
+          {o.conflict.proposals.map(p => <form key={p.start} action={manage} className="flex flex-wrap items-center justify-between gap-2">
+            <input type="hidden" name="occurrenceId" value={o.id} /><input type="hidden" name="start" value={p.start} />
+            <span>{formatDateRange(p.start, p.end)}</span><Button type="submit" name="operation" value="rebook" className="min-h-11">Wybierz</Button>
+          </form>)}
+          <form action={manage}><input type="hidden" name="occurrenceId" value={o.id} /><Button name="operation" value="refund" variant="outline" className="min-h-12 w-full">Zwrot pieniędzy · {formatAmount(o.amount)}</Button></form>
+        </> : <p className="text-sm text-muted-foreground">{{ active: "Zarezerwowany", completed: "Zakończony", cancelled: "Anulowany", refunded: "Zwrócony", rebooked: "Przeniesiony", conflicted: "Konflikt" }[o.status]} · {formatAmount(o.amount)}</p>}
+      </article>)}
+    </section>}
+    {r.refundedAmount > 0 && <p>Zwrócono {formatAmount(r.refundedAmount)}.</p>}
   </PortalShell>;
 }

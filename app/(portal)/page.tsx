@@ -12,7 +12,7 @@ import { ResultsSkeleton } from "@/components/portal/search/ResultsSkeleton";
 import { DISCIPLINES, searchDates, searchHref } from "@/components/portal/search/query";
 import { CHIP_CLASS, SECTION_TITLE_CLASS } from "@/components/portal/ui";
 import { formatDay } from "@/lib/format";
-import { DEMO_WEEK_START, searchListings } from "@/lib/portal";
+import { searchListings } from "@/lib/portal";
 
 export default function HomePage() {
   return <Suspense fallback={<HomeLoading />}><HomeContent /></Suspense>;
@@ -33,9 +33,10 @@ async function HomeContent() {
   const [nearby, catalog] = await Promise.all([
     searchListings({ timeFrom: "17:00", sort: "nearest_free" }), searchListings(),
   ]);
-  const dates = searchDates(DEMO_WEEK_START);
+  const today = catalog.today;
+  const dates = searchDates(today);
   const chips = [
-    { label: "Dziś wieczorem", href: searchHref({ dateFrom: DEMO_WEEK_START, timeFrom: "17:00" }) },
+    { label: "Dziś wieczorem", href: searchHref({ dateFrom: today, timeFrom: "17:00" }) },
     { label: "Jutro", href: searchHref({ dateFrom: dates[1] }) },
     { label: "Weekend", href: searchHref({ dateFrom: "weekend" }) },
     { label: "Orlik", href: "/szukaj?typ=Orlik" },
@@ -54,8 +55,8 @@ async function HomeContent() {
         <div className="relative -mt-6 rounded-t-3xl bg-background px-4 pt-3 shadow-[0_-8px_24px_-12px_oklch(0_0_0/0.25)] sm:mx-auto sm:max-w-xl">
           <div className="mx-auto mb-4 h-1 w-10 rounded-full bg-border" aria-hidden />
           <h1 id="start-heading" className="mk-heading mb-4 text-[32px]">Czego szukasz?</h1>
-          <SearchPanel weekStart={DEMO_WEEK_START} />
-          <p className="mt-3 text-xs leading-relaxed text-muted-foreground">Terminy demonstracyjne: {formatDay(`${dates[0]}T12:00:00Z`)} – {formatDay(`${dates[6]}T12:00:00Z`)}. Skróty „dziś” i „jutro” odnoszą się do tego tygodnia.</p>
+          <SearchPanel weekStart={today} />
+          <p className="mt-3 text-xs leading-relaxed text-muted-foreground">Dostępność: {formatDay(`${dates[0]}T12:00:00Z`)} – {formatDay(`${dates[6]}T12:00:00Z`)}.</p>
         </div>
       </section>
 

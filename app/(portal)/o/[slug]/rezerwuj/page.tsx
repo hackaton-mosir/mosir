@@ -25,5 +25,5 @@ async function BookingContent({ params, searchParams }: PageProps<"/o/[slug]/rez
       : [];
     return <BookingUnavailable listing={listing} error={priced} alternatives={alternatives} />;
   }
-  return <BookingForm key={`${slug}:${priced.start}:${priced.slots}`} listing={listing} quote={priced} />;
+  return <BookingForm key={`${slug}:${priced.start}:${priced.slots}`} listing={listing} quote={priced} idempotencyKey={crypto.randomUUID()} />;
 }

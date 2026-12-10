@@ -1,89 +1,54 @@
-/** Public portal contracts. Dates are UTC ISO strings; monetary API fields use grosze. */
-import type { Facility, School, Slot as MockSlot } from "../mock/types";
-
-export type { Discipline, Facility, FacilityType, School, SlotState } from "../mock/types";
-
-/** price remains a PLN display projection for the shared mockup components. */
-export interface Slot extends MockSlot {
-  readonly priceGrosze: number;
+/** Portal dates are UTC ISO strings; amounts remain integer grosze. */
+import type { Facility, School } from "../mock/types";
+import type { ManageView } from "@/src/contracts/api/reservations";
+import type { SeriesPreviewRequest, SlotState as ApiSlotState } from "@/src/contracts/api/facilities";
+export type { Discipline, Facility, FacilityType, School } from "../mock/types";
+/** `past` is accepted only by the shared design mockups. Live data uses too_soon. */
+export type SlotState = ApiSlotState | "past";
+export interface Slot {
+  readonly id: string; readonly start: string; readonly end: string;
+  readonly state: SlotState; readonly priceGrosze: number; readonly price: number; readonly note?: string;
 }
-
-export interface DayAvailability {
-  readonly date: string;
-  readonly slots: readonly Slot[];
-}
-
+export interface DayAvailability { readonly date: string; readonly slots: readonly Slot[] }
 export interface Listing {
-  readonly slug: string;
-  readonly facilityId: string;
-  readonly title: string;
-  readonly facility: Facility;
-  readonly school: School;
-  readonly typeLabel: string;
-  readonly priceFromGrosze: number;
-  readonly nextFree: readonly Slot[];
+  readonly slug: string; readonly facilityId: string; readonly title: string;
+  readonly facility: Facility; readonly school: School; readonly typeLabel: string;
+  readonly priceFromGrosze: number; readonly nextFree: readonly Slot[];
+  readonly bookingTypes: readonly ("single" | "recurring")[];
+  readonly today: string; readonly description: string;
+  readonly cancelUntilHours: number; readonly holdMinutes: number;
+  readonly accessBeforeMinutes: number; readonly accessAfterMinutes: number;
 }
-
-/** Same filter names as the public API, with camelCase for TypeScript callers. */
 export interface SearchFilters {
-  readonly query?: string;
-  readonly dateFrom?: string;
-  readonly timeFrom?: string;
-  readonly priceMax?: number;
-  readonly distanceKm?: number;
-  readonly type?: string;
-  readonly discipline?: string;
-  readonly amenities?: readonly string[];
-  readonly sort?: "nearest_free" | "cheapest" | "earliest";
-  readonly page?: number;
+  readonly query?: string; readonly dateFrom?: string; readonly timeFrom?: string;
+  readonly priceMax?: number; readonly distanceKm?: number; readonly type?: string;
+  readonly discipline?: string; readonly amenities?: readonly string[];
+  readonly sort?: "nearest_free" | "cheapest" | "earliest"; readonly page?: number;
 }
-
-export interface SearchResult {
-  readonly listings: readonly Listing[];
-  readonly total: number;
-}
-
+export interface SearchResult { readonly listings: readonly Listing[]; readonly total: number; readonly today: string }
 export interface Quote {
-  readonly slug: string;
-  readonly start: string;
-  readonly end: string;
-  readonly slots: number;
-  readonly priceGrosze: number;
+  readonly slug: string; readonly start: string; readonly end: string;
+  readonly slots: number; readonly priceGrosze: number;
 }
-
 export interface CreateReservationInput {
-  readonly slug: string;
-  readonly start: string;
-  readonly slots: number;
-  readonly email: string;
-  readonly consent: boolean;
+  readonly slug: string; readonly start: string; readonly slots: number;
+  readonly email: string; readonly consent: boolean; readonly idempotencyKey: string;
+  readonly series?: SeriesPreviewRequest & { readonly expectedStarts: string[] };
 }
-
-export type ReservationStatus = import("../mock/types").ReservationStatus;
-
+export type ReservationStatus = ManageView["reservation"]["status"];
 export interface Reservation extends Quote {
-  readonly id: string;
-  readonly token: string;
-  readonly facilityId: string;
-  readonly status: ReservationStatus;
-  readonly email: string;
-  readonly holdExpiresAt: string;
-  readonly pin: string;
-  readonly validFrom: string;
-  readonly validTo: string;
-  readonly entryPath: readonly string[];
-  readonly paymentStatus: "pending" | "paid" | "failed" | "expired" | "refunded";
+  readonly id: string; readonly token: string; readonly facilityId: string;
+  readonly status: ReservationStatus; readonly email: string; readonly holdExpiresAt: string;
+  readonly pin: string; readonly validFrom: string; readonly validTo: string;
+  readonly entryPath: readonly string[]; readonly paymentStatus: ManageView["payment"]["status"];
+  readonly serverNow: string; readonly type: "single" | "recurring";
+  readonly occurrences: ManageView["occurrences"]; readonly windows: NonNullable<ManageView["ticket"]>["windows"];
+  readonly actions: ManageView["actions"]; readonly expiredReason?: "no_payment" | "school_block";
+  readonly refundedAmount: number;
 }
-
-export type PortalErrorCode =
-  | "not_found" | "slot_taken" | "invalid_email" | "consent_required"
-  | "too_many_slots" | "not_aligned" | "school_time" | "outside_operator_hours"
-  | "too_soon" | "hold_expired" | "wrong_status";
-
+export type PortalErrorCode = import("@/src/contracts/errors").ErrorCode | "consent_required";
 export interface PortalError {
-  readonly error: PortalErrorCode;
-  readonly message: string;
+  readonly error: PortalErrorCode; readonly message: string;
   readonly details: Readonly<Record<string, string>>;
 }
-
 export type Result<T> = T | PortalError;

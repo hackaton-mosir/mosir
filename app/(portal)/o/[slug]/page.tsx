@@ -15,8 +15,8 @@ async function ListingContent({ params }: PageProps<"/o/[slug]">) {
   const [listing, days] = await Promise.all([getListing(slug), getAvailability(slug)]);
   if (!listing || !days) notFound();
   return (
-    <ListingAvailability key={slug} listing={listing} days={days} introduction={<ListingHeader listing={listing} />}>
-      <RulesAccordion facility={listing.facility} />
+    <ListingAvailability key={slug} listing={listing} days={days} idempotencyKey={crypto.randomUUID()} introduction={<ListingHeader listing={listing} />}>
+      <RulesAccordion listing={listing} />
     </ListingAvailability>
   );
 }
