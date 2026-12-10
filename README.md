@@ -4,7 +4,7 @@ Szkolne obiekty sportowe mogą służyć mieszkańcom po lekcjach, ale rezerwacj
 
 Aplikacja łączy kalendarz szkoły i operatora MOSiR z rezerwacją bez konta. Mieszkaniec opłaca termin w testowej bramce i otrzymuje bilet z PIN-em do wskazanych zamków. Dyspozytor widzi urządzenia, alerty, wezwania z domofonu i oświetlenie kilku obiektów na jednym ekranie.
 
-MVP na hackathon MOSiR Lublin × Techni Schools. Płatności, zamki, światło, domofon i poczta są lokalnymi symulatorami; demo nie pobiera pieniędzy i nie steruje prawdziwym sprzętem. Widoki do oceny: [bilet po rezerwacji](http://localhost:3000/dev/poczta) (otwórz link z wiadomości „Twój bilet”) oraz [panel dyspozytora](http://localhost:3000/dyspozytor). 
+MVP na hackathon MOSiR Lublin × Techni Schools. Płatności, zamki, światło, domofon i poczta są lokalnymi symulatorami; demo nie pobiera pieniędzy i nie steruje prawdziwym sprzętem. Widoki do oceny: [bilet po rezerwacji](http://localhost:3000/dev/poczta) (otwórz link z wiadomości „Twój bilet”) oraz [panel dyspozytora](http://localhost:3000/dyspozytor).
 
 ![Bilet z PIN-em na telefonie](docs/img/bilet.png) ![Panel dyspozytora](docs/img/dyspozytor.png)
 
@@ -68,9 +68,9 @@ Mieszkaniec i klub rezerwują bez konta, podając e-mail. Link `/r/<token>` z bi
 
 ## Scenariusze krok po kroku
 
-Wszystkie godziny poniżej są polskie. Zacznij od „Reset demo” na [/dev](http://localhost:3000/dev). Seed obejmuje pięć obiektów: dwa Orliki, dwie sale i basen poza sprzedażą. Na Husarskiej we wtorek **19:00–20:00 jest wolne**, a 18:00–19:00 i 20:00–21:00 są opłacone. Sala SP 31 ma opłaconą sobotę 19.12, 10:00–11:30, dla `klub.orzel@example.com`. Na Kraśnickiej jest opłacone 20:00–21:00, bateria bramy ma 18%, a boczne wejście sali SP 31 jest offline.
+Wszystkie godziny poniżej są polskie. Zacznij od „Reset demo” na [/dev](http://localhost:3000/dev). Seed obejmuje pięć obiektów: dwa Orliki, dwie sale i basen poza sprzedażą. Na Husarskiej we wtorek **19:00–20:00 jest wolne**, a 18:00–19:00 i 20:00–21:00 są opłacone. Sala SP 31 ma opłaconą sobotę 19.12, 10:00–11:30, dla `klub.orzel@example.com`. Na Kraśnickiej jest opłacone 20:00–21:00, bateria bramy ma 18%, a boczne wejście sali SP 31 jest offline. PIN-y mają po 4 cyfry na Husarskiej (Orlik i sala), po 6 na Kraśnickiej i w IX LO (sala i basen poza sprzedażą).
 
-Kolejność zegara dla wspólnego pokazu: **17:00 → 18:55 → S5 20:00 → 20:10 → S2 +15 min → 21:04 → 21:06**. Zegar nie pozwala się cofać. Skróty S1, S2, S3, S5, S6 i S8 są na `/dev`; S4, S7 i S9 otwieraj pod podanymi niżej adresami. Po zmianie zegara odśwież otwartą stronę rezerwacji, jeśli jeszcze nie pobrała nowego stanu.
+Pełny pokaz na jednym resecie: **S4 kroki 1–3 → S1 kroki 1–4 → S5 → S1 krok 5 → S2 → S3 → S7 bez testu wygaśnięcia → S6 → S8 → S9**. S7 wykonaj przed S6, żeby blokada klawiatury nie zatrzymała próby kodu serwisowego. Zegar: **17:00 → 18:55 → 20:00 → 20:10 → około 20:25 → 21:04 → 21:06**; nie można go cofać. Osobny pokaz wejść S4 wymaga potem resetu. Skróty S1, S2, S3, S5, S6 i S8 są na `/dev`. Po zmianie zegara odśwież otwartą stronę rezerwacji, jeśli jeszcze nie pobrała nowego stanu.
 
 ### S1 — rezerwacja, płatność, bilet i wejście
 
@@ -78,22 +78,22 @@ Kolejność zegara dla wspólnego pokazu: **17:00 → 18:55 → S5 20:00 → 20:
 2. Wpisz np. `mieszkaniec@example.com`, zaakceptuj regulamin i kliknij „Rezerwuj i zapłać”. Powstaje hold na 15 minut; bramka otwiera się pod `/dev/bramka/<sessionId>`.
 3. Kliknij **„Zapłać (BLIK)”**. Podpisany webhook potwierdzi płatność i rezerwację. Na `/r/<token>` pojawi się PIN o długości ustawionej przez operatora (4–8 cyfr, domyślnie 6; na Orliku Husarska w demo 4). Bilet trafi również do [/dev/poczta](http://localhost:3000/dev/poczta); zapis maila i instalację kodów wykonuje worker.
 4. Na `/dev` kliknij **„S1 · wtorek 18:55”**. W [symulatorze Husarskiej](http://localhost:3000/dev/symulator?facility=orlik-husarska) wpisz PIN na „Kłódce bramy” i „Zamku zaplecza”, zatwierdzając klawiaturę. Oba zamki zwrócą „Otwarto zamek”. Okno wejścia to **[18:50, 20:05)**.
-5. Kliknij **„S1 · wtorek 20:10”** i ponownie użyj PIN-u. Zostanie odrzucony. Po końcu okna kod jest usuwany z urządzenia; przy urządzeniu offline samo okno nadal ogranicza ważność lokalnego kodu.
+5. Najpierw wykonaj S5 o 20:00. Potem kliknij **„S1 · wtorek 20:10”** i ponownie użyj PIN-u. Zostanie odrzucony. Po końcu okna kod jest usuwany z urządzenia; przy urządzeniu offline samo okno nadal ogranicza ważność lokalnego kodu.
 
 Testy: `H-S1`, `I-A2`, przepływ modułów w `flow-s1.int.test.ts`, przeglądarka `E-S1` w `tests/e2e/s1-browser.mjs`.
 
 ### S2 — porzucona płatność
 
 1. Po S1, około wtorku 20:10, otwórz [Orlik Husarska](http://localhost:3000/o/orlik-husarska). Wybierz **środę 16.12, 19:00–20:00**, żeby nie rezerwować terminu już minionego. Środowe 18:00–19:00 jest zajęte w seedzie.
-2. Podaj e-mail, zaakceptuj regulamin i przejdź do płatności. Na bramce kliknij **„Nic nie rób”**. Zachowaj adres powrotu do rezerwacji.
+2. Podaj e-mail, zaakceptuj regulamin i przejdź do płatności. Na bramce kliknij **„Nic nie rób”** i zostaw ją otwartą w osobnej karcie.
 3. Na `/dev` kliknij **„S2 · +15 min”**. Zegar jest teraz około 20:25. Żądanie przewinięcia wykonuje po drodze zaległe zadania.
-4. Wróć do rezerwacji i odśwież stronę: „Termin wrócił do puli”. Środowe 19:00 znów jest wolne, grant jest unieważniony, a kod tej rezerwacji nigdy nie został zainstalowany na zamkach. Strona wygaśnięcia proponuje alternatywne terminy.
+4. Wróć do bramki, odśwież ją i kliknij **„Wróć do rezerwacji”**: zobaczysz „Termin wrócił do puli”. Środowe 19:00 znów jest wolne, grant jest unieważniony, a kod tej rezerwacji nigdy nie został zainstalowany na zamkach. Strona wygaśnięcia proponuje alternatywne terminy.
 
 Testy: `H-S2`, `I-R5`, `I-R6`.
 
 ### S3 — dyrektor dodaje dzień otwarty
 
-1. Na `/dev` kliknij **„S3 · dyrektor”**, wybierz **„Dyrektor SP 31”**. W panelu otwórz **Salę gimnastyczną SP 31 → Ustawienia**.
+1. Na `/dev` kliknij **„S3 · dyrektor”**, wybierz **„Dyrektor SP 31”**. Otwórz bezpośrednio [Ustawienia sali SP 31](http://localhost:3000/panel/obiekty/00000000-0000-4000-8000-000000000102/ustawienia). Linki z listy obiektów przekazują obecnie slug zamiast UUID i zwracają błąd; podany adres omija ten błąd.
 2. W ustawieniu **„Zajęcia szkolne i wydarzenia”** kliknij **„Dodaj blokadę”**. Zachowaj istniejące wiersze. Ustaw „Od” na **19.12.2026 09:00**, „Do” na **19.12.2026 14:00**, opis publiczny na „Dzień otwarty”. Kliknij **„Zapisz zmiany”**.
 3. Zapis zgłasza konflikt jednej rezerwacji. Na [stronie sali](http://localhost:3000/o/sala-husarska) sobotnie terminy w tym czasie są szkolne. W [/dev/poczta](http://localhost:3000/dev/poczta) znajdź wiadomość **„Wybierz nowy termin”** do `klub.orzel@example.com` i otwórz jej link zarządzania.
 4. W sekcji „Terminy rezerwacji” wybierz jedną z aktualnych propozycji przyciskiem **„Wybierz”** albo użyj **„Zwrot pieniędzy”**. Propozycje są na stronie rezerwacji; mail zawiera odnośnik, nie ich listę. Przeniesienie zachowuje cenę i PIN oraz zmienia okno tego terminu.
@@ -101,25 +101,25 @@ Testy: `H-S2`, `I-R5`, `I-R6`.
 
 Testy: `H-S3`, `I-K3`–`I-K7`, `I-U1`. Ten scenariusz nie wymaga przesuwania zegara do soboty.
 
-Alternatywa personelu: w **Kalendarzu rezerwacji** operator lub dyrektor szkoły może kliknąć **„Anuluj termin”**, podać powód i zatwierdzić **„Anuluj i zwróć płatność”**. Dotyczy to także terminu z kolizją. Dyrektor widzi wyłącznie obiekty swojej szkoły, operator wszystkie. Wybrany termin znika z zajętości kalendarza (blokada szkoły nadal obowiązuje), dostęp jest unieważniany, a worker realizuje pełny zwrot za ten termin i powiadomienie. Pozostałe terminy serii pozostają aktywne. Powód i pracownik są zapisani w audycie, a dziennik i panel dyspozytora pokazują stały opis bez treści powodu. Testy: `staff-cancel.int.test.ts`, `panel.http.test.ts`.
+Alternatywa personelu: w [kalendarzu sali SP 31](http://localhost:3000/panel/obiekty/00000000-0000-4000-8000-000000000102/rezerwacje) operator lub dyrektor szkoły może kliknąć **„Anuluj termin”**, podać powód i zatwierdzić **„Anuluj i zwróć płatność”**. Dotyczy to także terminu z kolizją. Dyrektor widzi wyłącznie obiekty swojej szkoły, operator wszystkie. Wybrany termin znika z zajętości kalendarza (blokada szkoły nadal obowiązuje), dostęp jest unieważniany, a worker realizuje pełny zwrot za ten termin i powiadomienie. Pozostałe terminy serii pozostają aktywne. Powód i pracownik są zapisani w audycie, a dziennik i panel dyspozytora pokazują stały opis bez treści powodu. Testy: `staff-cancel.int.test.ts`, `panel.http.test.ts`.
 
 ### S4 — seria klubu, wtorki i czwartki
 
-Ten scenariusz uruchom **po resecie o 17:00**, przed przesunięciem zegara w S1. Wtedy pierwszy wtorkowy trening o 18:00 jest jeszcze do kupienia. Po S1/S2 pierwsza data jest już przeszła, więc wynik 10/14 nie obowiązuje.
+Zakup serii (kroki 1–3) wykonaj **po resecie o 17:00**, przed przesunięciem zegara w S1. Po S1/S2 pierwszy wtorkowy trening o 18:00 jest już przeszły, więc wynik 10/14 nie obowiązuje.
 
 1. Otwórz [Salę gimnastyczną SP 31](http://localhost:3000/o/sala-husarska) i kliknij **„Co tydzień”**. Zaznacz **„wt” i „czw”**, godzinę **18:00**, czas gry **90 min**, zakres **15.12.2026–28.01.2027**.
 2. Kliknij **„Sprawdź terminy”**. Otrzymasz **14 dat, z czego 10 wolnych**. Cztery pominięte daty mają powody: 17.12 jasełka, 24.12 Wigilia, 31.12 Sylwester, 14.01 zawody szkolne.
 3. Podaj e-mail klubu, zaakceptuj regulamin i kliknij **„Rezerwuj i zapłać”**. Opłać serię przyciskiem „Zapłać (BLIK)”. Bilet obejmuje 10 terminów i jeden PIN, z osobnym oknem dla każdego terminu.
-4. Do osobnego pokazu wejścia połącz „Wejście boczne” w symulatorze sali. W `/dev` ustaw **15.12.2026 18:00**, sprawdź PIN na trzech zamkach ścieżki sali. Następnie ustaw **16.12.2026 18:00**: ten PIN zostanie odrzucony. Po takim pokazie wykonaj reset przed powrotem do wspólnego skryptu S1–S8.
+4. Opcjonalnie, do osobnego pokazu wejścia, połącz „Wejście boczne” w symulatorze sali. W `/dev` ustaw **15.12.2026 18:00**, sprawdź PIN na trzech zamkach ścieżki sali. Następnie ustaw **16.12.2026 18:00**: ten PIN zostanie odrzucony. Po takim pokazie wykonaj reset przed powrotem do wspólnego skryptu S1–S8.
 
-Testy: `H-S4`, `I-R9`, `seed.int.test.ts`. Zakup ponownie sprawdza listę wolnych dat; zmiana od podglądu daje `series_changed` zamiast zakupu innego zestawu.
+Testy: `H-S4`, `I-R9` w `booking.int.test.ts`, `seed.int.test.ts`. Zakup ponownie sprawdza listę wolnych dat; zmiana od podglądu daje `series_changed` zamiast zakupu innego zestawu.
 
 ### S5 — check-in i szkoda ze zdjęciem
 
-1. Po resecie na [/dev](http://localhost:3000/dev) kliknij **„S5 · wtorek 20:00”**. Wspólny pokaz S1 zatrzymaj na ten krok przed przesunięciem do 20:10. Możesz też ręcznie ustawić **15.12.2026 20:00**. Nie cofamy zegara; gdy minęło już 21:05, użyj resetu.
+1. Po kroku 4 scenariusza S1 na [/dev](http://localhost:3000/dev) kliknij **„S5 · wtorek 20:00”**, przed przesunięciem do 20:10. S5 można też pokazać osobno po resecie. Jeśli zegar minął już 20:00, skrót nie zadziała; przed 21:05 nadal można wykonać check-in, później potrzebny jest reset.
 2. W [/dev/poczta](http://localhost:3000/dev/poczta) otwórz bilet do `pilkarze.husarska@example.com` na **Orlik Husarska, 20:00–21:00**. Link `/r/<token>` pokazuje sekcję **„Stan obiektu”**.
-3. Kliknij **„Potwierdzam stan obiektu”**. Check-in jest jednokrotny dla tego terminu. Następnie kliknij **„Zgłaszam szkodę”**, wpisz „Rozdarta siatka w bramce”, dodaj zdjęcie z aparatu lub plik [torn-net.png](tests/fixtures/torn-net.png) i wyślij. Można też zgłosić szkodę bez wcześniejszego potwierdzenia stanu. Na bilecie pojawi się własne zgłoszenie z miniaturą.
-4. Zaloguj **Operatora MOSiR** i otwórz [/dyspozytor](http://localhost:3000/dyspozytor). Zobaczysz alert **„Zgłoszona szkoda”** i stały wpis w feedzie. Na karcie Husarskiej rozwiń **„Historia szkód”**: data, opis, zdjęcie (kliknięcie powiększa), kod rezerwacji zgłaszającej i poprzedniej — po samym resecie **18:00–19:00**, `grupa.sasiedzka@example.com`. Jeśli wcześniej kupiono 19:00–20:00 w S1, historia wskaże tę nowszą rezerwację. E-mail poprzednika widzi tylko operator, dopóki rezerwacja nie została zanonimizowana.
+3. Kliknij **„Potwierdzam stan obiektu”**. Check-in jest jednokrotny dla tego terminu. Następnie kliknij **„Zgłaszam szkodę”**, wpisz „Rozdarta siatka w bramce”, dodaj zdjęcie z aparatu lub plik [torn-net.png](tests/fixtures/torn-net.png) i kliknij **„Wyślij zgłoszenie ze zdjęciem”**. Można też zgłosić szkodę bez wcześniejszego potwierdzenia stanu. Na bilecie pojawi się własne zgłoszenie z miniaturą.
+4. Zaloguj **Operatora MOSiR** i otwórz [/dyspozytor](http://localhost:3000/dyspozytor). Zobaczysz alert **„Zgłoszona szkoda”**. Na karcie Husarskiej rozwiń **„Historia szkód”**: data, opis, zdjęcie (kliknięcie powiększa), kod rezerwacji zgłaszającej i poprzedniej — po samym resecie **18:00–19:00**, `grupa.sasiedzka@example.com`. Jeśli wcześniej kupiono 19:00–20:00 w S1, historia wskaże tę nowszą rezerwację. E-mail poprzednika widzi tylko operator, dopóki rezerwacja nie została zanonimizowana.
 
 Okno check-inu i zgłoszenia wynosi **[start − 10 min, koniec + 5 min)**, czyli tutaj **[19:50, 21:05)**, według zegara biznesowego. Działa również przez 5 minut po zakończeniu terminu. Poprzednik to ostatni potwierdzony lub zakończony termin na tym samym obiekcie, którego koniec nie przekracza początku zgłaszającego; pomijamy anulowane, wygasłe, konfliktowe i przeniesione terminy. Powiązanie zapisujemy przy zgłoszeniu, a e-mail odczytujemy na bieżąco, więc anonimizacja nie pozostawia kopii danych w historii.
 
@@ -129,24 +129,26 @@ Testy: `I-S5`, `H-S5`, [rules.test.ts](src/modules/incidents/domain/rules.test.t
 
 1. Zaloguj **Operatora MOSiR** i otwórz [/dyspozytor](http://localhost:3000/dyspozytor).
 2. Na `/dev` kliknij **„S6 · 5 złych PIN-ów”**. Skrót wysyła pięć losowych kodów na bramę Kraśnickiej; komunikat podaje liczbę odrzuceń. Możesz też ręcznie wpisać błędny kod pięć razy w [symulatorze Kraśnickiej](http://localhost:3000/dev/symulator?facility=orlik-krasnicka).
-3. Po pięciu odrzuceniach w ciągu 10 minut panel pokaże alert **`BRUTE_FORCE`**, a klawiatura zablokuje się na 5 minut. Szósta próba nie tworzy drugiego otwartego alertu tego samego typu. Zdarzenia są widoczne w dzienniku.
+3. Po pięciu odrzuceniach w ciągu 10 minut panel pokaże alert **„Wiele nieudanych prób wejścia”** (`BRUTE_FORCE`), a klawiatura zablokuje się na 5 minut. Szósta próba nie tworzy drugiego otwartego alertu tego samego typu. Zdarzenia są widoczne w dzienniku.
 
 Testy: `I-D1`, `sim.int.test.ts`.
 
 ### S7 — bateria 18%, obsługa przez dyspozytora
 
-1. W [/dyspozytor](http://localhost:3000/dyspozytor) po resecie jest już alert **`LOW_BATTERY`** dla kłódki bramy Orlika Kraśnicka. W [symulatorze](http://localhost:3000/dev/symulator?facility=orlik-krasnicka) karta bramy pokazuje **18%**. Ponowne wywołanie progu: zmień baterię na 30%, zapisz, następnie na 18% i zapisz.
-2. Przyjmij alert w panelu. W sekcji **„Zadania serwisowe”** jest otwarte zadanie z opisem i listą wyposażenia. Kliknij **„Przyjmij zadanie”** — przejdzie do realizacji i zapisze zalogowanego operatora. Listę można filtrować po statusie i obiekcie.
-3. Na karcie obiektu wybierz zamek, wpisz **powód zdalnego otwarcia**, kliknij **„Otwórz zdalnie”**, a w oknie potwierdzenia **„Potwierdzam, otwórz”**. Worker wykona polecenie; sprawdź stan zamka i wpis z operatorem oraz powodem w dzienniku. Zdalne otwarcie wymaga urządzenia online.
-4. Kliknij **„Kod serwisowy”** na karcie obiektu, wybierz **„Kłódka bramy”**, wpisz powód, np. „Wymiana baterii przez serwis”, i potwierdź wydanie kodu. Zapisz jednorazowo pokazany PIN i godzinę ważności. Kod działa przez **30 minut zegara obiektów od wydania**, bez rezerwacji i tylko na wybranym punkcie.
-5. Po wymianie baterii kliknij **„Zakończ”** przy zadaniu, wpisz notatkę, np. „Wymieniono baterię, sprawdzono zamek”, i potwierdź wykonanie. Bateria w panelu i symulatorze wróci do **100%**, powiązany alert zniknie, a dziennik pokaże zakończenie zadania, raport baterii i rozwiązanie alertu. Zadanie pozostaje w historii (filtr „Zakończone”); anulowanie wymaga powodu i nie wymienia baterii.
-6. W symulatorze wpisz PIN na bramie: otworzy się. Ten sam PIN na zamku zaplecza zostanie odrzucony. Po upływie 30 minut PIN jest odrzucany także na bramie, a worker usuwa go z zamka. Do pokazania wygaśnięcia przesuń zegar `/dev` o 30 minut; przed powrotem do wspólnego skryptu wykonaj reset. Jeśli kod wydano przy zamku offline, instalacja poczeka na łączność, ale koniec ważności się nie przesunie.
+1. Zaloguj **Operatora MOSiR**. W [/dyspozytor](http://localhost:3000/dyspozytor) po resecie jest już alert **„Niska bateria”** (`LOW_BATTERY`) dla kłódki bramy Orlika Kraśnicka. W [symulatorze](http://localhost:3000/dev/symulator?facility=orlik-krasnicka) karta bramy pokazuje **18%**. Ponowne wywołanie progu: zmień baterię na 30%, zapisz, następnie na 18% i zapisz.
+2. Przy alercie kliknij **„Przyjmij”**. W sekcji **„Zadania serwisowe”** jest otwarte zadanie z opisem i listą wyposażenia. Kliknij **„Przyjmij zadanie”** — przejdzie do realizacji i zapisze zalogowanego operatora. Listę można filtrować po statusie i obiekcie.
+3. Na karcie obiektu wybierz zamek, wpisz **powód zdalnego otwarcia**, kliknij **„Otwórz zdalnie”**, a w oknie potwierdzenia **„Potwierdzam, otwórz”**. Worker wykona polecenie; sprawdź stan zamka i wpis „Operator otworzył zamek zdalnie” w panelu. Aktor i powód są zapisani w `event_log`; feed ich nie wyświetla. Zdalne otwarcie wymaga urządzenia online.
+4. Kliknij **„Kod serwisowy”** na karcie obiektu, wybierz **„Kłódka bramy”**, wpisz powód, np. „Wymiana baterii przez serwis”, kliknij **„Dalej”**, następnie **„Potwierdzam, wydaj kod”**. Zapisz jednorazowo pokazany PIN i godzinę ważności. Kod działa przez **30 minut zegara obiektów od wydania**, bez rezerwacji i tylko na wybranym punkcie.
+5. Po wymianie baterii kliknij **„Zakończ”** przy zadaniu, wpisz notatkę, np. „Wymieniono baterię, sprawdzono zamek”, i kliknij **„Potwierdź wykonanie”**. Bateria w panelu i symulatorze wróci do **100%**, powiązany alert zniknie, a dziennik pokaże zakończenie zadania, raport baterii i rozwiązanie alertu. Zadanie pozostaje w historii (filtr „Zakończone”); anulowanie wymaga powodu i nie wymienia baterii.
+6. Poczekaj na instalację kodu przez worker. W symulatorze wpisz PIN na bramie: otworzy się. Ten sam PIN na zamku zaplecza zostanie odrzucony. Jeśli wcześniej wykonano S6, poczekaj do końca pięciominutowej blokady klawiatury.
+
+Opcjonalny test wygaśnięcia wykonaj po wspólnym pokazie: przesuń zegar `/dev` o 30 minut. PIN zostanie odrzucony także na bramie, a worker usunie go z zamka. Przed ponownym pokazem od 17:00 wykonaj reset. Przy wydaniu kodu na zamek offline instalacja czeka na łączność, ale koniec ważności się nie przesuwa.
 
 Testy: `I-D2`, `I-D5`, `I-D6`, `service-tasks.int.test.ts`, `service-codes.int.test.ts`, `routes-dispatch.int.test.ts`.
 
 ### S8 — domofon i światło o 21:05
 
-1. Na `/dev` kliknij **„S8 · 21:04”**. Na Kraśnickiej rezerwacja z seeda skończyła się o 21:00, ale światło jeszcze działa do 21:05.
+1. Otwórz panel dyspozytora w drugiej karcie i zostaw go otwartego podczas przewijania. Feed przy pierwszym odczycie pobiera tylko ostatnie 30 sekund, potem śledzi zdarzenia od zapamiętanego kursora. Na `/dev` kliknij **„S8 · 21:04”**. Na Kraśnickiej rezerwacja z seeda skończyła się o 21:00, ale światło jeszcze działa do 21:05.
 2. W [symulatorze Kraśnickiej](http://localhost:3000/dev/symulator?facility=orlik-krasnicka) przy urządzeniu „Domofon” kliknij **„Naciśnij domofon”**. Jeśli urządzenie jest offline, wcześniej połącz je. Wezwanie z nazwą obiektu pojawi się w panelu dyspozytora; operator może zdalnie otworzyć wskazany zamek z powodem.
 3. Kliknij **„S8 · 21:06”**. Światło jest wyłączone, a zdarzenie wyłączenia ma czas **21:05**, ponieważ przewijanie wykonuje zadania na ich granicach czasowych. Przy przyległych rezerwacjach system sprawdza cały aktualny grafik i nie gasi światła w trakcie kolejnego terminu.
 
@@ -154,10 +156,10 @@ Testy: `I-D4`, `dispatch.int.test.ts`. Bezpośrednio po 21:00 panel nie powinien
 
 ### S9 — listopadowy raport dla gminy
 
-1. Po resecie zaloguj **Operatora MOSiR** i otwórz [Raport pilotażu](http://localhost:3000/panel/raport) z nawigacji panelu. Domyślny miesiąc to **listopad 2026**; wybór innego miesiąca zatwierdź przyciskiem „Pokaż raport”.
-2. Sprawdź KPI, wykres wykorzystania i tabelę czterech obiektów dostępnych w sprzedaży: **552 h / 1062 h, 51,98%, 56 487,50 zł i 22 incydenty** (7 prób włamania, 8 niskich baterii, 7 offline). Basen „wkrótce” jest poza pilotażem i nie wchodzi do raportu ani historii sprzedaży.
-3. Porównanie „przed pilotażem” to stałe, przykładowe wartości miesięczne dla tych samych czterech obiektów: **247 h, 23,26%, 24 930 zł i 25 incydentów**. Zmiana wykorzystania wynosi **+28,72 p.p.**, liczby godzin **+123,48%**. To dane demonstracyjne, nie wyniki rzeczywistego pilotażu miasta.
-4. Kliknij **„Pobierz CSV”**. Plik zawiera te same wyniki, sumę i wartości odniesienia; ma UTF-8 i polski separator `;`. Dyrektor SP 31 widzi tylko swoje dwa obiekty, także w CSV i sumach.
+1. Zaloguj **Operatora MOSiR** i otwórz [Raport pilotażu](http://localhost:3000/panel/raport) z nawigacji panelu. Domyślny miesiąc to **listopad 2026**; wybór innego miesiąca zatwierdź przyciskiem „Pokaż raport”.
+2. Sprawdź KPI, wykres wykorzystania i tabelę czterech obiektów dostępnych w sprzedaży: **552 h / 1062 h, 52%, 56 487,50 zł i 22 incydenty** (7 prób włamania, 8 niskich baterii, 7 offline). Basen „wkrótce” jest poza pilotażem i nie wchodzi do raportu ani historii sprzedaży.
+3. Porównanie „przed pilotażem” to stałe, przykładowe wartości miesięczne dla tych samych czterech obiektów: **247 h, 23,3%, 24 930 zł i 25 incydentów**. Zmiana wykorzystania na ekranie wynosi **+28,7 p.p.**, liczby godzin **+123,5%**. To dane demonstracyjne, nie wyniki rzeczywistego pilotażu miasta.
+4. Kliknij **„Pobierz CSV”**. Plik zawiera te same wyniki, sumę i wartości odniesienia; ma UTF-8 i polski separator `;`. CSV zapisuje procenty do dwóch miejsc: **51,98%** i **23,26%**, ekran do jednego. Dyrektor SP 31 widzi tylko swoje dwa obiekty, także w CSV i sumach.
 
 Historia listopada powstaje deterministycznie (`mulberry32`, ziarno 42): 452 zakończone rezerwacje i płatności oraz 22 rozwiązane alerty. Jest wstawiana partiami bez odtwarzania dawnych zadań, maili, kodów i zajętości kalendarza; grudniowe S1–S8 pozostają dostępne. Obiekty z pustym `booking.types` w opublikowanym planie nie generują historii i nie wchodzą do sum ani mianownika wykorzystania. Ponowny seed uzupełni brakującą historię na istniejącym, kompletnym wolumenie demo; po aktualizacji starszej historii wykonaj reset demo.
 
@@ -193,6 +195,7 @@ flowchart TD
   booking --> plans
   payments --> plans
   access --> plans
+  access --> settings
   notify --> booking
   notify --> payments
   notify --> access
@@ -257,13 +260,14 @@ erDiagram
   reservation ||--o{ occurrence : terminy
   reservation ||--o{ payment : proby_platnosci
   payment ||--o{ refund : zwroty
-  reservation ||--o{ access_grant : dostep
+  reservation |o--o{ access_grant : dostep
+  facility ||--o{ access_grant : granty
   access_grant ||--o{ credential_assignment : przydzialy
   occurrence ||--o| incident_check_in : potwierdzenie_stanu
   occurrence ||--o{ damage_report : zglasza
   occurrence |o--o{ damage_report : poprzedni_termin
   facility ||--o{ damage_report : historia_szkod
-  occurrence ||--o{ credential_assignment : okna
+  occurrence |o--o{ credential_assignment : okna
   facility ||--o{ access_point : sciezka
   device ||--o{ access_point : obsluguje
   device ||--o{ credential_assignment : instalacja
@@ -273,8 +277,26 @@ erDiagram
   facility ||--o{ device : sprzet
   device |o--o{ alert : alarmy
   facility ||--o{ alert : alerty_obiektu
-  alert ||--o{ service_task : serwis
-  facility ||--o{ event_log : dziennik
+  alert |o--o{ service_task : serwis
+  facility |o--o{ event_log : dziennik
+  facility ||--o{ service_task : zadania
+  access_grant {
+    uuid reservation_id FK "null dla service"
+    text kind "reservation lub service"
+    integer pin_length "4–8, domyslnie 6"
+  }
+  service_task {
+    text status "open, in_progress, done, cancelled"
+    uuid assigned_to "identyfikator pracownika, bez FK"
+    text completion_note
+    text cancellation_reason
+  }
+  mock_gateway_session {
+    uuid id PK
+    text return_url
+    timestamptz expires_at
+    text status
+  }
   job {
     uuid id PK
     text type
@@ -340,7 +362,7 @@ Tabela aktualizuje założenia z [pierwotnej wizji](docs/Tab_1.md) do stanu impl
 | Restart serwera lub workera | Stan i zadania są w Postgresie; worker nadrabia zadania po uruchomieniu. Nowy hold sam wygasza przeterminowane holdy swojego zasobu. | Trwałość wymaga zachowanego wolumenu i działającej bazy. |
 | Bramka nie utworzy sesji | Hold pozostaje zapisany. Strona rezerwacji pozwala ponowić płatność przed końcem holda. | Prawdziwy dostawca płatności nie jest podłączony. |
 | Webhook się spóźni lub przyjdzie drugi raz | Podpis, kwota i stan są sprawdzane. Powtórka nie potwierdza drugi raz; spóźniona lub nadmiarowa wpłata trafia do zwrotu. | W MVP zwrot realizuje mock. |
-| Wiadomość nie zostanie wysłana | Bilet jest dostępny na stronie. Zadanie wysyłki ma ponowienia i stan `failed` po wyczerpaniu prób. | Transport zapisuje pocztę do `/dev/poczta`; nie ma SMTP ani odzyskiwania linków po e-mailu. |
+| Wiadomość nie zostanie wysłana | Bilet jest dostępny na stronie. Zadanie wysyłki ma ponowienia i stan `failed` po wyczerpaniu prób. | Transport zapisuje pocztę do skrzynki demo widocznej na `/dev/poczta`; nie ma SMTP ani odzyskiwania linków po e-mailu. |
 | Bateria poniżej 20% | Alert `LOW_BATTERY` i zadanie w panelu dyspozytora: przyjęcie przez operatora, zakończenie z notatką lub anulowanie z powodem. | Zakończenie wymiany w symulatorze przywraca 100% baterii i rozwiązuje powiązany alert. Fizyczną wymianę wykonuje serwis. |
 | Kod nie działa na miejscu | Domofon zgłasza wezwanie; operator może zlecić zdalne otwarcie albo wydać kod serwisowy na jeden punkt na 30 min, zawsze z powodem. | Nowy kod wymaga łączności do instalacji; przy offline poczeka na powrót zamka bez przedłużania ważności. |
 | Brak prądu lub uszkodzony zamek | Symulator nie realizuje fizycznego obejścia. | Proponowana procedura pilotażu: klucz awaryjny w kontrolowanym depozycie, weryfikacja rezerwacji przez dyspozytora i zapis interwencji. Nie jest to wdrożona funkcja. |
@@ -363,13 +385,13 @@ Migracja [0005_freezing_arclight.sql](src/db/migrations/0005_freezing_arclight.s
 
 Webhook mocka podpisujemy HMAC-SHA256 z czasu i **surowego body**, przed parsowaniem JSON. Weryfikacja używa `timingSafeEqual` i okna ±300 s na zegarze ściennym, a następnie kontroli kwoty. Klucz idempotencji rezerwacji, blokady, CAS i ograniczenia bazy chronią ponowienia oraz wyścigi; tylko jedna płatność danej rezerwacji może mieć status `paid`.
 
-Token zarządzania jest 32-bajtowym wynikiem HMAC zakodowanym base64url. Tabela `reservation` zawiera jego hash z pepperem i termin ważności. Token jest odtwarzany z identyfikatorów rezerwacji i sekretu, gdy potrzebuje go mail albo idempotentna odpowiedź, więc jawny token nie leży w żadnej tabeli, kolejce zadań ani dzienniku zdarzeń.
+Token zarządzania jest 32-bajtowym wynikiem HMAC zakodowanym base64url. Tabela `reservation` zawiera jego hash z pepperem i termin ważności. Token odtwarzamy z identyfikatora rezerwacji, klucza idempotencji i sekretu dla maila albo ponawianej odpowiedzi. Nie trafia do payloadów zadań ani dziennika zdarzeń. W demo jawny link jest zapisany w treści `dev_mailbox` i w `mock_gateway_session.return_url`; retencja usuwa te kopie.
 
 PIN nie jest zapisany jawnie w tabelach grantów, przydziałów, pamięci symulowanych zamków ani w dzienniku zdarzeń. `sim_code` przechowuje HMAC lookup (historyczna nazwa kolumny SQL: `pin`). Wyjątkiem dla biletów rezerwacji pozostaje `dev_mailbox`, który zawiera gotowy bilet z PIN-em i linkiem; kody serwisowe nie trafiają do poczty. API listy urządzeń zwraca referencje i okna kodów, bez PIN-ów. Skrzynka, reset, symulator i logowanie demo wymagają `DEV_MODULES=1` i służą wyłącznie demonstracji.
 
 Sesja personelu ma podpis, a serwer sprawdza rolę, szkołę, właściciela ustawienia i wersję przy zapisie. Żądania mają walidację Zod; operacje z sesją sprawdzają origin. Limity HTTP są lokalne dla procesu; limit aktywnych holdów na e-mail jest w regułach rezerwacji. Nie przechowujemy danych kart; poczta rezerwującego jest potrzebna do obsługi biletu.
 
-Zadanie retencji usuwa e-mail, kopie wiadomości i linki w bramce mocka 30 dni po ostatnim zakończonym terminie (lub po wygaśnięciu/anulowaniu, jeśli żaden termin się nie odbył). Zachowuje hash e-maila oraz kwoty, terminy i statusy do raportów; działa także z zegarem demo.
+Zadanie retencji usuwa e-mail, kopie wiadomości i linki w bramce mocka 30 dni po ostatnim zakończonym terminie (lub po wygaśnięciu/anulowaniu, jeśli żaden termin się nie odbył). Zachowuje hash e-maila oraz kwoty, terminy i statusy do raportów; działa także z zegarem demo. Zdjęcia i opisy szkód pozostają w historii — MVP nie usuwa ich ani nie oczyszcza metadanych zdjęcia.
 
 AES-128 i SHA-256 w komunikacji z prawdziwymi zamkami to wymagania przyszłej integracji, nie funkcja obecnego sterownika `sim`. Publiczne wartości demo w Compose i CI nie są sekretami produkcyjnymi. [ADR 0003 — dwa zegary](docs/adr/0003-dwa-zegary.md) wyjaśnia, dlaczego przesunięcie czasu demo nie unieważnia podpisów i sesji.
 
@@ -389,7 +411,7 @@ docker exec mosir-dev-db createdb -U mosir mosir_test_docs
 TEST_DATABASE_URL=postgres://mosir:mosir@localhost:5433/mosir_test_docs npm run test:int
 ```
 
-Konfiguracja sama uruchamia migracje testowej bazy, ustawia `DEV_MODULES=1` i `TZ=Pacific/Kiritimati`, aby ujawnić zależności od strefy procesu. Pliki integracyjne wykonują się kolejno, a test wyścigu używa równoległych połączeń z prawdziwym Postgresem. Testy HTTP wywołują rzeczywiste Route Handlers z `Request`/`Response` i bazą. Pełną ścieżkę S1 w przeglądarce (390 px, płatność w bramce, bilet z PIN-em) sprawdza `npm run test:e2e` na działającej aplikacji: `BASE_URL=http://localhost:3000 npm run test:e2e`.
+Konfiguracja sama uruchamia migracje testowej bazy, ustawia `DEV_MODULES=1` i `TZ=Pacific/Kiritimati`, aby ujawnić zależności od strefy procesu. Pliki integracyjne wykonują się kolejno, a test wyścigu używa równoległych połączeń z prawdziwym Postgresem. Testy HTTP wywołują rzeczywiste Route Handlers z `Request`/`Response` i bazą. Pełną ścieżkę S1 w przeglądarce (390 px, płatność w bramce, bilet z PIN-em) sprawdza `npm run test:e2e` na działającej aplikacji: `BASE_URL=http://localhost:3000 npm run test:e2e`. Test resetuje demo; Chromium instalujesz poleceniem `npx playwright install chromium`.
 
 | Identyfikator / reguła | Plik |
 | --- | --- |
@@ -406,8 +428,11 @@ Konfiguracja sama uruchamia migracje testowej bazy, ustawia `DEV_MODULES=1` i `T
 | `I-J1`–`I-J3`: rollback zadania, kolejność i równolegli wykonawcy | [core-jobs.int.test.ts](tests/integration/core-jobs.int.test.ts) |
 | `H-S1`: przepływ wszystkich podpiętych modułów, mail i PIN | [flow-s1.int.test.ts](tests/integration/flow-s1.int.test.ts) |
 | `H-S1`, `H-S2`: rezerwacja przez HTTP, podpisana płatność i wygaśnięcie | [booking-flow.http.test.ts](tests/http/booking-flow.http.test.ts) |
-| `S5`: granice okna, poprzedni termin, równoległy check-in, szkoda → alert + historia; upload i kontrola dostępu do zdjęć | [rules.test.ts](src/modules/incidents/domain/rules.test.ts), [incidents.int.test.ts](tests/integration/incidents.int.test.ts), [incidents.http.test.ts](tests/http/incidents.http.test.ts) |
+| `I-S5`, `H-S5`: granice okna, poprzedni termin, równoległy check-in, szkoda → alert + historia; upload i kontrola dostępu do zdjęć | [rules.test.ts](src/modules/incidents/domain/rules.test.ts), [incidents.int.test.ts](tests/integration/incidents.int.test.ts), [incidents.http.test.ts](tests/http/incidents.http.test.ts) |
 | `H-S3`, `H-S4`: dzień otwarty, przeniesienie i zakup serii | [school-series.http.test.ts](tests/http/school-series.http.test.ts) |
+| Anulowanie przez personel: powód, role, konflikt, część serii i pełny zwrot | [staff-cancel.int.test.ts](tests/integration/staff-cancel.int.test.ts), [panel.http.test.ts](tests/http/panel.http.test.ts) |
+| Retencja po 30 dniach: e-mail, poczta, link bramki, seria i reset | [booking-retention.int.test.ts](tests/integration/booking-retention.int.test.ts), [retention.test.ts](src/modules/booking/domain/retention.test.ts) |
+| Długość PIN-u 4–8, zachowanie długości wydanego kodu i ograniczenie bazy | [access.int.test.ts](tests/integration/access.int.test.ts), [schema.int.test.ts](tests/integration/schema.int.test.ts) |
 | Role, cudza szkoła i zapis ustawień; ochrona linków i anulowanie klienta | [panel.http.test.ts](tests/http/panel.http.test.ts), [manage.http.test.ts](tests/http/manage.http.test.ts) |
 | `S9`: stabilne liczby listopada, zdarzenia, CSV i ograniczenie do szkoły | [reports.int.test.ts](tests/integration/reports.int.test.ts), [reports.http.test.ts](tests/http/reports.http.test.ts) |
 | Pięć obiektów, sześć grudniowych opłaconych rezerwacji i podgląd 10/14 | [seed.int.test.ts](tests/integration/seed.int.test.ts) |
@@ -428,7 +453,7 @@ W [rejestrze błędów AI](docs/ai-bledy.md) zapisaliśmy rzeczywiste pomyłki, 
 ## Następne kroki
 
 1. Integracja sandboxa PayU/P24, sterownika sprzętowego i transportu SMTP. Sprawdzenie ograniczeń TTLock dotyczących tego samego PIN-u w wielu oknach, limitu kodów i odwołania przy offline.
-2. Wykonywanie retencji danych i pełna rotacja sekretów. Produkcyjne logowanie personelu i odzyskiwanie linków mieszkańca.
+2. Retencja zdjęć i opisów szkód oraz pełna rotacja sekretów. Produkcyjne logowanie personelu i odzyskiwanie linków mieszkańca.
 3. Procedury obsługi szkód: przypisanie serwisanta i rozliczenie naprawy. Check-in, historia szkód, panel zadań serwisowych i wymiana baterii w symulatorze są dostępne.
 4. Pilotaż jednego obiektu, procedury dostępu awaryjnego i pomiary. Przy rozszerzeniu z 5 do 40 obiektów najpierw zmierzyć koszt liczenia dostępności; w razie potrzeby dodać cache unieważniany zdarzeniami. Nie wykonaliśmy testu obciążeniowego dla 40 obiektów. Limity w pamięci procesu wymagają wspólnego magazynu przy wielu instancjach WWW; broker może przejąć publikację zdarzeń z outboxa.
 
