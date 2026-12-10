@@ -108,7 +108,7 @@ function ReportData({ report }: { report: MonthlyReport }) {
         Dane demonstracyjne, strefa Europe/Warsaw. Przychód dotyczy opłaconych, zrealizowanych terminów w wybranym miesiącu,
         niezależnie od daty wpłaty. Dostępne godziny wynikają z opublikowanego planu i zapisanych ustawień kalendarza.
         Zmiana harmonogramu przelicza dostępność także w starszych raportach. „Przed pilotażem” to stałe, przykładowe wartości miesięczne, a nie pomiar miasta.
-        Listopadowa historia basenu jest symulowana; obecnie basen pozostaje poza sprzedażą online.
+        Basen nie jest jeszcze w sprzedaży online, więc nie wchodzi do raportu ani do porównania.
       </p>
     </>
   );

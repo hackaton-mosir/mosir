@@ -93,7 +93,7 @@ Testy: `H-S2`, `I-R5`, `I-R6`.
 
 ### S3 — dyrektor dodaje dzień otwarty
 
-1. Na `/dev` kliknij **„S3 · dyrektor”**, wybierz **„Dyrektor SP 31”**. Otwórz bezpośrednio [Ustawienia sali SP 31](http://localhost:3000/panel/obiekty/00000000-0000-4000-8000-000000000102/ustawienia). Linki z listy obiektów przekazują obecnie slug zamiast UUID i zwracają błąd; podany adres omija ten błąd.
+1. Na `/dev` kliknij **„S3 · dyrektor”**, wybierz **„Dyrektor SP 31”**. Na liście obiektów przy **Sali gimnastycznej SP 31** kliknij **„Ustawienia”** (albo otwórz [Ustawienia sali SP 31](http://localhost:3000/panel/obiekty/sala-husarska/ustawienia)).
 2. W ustawieniu **„Zajęcia szkolne i wydarzenia”** kliknij **„Dodaj blokadę”**. Zachowaj istniejące wiersze. Ustaw „Od” na **19.12.2026 09:00**, „Do” na **19.12.2026 14:00**, opis publiczny na „Dzień otwarty”. Kliknij **„Zapisz zmiany”**.
 3. Zapis zgłasza konflikt jednej rezerwacji. Na [stronie sali](http://localhost:3000/o/sala-husarska) sobotnie terminy w tym czasie są szkolne. W [/dev/poczta](http://localhost:3000/dev/poczta) znajdź wiadomość **„Wybierz nowy termin”** do `klub.orzel@example.com` i otwórz jej link zarządzania.
 4. W sekcji „Terminy rezerwacji” wybierz jedną z aktualnych propozycji przyciskiem **„Wybierz”** albo użyj **„Zwrot pieniędzy”**. Propozycje są na stronie rezerwacji; mail zawiera odnośnik, nie ich listę. Przeniesienie zachowuje cenę i PIN oraz zmienia okno tego terminu.
@@ -101,7 +101,7 @@ Testy: `H-S2`, `I-R5`, `I-R6`.
 
 Testy: `H-S3`, `I-K3`–`I-K7`, `I-U1`. Ten scenariusz nie wymaga przesuwania zegara do soboty.
 
-Alternatywa personelu: w [kalendarzu sali SP 31](http://localhost:3000/panel/obiekty/00000000-0000-4000-8000-000000000102/rezerwacje) operator lub dyrektor szkoły może kliknąć **„Anuluj termin”**, podać powód i zatwierdzić **„Anuluj i zwróć płatność”**. Dotyczy to także terminu z kolizją. Dyrektor widzi wyłącznie obiekty swojej szkoły, operator wszystkie. Wybrany termin znika z zajętości kalendarza (blokada szkoły nadal obowiązuje), dostęp jest unieważniany, a worker realizuje pełny zwrot za ten termin i powiadomienie. Pozostałe terminy serii pozostają aktywne. Powód i pracownik są zapisani w audycie, a dziennik i panel dyspozytora pokazują stały opis bez treści powodu. Testy: `staff-cancel.int.test.ts`, `panel.http.test.ts`.
+Alternatywa personelu: w [kalendarzu sali SP 31](http://localhost:3000/panel/obiekty/sala-husarska/rezerwacje) operator lub dyrektor szkoły może kliknąć **„Anuluj termin”**, podać powód i zatwierdzić **„Anuluj i zwróć płatność”**. Dotyczy to także terminu z kolizją. Dyrektor widzi wyłącznie obiekty swojej szkoły, operator wszystkie. Wybrany termin znika z zajętości kalendarza (blokada szkoły nadal obowiązuje), dostęp jest unieważniany, a worker realizuje pełny zwrot za ten termin i powiadomienie. Pozostałe terminy serii pozostają aktywne. Powód i pracownik są zapisani w audycie, a dziennik i panel dyspozytora pokazują stały opis bez treści powodu. Testy: `staff-cancel.int.test.ts`, `panel.http.test.ts`.
 
 ### S4 — seria klubu, wtorki i czwartki
 
