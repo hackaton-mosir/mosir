@@ -31,6 +31,7 @@ import {
 import { sortedAlerts } from "./feed-values";
 import { LiveFeed } from "./feed";
 import { UnlockForm } from "./unlock-form";
+import { ServiceCodeForm } from "./service-code-form";
 import { deviceLabel } from "@/lib/device-label";
 
 type Facility = DispatchOverview["facilities"][number];
@@ -69,9 +70,11 @@ function BookingLine({
 function FacilityCard({
   facility,
   refresh,
+  serverNow,
 }: {
   facility: Facility;
   refresh: () => void;
+  serverNow: string;
 }) {
   return (
     <Card className="min-w-0 gap-4 p-5">
@@ -143,6 +146,7 @@ function FacilityCard({
         <BookingLine label="Następna" booking={facility.next} />
       </div>
       <UnlockForm devices={facility.devices} refresh={refresh} />
+      <ServiceCodeForm facility={facility} refresh={refresh} serverNow={serverNow} />
     </Card>
   );
 }
@@ -310,6 +314,7 @@ export function DispatchScreen() {
                 key={facility.slug}
                 facility={facility}
                 refresh={resource.refresh}
+                serverNow={data.serverNow}
               />
             ))}
           </div>

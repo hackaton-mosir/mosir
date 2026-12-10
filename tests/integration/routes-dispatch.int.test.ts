@@ -6,14 +6,15 @@ import { withCtx } from "@/src/core/ctx";
 import { newId } from "@/src/core/ids";
 import { runDueJobs } from "@/src/core/jobs";
 import { encodeSession } from "@/src/server/session";
-import { alert, eventLog } from "@/src/db/schema";
+import { accessGrant, accessPoint, alert, eventLog } from "@/src/db/schema";
 import { simSetBattery } from "@/src/modules/access";
-import { DispatchFeedResponseSchema, DispatchOverviewSchema } from "@/src/contracts/api";
+import { DispatchFeedResponseSchema, DispatchOverviewSchema, ServiceCodeResponseSchema } from "@/src/contracts/api";
 import { GET as overview } from "@/app/api/v1/dispatch/overview/route";
 import { GET as feed } from "@/app/api/v1/dispatch/feed/route";
 import { POST as unlock } from "@/app/api/v1/dispatch/devices/[id]/unlock/route";
 import { POST as ack } from "@/app/api/v1/dispatch/alerts/[id]/ack/route";
 import { POST as resolve } from "@/app/api/v1/dispatch/alerts/[id]/resolve/route";
+import { POST as serviceCode } from "@/app/api/v1/dispatch/facilities/[slug]/service-codes/route";
 
 const database = setupTestDb();
 beforeEach(() => truncateAll(database));
@@ -57,6 +58,34 @@ describe("dispatch HTTP routes", () => {
     expect(await response.text()).toBe("");
     await runDueJobs(new Date(+TEST_NOW + 1000), { db: database });
     expect((await database.select().from(eventLog).where(eq(eventLog.type, "lock.opened")))[0].payload).toMatchObject({ operatorId, reason: "Pomoc przy wejściu" });
+  });
+  it("only an operator can issue service codes; a point and a reason are required", async () => {
+    const fixture = await accessFixture(database);
+    const [point] = await database.select().from(accessPoint).where(eq(accessPoint.facilityId, fixture.facilityId));
+    const path = `facilities/${fixture.model.slug}/service-codes`;
+    const context = { params: Promise.resolve({ slug: fixture.model.slug }) };
+    const body = { accessPointId: point.id, reason: "Wymiana baterii" };
+    expect((await serviceCode(request(path, "POST", body, null), context)).status).toBe(401);
+    expect((await serviceCode(request(path, "POST", body, "school_admin"), context)).status).toBe(403);
+    for (const invalid of [{ accessPointId: point.id }, { ...body, reason: "  " }, { ...body, reason: "x".repeat(1001) }, { ...body, accessPointId: "bad" }, { ...body, actor: "forged" }]) {
+      expect((await serviceCode(request(path, "POST", invalid), context)).status).toBe(400);
+    }
+    expect((await serviceCode(request(path, "POST", { ...body, accessPointId: newId() }), context)).status).toBe(404);
+    expect(await database.select().from(accessGrant)).toHaveLength(0);
+    const response = await serviceCode(request(path, "POST", body), context);
+    expect(response.status).toBe(201);
+    expect(response.headers.get("cache-control")).toBe("no-store");
+    const result = ServiceCodeResponseSchema.parse(await response.json());
+    expect(result.accessPointId).toBe(point.id);
+    expect(+new Date(result.expiresAt) - +new Date(result.serverNow)).toBe(30 * 60_000);
+    const [event] = await database.select().from(eventLog).where(eq(eventLog.type, "access.service_code_issued"));
+    expect(event.actor).toEqual({ kind: "staff", id: operatorId });
+    expect(JSON.stringify(event)).not.toContain(result.pin);
+    const dispatch = DispatchOverviewSchema.parse(await (await overview(request("overview"))).json());
+    expect(dispatch.facilities[0].accessPoints).toContainEqual({ id: point.id, deviceName: expect.any(String), online: true });
+    expect(JSON.stringify(dispatch)).not.toContain(result.pin);
+    const events = await (await feed(request("feed?since=2000-01-01T00:00:00.000Z"))).json();
+    expect(JSON.stringify(events)).not.toContain(result.pin);
   });
   it("ack and resolve audit the operator, are idempotent and return 404 for missing alerts", async () => {
     const fixture = await accessFixture(database), deviceId = [...fixture.deviceIds.values()][0];

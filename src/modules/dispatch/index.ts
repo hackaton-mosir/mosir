@@ -4,7 +4,7 @@ export { ackAlert, resolveAlert, checkOffline, onCredentialsRejected, onBatteryR
 export { onScheduleChanged, onReservationChanged, evaluateFacilityLights } from "./lights";
 export { overview, feed } from "./queries";
 export { describeEvent } from "./domain/events";
-export { setScheduleProvider, setReservationFacilityProvider, setCurrentAndNextProvider } from "./ports";
+export { setScheduleProvider, setReservationFacilityProvider, setCurrentAndNextProvider, setServiceAccessPointsProvider } from "./ports";
 export type { ScheduleProvider, ReservationFacilityProvider, CurrentAndNextProvider, CurrentAndNext } from "./ports";
 export const dispatchModule = {
   name: "dispatch",

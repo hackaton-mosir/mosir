@@ -23,7 +23,8 @@ export async function overview(ctx: Ctx): Promise<DispatchOverview> {
         .where(and(eq(device.facilityId, record.id), eq(device.name, lightName)));
       if (state) light = state.on ? "on" : "off";
     }
-    return { slug: record.slug, name: record.model.name, light, devices, ...currentAndNext };
+    const accessPoints = await providers.serviceAccessPoints(ctx.tx, record.id);
+    return { slug: record.slug, name: record.model.name, light, devices, accessPoints, ...currentAndNext };
   }));
   const rows = await ctx.tx.select({ alert, deviceName: device.name }).from(alert).innerJoin(device, eq(device.id, alert.deviceId))
     .where(inArray(alert.status, ["open", "acknowledged"])).orderBy(asc(alert.severity), desc(alert.openedAt));

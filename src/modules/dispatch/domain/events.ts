@@ -31,6 +31,7 @@ export function describeEvent(event: { type: string; payload: Record<string, unk
     case "access.granted": return { text: "Przygotowano dostęp do obiektu", severity: "info" };
     case "access.activated": return { text: "Aktywowano kod dostępu", severity: "success" };
     case "access.revoked": return { text: "Unieważniono kod dostępu", severity: "info" };
+    case "access.service_code_issued": return { text: "Operator wydał kod serwisowy na 30 minut do jednego punktu dostępu", severity: "info" };
     case "access.code_installed": return { text: "Wgrano kod na zamek", severity: "info" };
     case "access.code_removed": return { text: "Usunięto kod z zamka", severity: "info" };
     case "settings.changed": return { text: "Zmieniono ustawienia obiektu", severity: "info" };
