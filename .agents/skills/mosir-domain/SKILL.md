@@ -59,7 +59,7 @@ Kanoniczne statusy rezerwacji: `PENDING_PAYMENT → CONFIRMED → CHECKED_IN →
 5. **5 błędnych prób** na urządzeniu → alert dla dyspozytora + zdarzenie w logu (+ czasowa blokada klawiatury).
 6. **Bateria < 20%** → alert w dashboardzie + zadanie dla serwisu.
 7. **Światło** włączane na czas rezerwacji, gaszone 5 min po końcu (S8: koniec 21:00 → off 21:05).
-8. **RODO:** minimum danych osobowych, OAuth (Google/Apple), żadnych danych kart, logi z okresem retencji.
+8. **RODO:** minimum danych osobowych; mieszkańcy i kluby bez kont — e-mail przy rezerwacji i link zarządzania `/r/<token>`. „Moje rezerwacje” wysyła linki mailem. Żadnych danych kart, logi z okresem retencji.
 9. Strefa czasowa: `Europe/Warsaw`; w bazie UTC.
 
 ## Scenariusze jury (S1 + S2 = minimum)

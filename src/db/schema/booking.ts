@@ -8,6 +8,7 @@ export const reservation = pgTable("reservation", {
   planVersionId: uuid("plan_version_id").notNull().references(() => planVersion.id), type: text("type", { enum: ["single", "recurring"] }).notNull(), recurrence: jsonb("recurrence").$type<Record<string, unknown>>(),
   status: text("status", { enum: ["held", "confirmed", "expired", "cancelled", "completed"] }).notNull(), email: text("email"), emailHash: text("email_hash").notNull(),
   priceAmount: integer("price_amount").notNull(), pricingVersion: text("pricing_version").notNull(), holdExpiresAt: instant("hold_expires_at"),
+  manageTokenVersion: integer("manage_token_version").notNull().default(1),
   manageTokenHash: text("manage_token_hash").notNull().unique(), manageTokenExpiresAt: instant("manage_token_expires_at").notNull(), idempotencyKey: text("idempotency_key").notNull().unique(),
   confirmedAt: instant("confirmed_at"), cancelledAt: instant("cancelled_at"), cancelReason: text("cancel_reason"), createdAt: createdAt(),
 }, (t) => [index("reservation_email_status").on(t.emailHash, t.status), check("reservation_type_check", sql`${t.type} IN ('single','recurring')`),
