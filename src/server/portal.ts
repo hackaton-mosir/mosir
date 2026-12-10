@@ -1,21 +1,20 @@
 import "server-only";
 import { PIN_LENGTH, PIN_LENGTH_SETTING } from "@/src/contracts/access";
-import { eq } from "drizzle-orm";
-import { school } from "@/src/db/schema";
 import { z } from "zod";
 import { bootstrap } from "@/src/composition";
 import { withCtx, type Ctx } from "@/src/core/ctx";
 import { db } from "@/src/core/db";
 import { DomainError } from "@/src/core/errors";
 import { addMinutes, instantToLocal } from "@/src/core/time";
-import { listFacilities, getFacilityBySlug, type FacilityRecord } from "@/src/modules/plans";
-import { getSettingValues, type PriceTable } from "@/src/modules/settings";
+import { getFacilityBySlug } from "@/src/modules/plans";
+import type { PriceTable } from "@/src/modules/settings";
 import { freeSlots, type DaySlots } from "@/src/modules/calendar";
 import { hold, manageView, cancel, rebook, refundOccurrence, seriesPreview, expireDue } from "@/src/modules/booking";
 import { createPaymentSession } from "@/src/modules/payments";
 import type { SeriesPreviewRequest } from "@/src/contracts/api/facilities";
 import { CreateReservationRequestSchema } from "@/src/contracts/api/reservations";
 import { locationFor } from "@/lib/portal/location";
+import { loadCatalog, type Catalog, type CatalogEntry } from "./catalog";
 import { slotModel, reservationModel, portalError } from "@/lib/portal/core";
 import type { CreateReservationInput, Listing, SearchFilters, Slot, Result, Quote } from "@/lib/portal/types";
 
@@ -23,12 +22,11 @@ function run<T>(fn: (ctx: Ctx) => Promise<T>): Promise<T> { bootstrap(); return 
 async function result<T>(fn: () => Promise<T>): Promise<Result<T>> {
   try { return await fn(); } catch (error) { if (error instanceof DomainError) return portalError(error.code); throw error; }
 }
-async function listing(ctx: Ctx, record: FacilityRecord, availability?: DaySlots[]): Promise<Listing> {
+async function listing(ctx: Ctx, entry: CatalogEntry, availability?: DaySlots[]): Promise<Listing> {
+  const { record, settings: values } = entry;
   const { model: m } = record;
-  const [schoolRecord] = await ctx.tx.select({ name: school.name }).from(school).where(eq(school.id, record.schoolId));
   const today = instantToLocal(ctx.now).date;
   const days = availability ?? await freeSlots(ctx, record.id, today, 7);
-  const values = await getSettingValues(ctx.tx, record.id);
   const prices = ((values[m.pricing.settingKey] ?? []) as PriceTable).map(p => Math.round(p.price_per_hour * m.booking.slotMinutes / 60));
   const price = prices.length ? Math.min(...prices) : 0;
   const location = locationFor(record.slug);
@@ -37,19 +35,20 @@ async function listing(ctx: Ctx, record: FacilityRecord, availability?: DaySlots
     today, description: m.description, bookingTypes: m.booking.types, cancelUntilHours: m.booking.cancelUntilHours,
     accessBeforeMinutes: m.access.valid.beforeMinutes, accessAfterMinutes: m.access.valid.afterMinutes,
     holdMinutes: m.booking.holdSettingKey ? Number(values[m.booking.holdSettingKey]) : m.booking.holdMinutes,
-    school: { id: record.schoolId, name: schoolRecord?.name ?? m.school, district }, priceFromGrosze: price,
+    school: { id: record.schoolId, name: entry.schoolName ?? m.school, district }, priceFromGrosze: price,
     facility: { id: record.id, slug: record.slug, name: m.name, type: m.type, schoolId: record.schoolId, address: m.address,
       ...location, slotMinutes: m.booking.slotMinutes, maxSlots: m.booking.maxSlots, priceFrom: price / 100,
       disciplines: m.disciplines as Listing["facility"]["disciplines"], amenities: m.amenities, photoHue: m.photoHue, pinLength: Number(values[PIN_LENGTH_SETTING] ?? m.settings[PIN_LENGTH_SETTING]?.default ?? PIN_LENGTH.default) },
     nextFree: days.flatMap(d => d.slots).filter(s => s.state === "free").slice(0, 3).map(s => slotModel({ ...s, start: s.start.toISOString(), end: s.end.toISOString() })) };
 }
-export async function searchListings(filters: SearchFilters = {}) {
+/** `catalog` may come from a cache; free slots are always read live. */
+export async function searchListings(filters: SearchFilters = {}, catalog?: Catalog) {
   return run(async ctx => {
     const today = instantToLocal(ctx.now).date;
     const found: Listing[] = [];
-    for (const record of await listFacilities(ctx.tx)) {
-      const days = await freeSlots(ctx, record.id, filters.dateFrom && filters.dateFrom !== "weekend" && filters.dateFrom > today ? filters.dateFrom : today, 7);
-      const item = await listing(ctx, record, days);
+    for (const entry of catalog ?? await loadCatalog(ctx.tx)) {
+      const days = await freeSlots(ctx, entry.record.id, filters.dateFrom && filters.dateFrom !== "weekend" && filters.dateFrom > today ? filters.dateFrom : today, 7);
+      const item = await listing(ctx, entry, days);
       const f = item.facility;
       if (filters.query && !`${item.title} ${item.school.name} ${f.address} ${f.district} ${f.disciplines.join(" ")}`.toLocaleLowerCase("pl").includes(filters.query.toLocaleLowerCase("pl"))) continue;
       if (filters.distanceKm !== undefined && f.distanceKm > filters.distanceKm) continue;
@@ -68,7 +67,12 @@ export async function searchListings(filters: SearchFilters = {}) {
     return { listings: found.slice((page - 1) * 20, page * 20), total: found.length, today };
   });
 }
-export async function getListing(slug: string) { return run(async ctx => { const r = await getFacilityBySlug(ctx.tx, slug); return r ? listing(ctx, r) : null; }); }
+export async function getListing(slug: string, catalog?: Catalog) {
+  return run(async ctx => {
+    const entry = (catalog ?? await loadCatalog(ctx.tx)).find(item => item.record.slug === slug);
+    return entry ? listing(ctx, entry) : null;
+  });
+}
 export async function getAvailability(slug: string) {
   return run(async ctx => {
     const r = await getFacilityBySlug(ctx.tx, slug); if (!r) return null;
