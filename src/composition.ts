@@ -2,6 +2,7 @@ import { getEnv } from "@/src/core/env";
 import { registerEventHandler, type EventHandler } from "@/src/core/events";
 import { registerJobHandler, type JobHandler } from "@/src/core/jobs";
 import type { EventType } from "@/src/contracts/events";
+import { notifyModule } from "@/src/modules/notify";
 
 // A registry accepts handlers with narrower payloads; the owning module validates job input.
 type RegisteredJobHandler = { handle(...args: Parameters<JobHandler>): Promise<void> }["handle"];
@@ -34,6 +35,7 @@ export function registerModule(definition: ModuleRegistration): () => void {
   modules.set(definition.name, record);
   return () => { record.dispose?.(); modules.delete(definition.name); };
 }
+registerModule(notifyModule);
 /** Call in the HTTP adapter and worker. Does not open a database connection. */
 export function bootstrap(): void {
   if (bootstrapped) return;
