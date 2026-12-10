@@ -9,6 +9,7 @@ import { StickyCta } from "@/components/portal/sticky-cta/StickyCta";
 import { CTA_CLASS } from "@/components/portal/ui";
 import { AlternativeSlots } from "@/components/portal/reservation/AlternativeSlots";
 import { findAlternativeQuotes } from "@/lib/portal/alternatives";
+import { ConditionCheckIn } from "@/components/portal/reservation/ConditionCheckIn";
 import { ReservationCountdown } from "@/components/portal/reservation/ReservationCountdown";
 import { ReservationTicket } from "@/components/portal/ticket/ReservationTicket";
 import { AddToCalendarButton } from "@/components/portal/ticket/AddToCalendarButton";
@@ -71,6 +72,7 @@ async function ReservationContent({ params, searchParams }: PageProps<"/r/[token
         </> : <p className="text-sm text-muted-foreground">{{ active: "Zarezerwowany", completed: "Zakończony", cancelled: "Anulowany", refunded: "Zwrócony", rebooked: "Przeniesiony", conflicted: "Konflikt" }[o.status]} · {formatAmount(o.amount)}</p>}
       </article>)}
     </section>}
+    {["confirmed", "completed"].includes(r.status) && <ConditionCheckIn token={token} />}
     {r.refundedAmount > 0 && <p>Zwrócono {formatAmount(r.refundedAmount)}.</p>}
   </PortalShell>;
 }
