@@ -7,6 +7,7 @@ import { WeekViewSchema, type WeekView } from "@/src/contracts/api";
 import { formatCountdown, formatDateRange, formatDay } from "@/lib/format";
 import { facilityPath, PanelFacilitiesResponseSchema } from "./api";
 import { useResource } from "./use-resource";
+import { CancelReservation } from "./cancel-reservation";
 import {
   mondayOf,
   onLocalDay,
@@ -51,10 +52,12 @@ function DayContents({
   date,
   data,
   receivedAt,
+  onCancelled,
 }: {
   date: string;
   data: WeekView;
   receivedAt: number;
+  onCancelled: () => void;
 }) {
   const blocks = data.blocks.filter((item) =>
     onLocalDay(item.start, item.end, date),
@@ -130,6 +133,9 @@ function DayContents({
                   receivedAt={receivedAt}
                 />
               )}
+            {entry.item.cancellable && (
+              <CancelReservation item={entry.item} onCancelled={onCancelled} />
+            )}
           </div>
         ),
       )}
@@ -248,6 +254,7 @@ function WeekCalendar({
                   date={date}
                   data={resource.data!}
                   receivedAt={resource.receivedAt!}
+                  onCancelled={resource.refresh}
                 />
               </section>
             ))}

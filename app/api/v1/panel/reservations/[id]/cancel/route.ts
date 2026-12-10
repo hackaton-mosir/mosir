@@ -1,7 +1,6 @@
-import { EmptyRequestSchema } from "@/src/contracts/api";
+import { StaffCancelRequestSchema } from "@/src/contracts/api";
 import { route } from "@/src/server/http";
-import { unavailableStaffCancellation } from "@/src/server/panel";
+import { staffCancellation } from "@/src/server/panel";
 
-// The current booking API supports customer cancellation only.
-export const POST = route({ auth: "operator", body: EmptyRequestSchema,
-  handler: () => unavailableStaffCancellation() });
+export const POST = route({ auth: "staff", body: StaffCancelRequestSchema,
+  handler: (input, ctx) => staffCancellation(ctx, ctx.params.id, input, ctx.session) });

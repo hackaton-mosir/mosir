@@ -71,7 +71,7 @@ describe("frozen API response contracts", () => {
     expect(api.UpdateSettingResponseSchema.parse({ serverNow, version: 2, conflicts: 1 }).conflicts).toBe(1);
     expect(api.WeekViewSchema.parse({
       serverNow, blocks: [{ start, end, kind: "school", note: "Dzień otwarty" }],
-      occurrences: [{ id: "occ-1", reservationShortCode: "ABC234", start, end,
+      occurrences: [{ id: "occ-1", reservationId: "res-1", reservationShortCode: "ABC234", cancellable: true, start, end,
         status: "conflicted", paymentStatus: "paid" }],
     }).blocks).toHaveLength(1);
   });
