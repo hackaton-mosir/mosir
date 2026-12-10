@@ -2,7 +2,7 @@
 
 Dokument rozwija `docs/krytyka-architektury.md` do poziomu, z którego da się pisać kod: struktura plików, tabele i constrainty, sygnatury modułów, przepływy krok po kroku z kolejnością operacji w transakcji, problemy, na które trafimy, i sposób ich rozwiązania. Przyjmuje trzy decyzje z krytyki jako domyślne: tylko Next.js plus worker, YAML sprawdzany zod-em zamiast CEL, osobne role dyrektora szkoły i operatora MOSiR. Jeśli zespół którąś odrzuci, w sekcji 20 jest lista sekcji do zmiany.
 
-Fakty o Next.js 16.5 sprawdziliśmy w `node_modules/next/dist/docs/`. Wersje bibliotek pochodzą z `npm view` z 10.12.2026.
+Fakty o Next.js 16.5 sprawdziliśmy w `node_modules/next/dist/docs/`. Wersje bibliotek pochodzą z `npm view` z 10.12.2026. Plan uwzględnia makiety z `feat/makiety-design` (shadcn/ui w `components/`, `lib/format.ts`, `app/makiety`).
 
 ## Spis treści
 
@@ -36,18 +36,24 @@ Fakty o Next.js 16.5 sprawdziliśmy w `node_modules/next/dist/docs/`. Wersje bib
 | --- | --- | --- | --- |
 | Runtime | Node.js | **≥ 22.13** albo 24 LTS | ESLint 10 wymaga `^22.13`. Na obecnym 22.12 `npm ci` pokazuje `EBADENGINE`. Dopisać `engines` w `package.json` i plik `.nvmrc` |
 | Web i API | Next.js (już w repo) | 16.5.1 | Portal, panel, dyspozytor, strony dev i route handlery w jednej aplikacji |
-| UI | React, Tailwind (już w repo) | 19.3.1, 4.3.3 | — |
+| UI | React, Tailwind, shadcn/ui (już w repo) | 19.3.1, 4.3.3 | Komponenty z makiet w `components/` |
 | Baza | PostgreSQL z `btree_gist` | 16 | `EXCLUDE` z operatorami `=` i `<>` na zwykłych kolumnach |
 | Dostęp do bazy | Drizzle ORM z `pg` | drizzle-orm 0.45, drizzle-kit 0.31, pg 8.23 | Schemat w TS, transakcje z jawnym `tx`, surowy SQL tam, gdzie trzeba, błędy Postgresa dostępne wprost. Prisma ma obecnie w `latest` wersję 8 RC i nie obsługuje `tstzrange` |
 | Walidacja | zod | 4.6 | Kontrakty API, plan obiektu, ustawienia, zmienne środowiskowe |
 | Plan | `yaml` | 2.9 | `parseDocument` z `LineCounter` daje numery linii dla błędów |
-| Czas | Luxon | 3.7 | Dojrzała obsługa stref i zmiany czasu, AI zna ją dobrze. Używana tylko w `src/core/time.ts` |
+| Czas | `date-fns` (już w repo) i `@date-fns/tz` | 4.x, 1.5 | `date-fns` przyszło z makietami, więc dokładamy tylko `TZDate` do stref zamiast drugiej biblioteki. Używane tylko w `src/core/time.ts` i `lib/format.ts` |
 | Worker | `tsx` | 4.23 | Uruchamia `src/worker.ts` bez builda, obsługuje aliasy `@/` z `tsconfig` |
-| Testy | Vitest, Playwright | 5.1, 1.65 | Jednostkowe, integracyjne z bazą, E2E S1 |
+| Testy | Vitest (już w repo), `@playwright/test` | 3.2, 1.65 | Jednostkowe, integracyjne z bazą, E2E S1. W repo jest paczka `playwright`, a do testów potrzebny jest runner `@playwright/test` |
 | Granice | dependency-cruiser | 18.9 | Zasady importów sprawdzane w CI |
 | Pomocnicze | `concurrently`, `server-only` | — | Wspólne uruchomienie web i workera na Windows, ochrona modułów serwerowych |
 
 **Czego nie bierzemy:** NestJS, pnpm workspaces, CEL, Monaco, Testcontainers, Mailpit, Redis, broker. Uzasadnienie jest w `docs/krytyka-architektury.md`.
+
+### Porządki w zależnościach po makietach
+
+- `shadcn` (CLI) jest w `dependencies`. Przenieść do `devDependencies`, bo nie jest potrzebny w runtime.
+- `playwright` zamienić na `@playwright/test`, jeśli zdążymy z E2E.
+- Dodać: `drizzle-orm`, `pg`, `zod`, `yaml`, `@date-fns/tz` (runtime) oraz `drizzle-kit`, `@types/pg`, `tsx`, `concurrently`, `dependency-cruiser` (dev).
 
 ## 2. Procesy i uruchomienie
 
@@ -126,6 +132,14 @@ app/                                   # tylko routing i UI, zero logiki domeny
   dev/symulator/page.tsx
   dev/poczta/page.tsx
   api/v1/**/route.ts                   # cienkie adaptery (sekcja 15)
+  makiety/                             # makiety z feat/makiety-design, zostają jako materiał projektowy
+components/
+  ui/                                  # shadcn/ui (generowane, nie edytujemy ręcznie)
+  mockups/                             # komponenty z makiet; przy podłączaniu danych przenosimy do
+  portal/, panel/, dispatch/, dev/     #   katalogów według obszaru i zastępujemy dane z lib/mock danymi z API
+lib/
+  format.ts                            # daty i ceny, zawsze pl-PL i Europe/Warsaw (już jest)
+  utils.ts                             # cn() dla klas Tailwind
 proxy.ts                               # blokada /dev i /api/v1/dev bez DEV_MODULES
 src/
   contracts/                           # zod: żądania, odpowiedzi, kody błędów, mapa zdarzeń
@@ -147,7 +161,6 @@ src/
     settings/  { index.ts, types/, app/, db.ts }
   composition.ts                       # podpięcie handlerów zdarzeń i zadań, wybór sterowników
   server/                              # DAL dla stron (import 'server-only'), auth panelu
-  ui/                                  # komponenty; klienckie w plikach *.client.tsx
   db/
     schema/                            # schemat Drizzle, jeden plik na moduł
     migrations/                        # wygenerowane + ręczne SQL (EXCLUDE, rozszerzenia)
@@ -188,13 +201,13 @@ pricing   calendar   settings   plans
 1. `src/core` nie importuje `src/modules`, `src/server`, `app`.
 2. `src/modules/X/**` importuje z innego modułu tylko `src/modules/Y/index.ts`, i tylko zgodnie z grafem wyżej.
 3. `domain/` nie importuje `db.ts`, `app/`, `src/core/db.ts`, `drizzle-orm`, `pg`.
-4. `*.client.tsx` importują tylko `src/contracts`, `src/ui`. Zabezpiecza to przed wciągnięciem kodu serwera do przeglądarki.
+4. `components/**` i `lib/**` importują tylko `src/contracts`, `components`, `lib` i paczki UI. Nigdy `src/core`, `src/modules`, `src/server`. Większość komponentów z makiet ma `'use client'`, więc to zabezpiecza przed wciągnięciem kodu serwera do przeglądarki.
 5. `app/**` nie importuje `src/modules/**/db.ts` ani `domain/` bezpośrednio, tylko `src/server` albo `index.ts`.
 6. `no-circular` w całym `src`.
 
 ### Pułapka `server-only`
 
-Paczka `server-only` rzuca błąd przy imporcie poza warunkiem `react-server`. Worker (`tsx`) i Vitest tego warunku nie mają. **Zasada:** `import 'server-only'` tylko w `src/server/**`. Moduły domeny są chronione regułą 4, a nie tą paczką.
+Paczka `server-only` rzuca błąd przy imporcie poza warunkiem `react-server`. Worker (`tsx`) i Vitest tego warunku nie mają. **Zasada:** `import 'server-only'` tylko w `src/server/**`. Przed wciągnięciem modułów domeny do przeglądarki chroni reguła 4, a nie ta paczka.
 
 ## 4. Rdzeń: kontekst, transakcje, zdarzenia, zegar, zadania
 
@@ -308,7 +321,7 @@ Postgres przez Drizzle: błąd zapytania jest opakowany (oryginał w `cause`). P
 ## 5. Czas i strefy
 
 - W bazie wszystko jest `timestamptz` (UTC). W API daty to ISO 8601 z `Z`. Formatowanie do strefy robi front.
-- Reguły planu (godziny operatora, warstwa szkoły, cennik) są w **czasie lokalnym obiektu**. Konwersja odbywa się wyłącznie w `src/core/time.ts`:
+- Reguły planu (godziny operatora, warstwa szkoły, cennik) są w **czasie lokalnym obiektu**. Konwersja odbywa się wyłącznie w `src/core/time.ts` (`TZDate` z `@date-fns/tz`):
 
 ```ts
 type Instant = Date;                          // zawsze UTC
@@ -325,13 +338,13 @@ addLocalDays(date: LocalDate, n: number): LocalDate
 | Przypadek | Co się dzieje | Rozwiązanie |
 | --- | --- | --- |
 | Seria wt 18:00 przez 28.03.2027 | 18:00 lokalnie to raz 17:00 UTC, raz 16:00 UTC | Rozwijamy serię w czasie lokalnym i każdy termin konwertujemy osobno. Nigdy „start + 7 × 24 h” |
-| Godzina nieistniejąca (28.03, 02:00–03:00) | Luxon przesuwa ją do przodu | Walidator planu odrzuca godziny operatora i szkoły w przedziale 02:00–03:00 (`not_allowed_dst_window`). Obiekty sportowe i tak wtedy nie działają |
+| Godzina nieistniejąca (28.03, 02:00–03:00) | Biblioteka przesuwa ją do przodu albo do tyłu, zależnie od implementacji | Walidator planu odrzuca godziny operatora i szkoły w przedziale 02:00–03:00 (`not_allowed_dst_window`). Obiekty sportowe i tak wtedy nie działają |
 | Godzina podwójna (31.10, 02:00–03:00) | Niejednoznaczna | Jak wyżej |
 | Okno dnia w pętli dni | `+ 24 h` w dniu zmiany czasu daje złą datę | `eachLocalDay` iteruje po datach lokalnych, nie po milisekundach |
 
 ### Testy z dziwną strefą
 
-Vitest ustawia `TZ=Pacific/Kiritimati` (UTC+14) w `test.env`. Każde niejawne użycie strefy lokalnej procesu (`new Date('2026-12-15')`, `getHours()`) od razu wysypie testy, zamiast wybuchnąć dopiero na komputerze z inną strefą. Dodatkowo reguła ESLint zabrania `getHours`, `setHours`, `getDay` i pokrewnych poza `time.ts`.
+Vitest ustawia `TZ=Pacific/Kiritimati` (UTC+14) w `test.env`. Każde niejawne użycie strefy lokalnej procesu (`new Date('2026-12-15')`, `getHours()`) od razu wysypie testy, zamiast wybuchnąć dopiero na komputerze z inną strefą. Dodatkowo reguła ESLint zabrania `getHours`, `setHours`, `getDay` i pokrewnych poza `src/core/time.ts` i `lib/format.ts`.
 
 ## 6. Model danych
 
@@ -791,11 +804,13 @@ export const POST = route({
 
 ### Licznik a sztuczny zegar
 
+Komponent `HoldCountdown` z makiet przyjmuje `deadline` (ms czasu przeglądarki) i woła `onExpire`. To pasuje do poniższego schematu: `deadline = hold_expires_at − offset`, a `onExpire` tylko odświeża status.
+
 Przeglądarka nie zna zegara biznesowego. Licznik `Date.now()` do `hold_expires_at` byłby zły po przewinięciu zegara, a także przy rozjechanym zegarze telefonu. Każda odpowiedź API zawiera `server_now`. Klient liczy `offset = server_now − Date.now()` i odlicza `hold_expires_at − (Date.now() + offset)`. Przy zerze **nie zakłada** wygaśnięcia, tylko pobiera status. Decyduje serwer.
 
 ### Formatowanie dat
 
-Zawsze `Intl.DateTimeFormat('pl-PL', { timeZone: 'Europe/Warsaw', … })`, na serwerze i w przeglądarce. Brak jawnej strefy daje różny HTML na serwerze w UTC i w przeglądarce w Polsce, czyli błąd hydratacji. Jeden moduł `src/ui/format.ts`: „wt 15 gru, 19:00–20:00”, „120 zł”.
+Zawsze z jawną strefą `Europe/Warsaw`, na serwerze i w przeglądarce. Brak jawnej strefy daje różny HTML na serwerze w UTC i w przeglądarce w Polsce, czyli błąd hydratacji. Moduł już istnieje: `lib/format.ts` z makiet (`warsawParts`, format „wt 15 gru, 19:00–20:00”, „120 zł”) i ma testy w `lib/format.test.ts`. Rozszerzamy go, nie piszemy drugiego.
 
 ### Panel i dyspozytor
 
@@ -922,7 +937,7 @@ W tej godzinie też `.gitattributes`, `engines`, docker compose z Postgresem, CI
 | --- | --- | --- |
 | A | Rdzeń (zegar, zadania, emit), kalendarz, rezerwacje: hold, wygaśnięcie, potwierdzenie | Test wyścigu i test wygaśnięcia przechodzą |
 | B | Płatności, testowa bramka z podpisem, dostęp, PIN, sterownik i strona symulatora | Webhook potwierdza rezerwację, PIN otwiera bramę w symulatorze w oknie i nie otwiera poza nim |
-| C | Portal: `/`, `/o/[slug]`, rezerwacja, `/r/[token]`, formatowanie, licznik | Ścieżka klika się do bramki na danych z seeda |
+| C | Portal: `/`, `/o/[slug]`, rezerwacja, `/r/[token]`. Podłączenie komponentów z makiet (`SlotGrid`, `DayStrip`, `HoldCountdown`, `Ticket`, `SeriesForm`) do API zamiast `lib/mock` | Ścieżka klika się do bramki na danych z seeda |
 | D | Plany i ustawienia (ładowarka, błędy z linią), seed 5 obiektów, `/dev` z zegarem i resetem, logowanie do panelu | `docker compose up` daje działający seed, reset działa poniżej 3 s |
 
 ### H6: twardy checkpoint
@@ -933,7 +948,7 @@ S1 i S2 przechodzą w przeglądarce od początku do końca. Dopóki nie przechod
 
 - A: S3 (przeliczanie blokad, konflikt, propozycje, rebook, zwrot) i S4 (podgląd i zakup serii).
 - B: dyspozytor: alerty S6 i S7, światło S8, domofon, zdalne otwarcie.
-- C: panel: formularze ustawień, widok tygodnia rezerwacji, dziennik.
+- C: panel: formularze ustawień (gotowe w makietach: `WeeklyScheduleForm`, `DateBlocksForm`, `PriceTableForm`, `HoldDurationForm`), widok tygodnia rezerwacji (`WeekView`), dziennik.
 - D: testy scenariuszy przez HTTP, README (decyzje, diagramy Mermaid, AI w projekcie), skróty na `/dev`.
 
 ### H12–H16
