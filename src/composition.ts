@@ -2,6 +2,8 @@ import { getEnv } from "@/src/core/env";
 import { registerEventHandler, type EventHandler } from "@/src/core/events";
 import { registerJobHandler, type JobHandler } from "@/src/core/jobs";
 import type { EventType } from "@/src/contracts/events";
+import { paymentsModule } from "@/src/modules/payments";
+import { accessModule } from "@/src/modules/access";
 
 // A registry accepts handlers with narrower payloads; the owning module validates job input.
 type RegisteredJobHandler = { handle(...args: Parameters<JobHandler>): Promise<void> }["handle"];
@@ -12,6 +14,8 @@ export type ModuleRegistration = {
 };
 const modules = new Map<string, { definition: ModuleRegistration; dispose?: () => void }>();
 let bootstrapped = false;
+registerModule(paymentsModule);
+registerModule(accessModule);
 function install(definition: ModuleRegistration): () => void {
   const disposers: (() => void)[] = [];
   try {
