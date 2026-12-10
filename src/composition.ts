@@ -53,7 +53,8 @@ setReservationContactProvider(async (db, reservationId) => {
   if (!contact) return null;
   return {
     email: contact.email, shortCode: contact.shortCode, amount: contact.amount,
-    facilityName: contact.facility.name, address: contact.facility.address,
+    facilityName: contact.facility.name, address: contact.facility.address, facilityId: contact.facility.id,
+    recurring: contact.recurring, cancelReason: contact.cancelReason,
     occurrences: contact.occurrences
       .filter((o) => o.status === "active")
       .map((o) => ({ start: o.startsAt.toISOString(), end: o.endsAt.toISOString() })),

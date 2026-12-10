@@ -96,6 +96,24 @@ Przy wysyłce wiadomości silnik dla każdego `@link`, `@button` i `@qr(metoda)`
 
 Akcje `who: admin` i `who: staff` to przyciski w panelu obiektu. Wywołanie przechodzi przez sesję panelu i sprawdzenie roli. Formularz `ask` jest walidowany typami, a wartości trafiają do `input.*`. Wynik i każdy krok trafiają do dziennika zdarzeń obiektu.
 
+### Wiadomości e-mail
+
+Każda wiadomość z planu idzie przez wspólny system poczty (`src/modules/notify`): transport Resend (`RESEND_API_KEY`), a bez klucza skrzynka deweloperska [/dev/poczta](http://localhost:3000/dev/poczta). W trybie demo z kluczem mail trafia w oba miejsca.
+
+| Co w planie | Co robi system |
+| --- | --- |
+| `messages: ticket / reminder / cancelled` | zwykłe zadanie `notify.send` renderuje szablon z planu zamiast wbudowanego (`renderPlanOverride`) |
+| `customer.notify { message: nazwa }` | własna wiadomość z `messages` → mail do klienta rezerwacji; `message: ticket` (bez nadpisania) → zwykłe zadanie biletu |
+| `customer.notify { text: … }` | tekst z `{{ }}` → mail do klienta |
+| `admin.notify { text }` | mail do administratorów szkoły, do której należy obiekt (`staff_user.role = school_admin`) |
+| `dispatcher.notify { text }` | mail do operatorów MOSiR (`role = operator`) |
+| `ticket.resend` | zadanie `notify.send` biletu z kluczem kroku |
+| `dispatcher.alert { text }` | nie mail: alert w panelu dyspozytora |
+
+Interpreter reguł wywołuje `runDslMailStep(ctx, krok, { model, facilityId, reservationId, scope, key })`; zwraca `false` dla kroków, które nie są pocztą. `key` to `<zdarzenie>:<reguła>:<krok>` i trafia do Resend jako `Idempotency-Key`, więc ponowiony krok nie wysyła maila drugi raz.
+
+Każdy mail do klienta ma stopkę z linkiem zarządzania `/r/<token>` (po nim anonimizacja usuwa kopie ze skrzynki dev). Wstawki: `@code`, `@barcode`, `@qr`, `@link`, `@button`, `@divider`, `@dates`, `@map`, `@calendar` mają wersję tekstową i HTML. Dopóki nie ma tabeli `action_link`, `@link` i `@button` prowadzą do strony zarządzania rezerwacją. `@photo` i `@wallet` na razie nic nie wstawiają.
+
 ## 5. Webhooki
 
 **Przychodzące.**
@@ -133,7 +151,7 @@ Większość fundamentów już istnieje. DSL jest nad nimi warstwą, a nie nowym
 | `furtka.open` | `remoteUnlock` w sterowniku, zadanie `remoteUnlockJob`, zdarzenie `lock.opened` | metody na rodzaj urządzenia zamiast jednego interfejsu |
 | `accepts: pin` | granty dostępu, okna `grantWindow` (10/5 min), `derivePin`, `reconcileDevice` | wybór urządzeń z `spaces.*.devices` |
 | linki `@link` / `@button` | token zarządzania rezerwacją (`/r/<token>`, hash w bazie, `auth: "manage-token"`) | tabela `action_link`, `GET`/`POST /a/<token>` |
-| wiadomości | `src/modules/notify` (szablony, transport, skrzynka w dev) | renderer `{{ }}`, `{% if %}` i wstawek `@` |
+| wiadomości | `src/modules/notify`: transport Resend / skrzynka dev, renderer `{{ }}`, `{% if %}` i wstawek `@` (`notify/dsl.ts`) | `action_link` dla `@link` / `@button`; `@photo`, `@wallet` |
 | płatności | interfejs `PaymentProvider`, dostawca `mock`, zwroty | rejestr dostawców (wtyczki) zamiast stałej listy `id` |
 | sterowniki | interfejs `DeviceDriver`, sterownik `sim`, symulator | rejestr sterowników (wtyczki) zamiast `id: "sim"` |
 | grafiki | kalendarz obiektu w panelu (zakładka „Kalendarz”) | warstwy `extra_schedules` w tym samym edytorze |

@@ -12,6 +12,11 @@ const envSchema = z.object({
   PIN_LOOKUP_SECRET: secret,
   TOKEN_PEPPER: secret,
   MOCK_GATEWAY_SECRET: secret,
+  /** Resend web API key; without it mail stays in the dev inbox (/dev/poczta). Empty counts as missing. */
+  RESEND_API_KEY: z.string().optional().transform((value) => value?.trim() || undefined),
+  /** Sender; `onboarding@resend.dev` works without a verified domain (delivers only to the account owner). */
+  MAIL_FROM: z.string().min(3).default("Sport po dzwonku <onboarding@resend.dev>"),
+  MAIL_REPLY_TO: z.string().optional().transform((value) => value?.trim() || undefined),
 });
 export type Env = z.infer<typeof envSchema>;
 const secretKeys = ["SESSION_SECRET", "PIN_SECRET_V1", "PIN_LOOKUP_SECRET", "TOKEN_PEPPER", "MOCK_GATEWAY_SECRET"] as const;

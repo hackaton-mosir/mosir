@@ -46,6 +46,8 @@ APP_URL=http://localhost:3000
 DEV_MODULES=1
 ```
 
+Prawdziwe maile: dodaj `RESEND_API_KEY` (i `MAIL_FROM` z domeną zweryfikowaną w Resend; testowy nadawca `onboarding@resend.dev` dostarcza tylko na adres właściciela konta). Bez klucza poczta trafia wyłącznie do [/dev/poczta](http://localhost:3000/dev/poczta); z kluczem i `DEV_MODULES=1` w oba miejsca. Wiadomości z planu obiektu (DSL: `messages`, `customer.notify`, `admin.notify`, `dispatcher.notify`, `ticket.resend`) idą tą samą drogą, patrz [jak-dziala.md](docs/dsl/jak-dziala.md#wiadomości-e-mail).
+
 Flaga demo dopuszcza domyślne sekrety tylko do lokalnego uruchomienia. Pełny zestaw zmiennych opisuje [.env.example](.env.example); bez trybu demo każdy sekret musi mieć co najmniej 32 znaki. Jeśli port 5433 zajmuje już lokalny Postgres zespołu, użyj go zamiast tworzyć drugi kontener.
 
 ```sh

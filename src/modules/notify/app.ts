@@ -6,25 +6,21 @@ import { lockKeys } from "@/src/core/locks";
 import { getEnv } from "@/src/core/env";
 import { devMailbox } from "@/src/db/schema/notify";
 import { payment } from "@/src/db/schema/payments";
+import { getFacilityById } from "@/src/modules/plans";
 import { reservationContact, reservationTicket, getMailTransport, getManageTokenProvider } from "./providers";
-import { renderMail, type MailKind } from "./templates";
+import { renderPlanOverride } from "./dsl";
+import { enqueueMail as enqueue, mailKey } from "./queue";
+import { renderMail } from "./templates";
 
 const JobPayloadSchema = z.object({
   kind: z.enum(["ticket", "expired", "conflicted", "cancelled", "refunded", "reminder"]),
   reservationId: z.uuid(),
-  occurrenceIds: z.array(z.string()).optional(), occurrenceStart: z.string().optional(),
+  occurrenceIds: z.array(z.string()).optional(), occurrenceStart: z.string().optional(), key: z.string().optional(),
 });
 
 /** Link zarządzania liczony w chwili wysyłki: token nie trafia do bazy, kolejki ani dziennika. */
 async function getManageToken(ctx: Ctx, reservationId: string): Promise<string | undefined> {
   return (await getManageTokenProvider()?.(ctx.tx, reservationId)) ?? undefined;
-}
-async function enqueue(ctx: Ctx, kind: MailKind, reservationId: string, opts: {
-  occurrenceIds?: string[]; runAt?: Date; occurrenceStart?: string; key?: string;
-} = {}): Promise<void> {
-  await ctx.schedule({ type: "notify.send", payload: { kind, reservationId,
-    ...(opts.occurrenceIds ? { occurrenceIds: opts.occurrenceIds } : {}), ...(opts.occurrenceStart ? { occurrenceStart: opts.occurrenceStart } : {}) },
-    runAt: opts.runAt ?? ctx.now, dedupeKey: `mail:${kind}:${reservationId}${opts.key ? `:${opts.key}` : ""}` });
 }
 async function reminders(ctx: Ctx, reservationId: string, occurrences: { id: string; start: string }[]): Promise<void> {
   for (const occurrence of occurrences) {
@@ -48,8 +44,12 @@ export async function sendNotification(ctx: Ctx, payload: Record<string, unknown
   const selected = data.occurrenceStart ? { ...contact, occurrences: contact.occurrences.filter((item) =>
     new Date(item.start).getTime() === new Date(data.occurrenceStart!).getTime()) } : contact;
   if (!selected.occurrences.length && data.kind === "reminder") return;
-  const rendered = renderMail(data.kind, selected, url, ticket ?? undefined);
-  await getMailTransport().send(ctx.tx, { to: contact.email, ...rendered, sentAt: ctx.now });
+  const standard = renderMail(data.kind, selected, url, ticket ?? undefined);
+  // The facility plan (DSL `messages:`) may override ticket, reminder and cancelled.
+  const plan = contact.facilityId ? await getFacilityById(ctx.tx, contact.facilityId) : null;
+  const rendered = await renderPlanOverride(plan?.model.dsl, data.kind, selected, ticket, url, ctx.now, standard.subject) ?? standard;
+  await getMailTransport().send(ctx.tx, { to: contact.email, ...rendered, sentAt: ctx.now,
+    idempotencyKey: mailKey(data.kind, data.reservationId, data.key), category: data.kind });
 }
 export const onConfirmed: EventHandler<"reservation.confirmed"> = async (ctx, data) => {
   await enqueue(ctx, "ticket", data.reservationId);

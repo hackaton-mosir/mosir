@@ -9,7 +9,7 @@ const moduleGraph = {
   booking: ["pricing", "calendar", "settings", "plans"],
   payments: ["plans"],
   access: ["plans", "settings"],
-  notify: ["booking", "payments", "access", "plans"],
+  notify: ["booking", "payments", "access", "plans", "dsl"],
   incidents: ["booking"],
   dispatch: ["booking", "access", "plans"],
 };
