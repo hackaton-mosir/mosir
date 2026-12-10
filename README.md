@@ -21,7 +21,7 @@ Compose uruchamia Postgresa 16, jednorazową migrację i seed, serwer WWW oraz o
 | Adres | Zastosowanie |
 | --- | --- |
 | [localhost:3000](http://localhost:3000/) | Portal mieszkańca |
-| [/panel](http://localhost:3000/panel) | Wybór konta, obiekty, ustawienia, rezerwacje i zdarzenia |
+| [/panel](http://localhost:3000/panel) | Wybór konta, obiekty, ustawienia, kalendarz roku szkolnego, rezerwacje i zdarzenia |
 | [/dyspozytor](http://localhost:3000/dyspozytor) | Panel operatora MOSiR |
 | [/panel/raport](http://localhost:3000/panel/raport) | Raport miesięczny pilotażu i CSV |
 | [/dev](http://localhost:3000/dev) | Zegar biznesowy, reset i skróty scenariuszy |
@@ -100,6 +100,8 @@ Testy: `H-S2`, `I-R5`, `I-R6`.
 5. Boczne wejście sali jest celowo offline: unieważnienie starego kodu i instalacja nowego czekają tam na łączność. Dla pokazu synchronizacji w [symulatorze sali](http://localhost:3000/dev/symulator?facility=sala-husarska) kliknij **„Połącz urządzenie (online)”**. Samo usunięcie blokady szkolnej nie przywraca automatycznie rezerwacji z konfliktem.
 
 Testy: `H-S3`, `I-K3`–`I-K7`, `I-U1`. Ten scenariusz nie wymaga przesuwania zegara do soboty.
+
+Krótsza droga przez kalendarz: otwórz [tydzień 14–20 grudnia w kalendarzu sali SP 31](http://localhost:3000/panel/obiekty/sala-husarska/kalendarz?tydzien=2026-12-14). W kolumnie **„Sb 19.12”** przeciągnij od 9:00 do 14:00. Okienko od razu pokaże kolizję z jedną rezerwacją. Wpisz opis „Dzień otwarty”, kliknij **„Zajęte przez szkołę”**, a potem **„Zapisz”** na dole ekranu. Kalendarz zapisuje tę samą blokadę co formularz w Ustawieniach, więc dalsze kroki 3–5 są takie same.
 
 Alternatywa personelu: w [kalendarzu sali SP 31](http://localhost:3000/panel/obiekty/sala-husarska/rezerwacje) operator lub dyrektor szkoły może kliknąć **„Anuluj termin”**, podać powód i zatwierdzić **„Anuluj i zwróć płatność”**. Dotyczy to także terminu z kolizją. Dyrektor widzi wyłącznie obiekty swojej szkoły, operator wszystkie. Wybrany termin znika z zajętości kalendarza (blokada szkoły nadal obowiązuje), dostęp jest unieważniany, a worker realizuje pełny zwrot za ten termin i powiadomienie. Pozostałe terminy serii pozostają aktywne. Powód i pracownik są zapisani w audycie, a dziennik i panel dyspozytora pokazują stały opis bez treści powodu. Testy: `staff-cancel.int.test.ts`, `panel.http.test.ts`.
 
@@ -342,6 +344,10 @@ Dyrektor edytuje ustawienia `owner: school` tylko własnej szkoły, w tym wydarz
 
 Dodanie blokady najpierw zwalnia kolidujące wpisy komercyjne i uruchamia obsługę konfliktu w tej samej transakcji. Nieopłacony hold wygasa w całości; opłacony termin wymaga zmiany lub pełnego zwrotu za ten termin. Przekroczenie terminu decyzji uruchamia zwrot. Baza odrzuci próbę zajęcia czasu szkoły także z pominięciem formularza. Usunięcie blokady nie reaktywuje automatycznie starego terminu.
 
+### Kalendarz obiektu dla szkoły i MOSiR
+
+[Kalendarz](http://localhost:3000/panel/obiekty/sala-husarska/kalendarz) pokazuje cały rok szkolny i tydzień z godzinami: stały plan lekcji, blokady szkoły, przerwy techniczne, godziny otwarcia i rezerwacje. Nie ma osobnego modelu danych. Edytuje te same ustawienia co zakładka Ustawienia (dni bez lekcji, blokady szkoły, przerwy operatora), a uprawnienia wynikają z właściciela ustawienia: dyrektor zmienia czas szkoły, operator przerwy. Zmiany są szkicem do kliknięcia „Zapisz”; zapis wysyła tylko zmienione ustawienia z oczekiwaną wersją, więc równoległa edycja kończy się konfliktem wersji, a nie nadpisaniem. Podgląd stanu dnia i kolizji liczy [editor.ts](components/panel/facility-calendar/editor.ts) według tych samych reguł co serwer, ale źródłem prawdy pozostaje przebudowa kalendarza po zapisie i obsługa konfliktów z S3. Odpowiedź `GET /api/v1/panel/facilities/:id/settings` zawiera pole `calendar` z planem lekcji i mapą kluczy ustawień, żeby interfejs nie zależał od nazw kluczy w YAML.
+
 ### Jak generujemy i unieważniamy kody
 
 Hold tworzy grant `pending`, ale nie instaluje PIN-u. Płatność aktywuje grant: PIN o długości 4–8 cyfr (ustawia operator, domyślnie 6) wyliczamy z `HMAC-SHA256(PIN_SECRET_V1, grantId + ':' + pinVersion)`. Odrzucamy słabe PIN-y i sprawdzamy kolizje na urządzeniach ścieżki za pomocą osobnego HMAC `pin_lookup`. Kolizja zwiększa `pin_version` przed pokazaniem biletu. Długość zapisujemy jako `access_grant.pin_length` już przy holdzie; zmiana ustawienia dotyczy tylko nowych rezerwacji i nie zmienia istniejących ani wgranych kodów. Cztery cyfry to 10 000 kombinacji: przy 5 próbach / 10 min napastnik może wykonać około 720 prób dziennie, zanim zareaguje operator. Alert i czasowa blokada klawiatury ograniczają tempo, ale nie zastępują reakcji operatora.
@@ -433,12 +439,14 @@ Konfiguracja sama uruchamia migracje testowej bazy, ustawia `DEV_MODULES=1` i `T
 | Anulowanie przez personel: powód, role, konflikt, część serii i pełny zwrot | [staff-cancel.int.test.ts](tests/integration/staff-cancel.int.test.ts), [panel.http.test.ts](tests/http/panel.http.test.ts) |
 | Retencja po 30 dniach: e-mail, poczta, link bramki, seria i reset | [booking-retention.int.test.ts](tests/integration/booking-retention.int.test.ts), [retention.test.ts](src/modules/booking/domain/retention.test.ts) |
 | Długość PIN-u 4–8, zachowanie długości wydanego kodu i ograniczenie bazy | [access.int.test.ts](tests/integration/access.int.test.ts), [schema.int.test.ts](tests/integration/schema.int.test.ts) |
+| Kalendarz obiektu: stan dnia, edycja zakresów i godzin, role, kolizje, święta i przerwy; konfiguracja kalendarza w API | [editor.test.ts](components/panel/facility-calendar/editor.test.ts), [panel.http.test.ts](tests/http/panel.http.test.ts) |
 | Role, cudza szkoła i zapis ustawień; ochrona linków i anulowanie klienta | [panel.http.test.ts](tests/http/panel.http.test.ts), [manage.http.test.ts](tests/http/manage.http.test.ts) |
 | `S9`: stabilne liczby listopada, zdarzenia, CSV i ograniczenie do szkoły | [reports.int.test.ts](tests/integration/reports.int.test.ts), [reports.http.test.ts](tests/http/reports.http.test.ts) |
 | Pięć obiektów, sześć grudniowych opłaconych rezerwacji i podgląd 10/14 | [seed.int.test.ts](tests/integration/seed.int.test.ts) |
 | `E-S1`: rezerwacja, płatność i bilet w przeglądarce na 390 px | [s1-browser.mjs](tests/e2e/s1-browser.mjs) |
 | `E-S5`: check-in, upload, miniatura i historia szkód na 390 px | [incidents-browser.mjs](tests/e2e/incidents-browser.mjs) |
 | `E-S9`: raport na 390 px, wybór miesiąca, pobranie CSV i rola dyrektora | [reports-browser.mjs](tests/e2e/reports-browser.mjs) |
+| Kalendarz: dyrektor zaznacza zakres i zapisuje, widok tygodnia, operator tylko przerwy (resetuje demo) | [calendar-browser.mjs](tests/e2e/calendar-browser.mjs) |
 
 [CI](.github/workflows/ci.yml) wykonuje instalację z lockfile, typecheck, lint, dependency-cruiser, testy jednostkowe, migracje, testy integracyjne/HTTP i build Next.js. Przed oddaniem można powtórzyć build: `npm run build`. Granice modułów sprawdza `npm run deps`, a typy kontraktów i kodu są sprawdzane przez TypeScript. Nie podajemy wskaźnika pokrycia, którego nie zmierzyliśmy.
 
