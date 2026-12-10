@@ -1,0 +1,83 @@
+dsl: 1
+resources:
+  - { name: sala, capacity_label: Cała sala gimnastyczna }
+calendar:
+  timezone: Europe/Warsaw
+  granularity: 15m
+  school:
+    - { days: [1, 2, 3, 4, 5], from: "08:00", to: "15:00" }
+    - settings.blokady_szkoly
+  operator: settings.godziny_operatora
+  maintenance: settings.przerwy_serwisowe
+  school_days_off: settings.dni_wolne_od_szkoly
+booking:
+  types: [single, recurring]
+  slot: 90m
+  max_slots: 2
+  lead_time: 30m
+  horizon: 30d
+  hold: settings.czas_na_platnosc
+  cancel_until: 24h
+  max_active_holds_per_email: 3
+  recurring: { horizon: 180d, min_occurrences: 2 }
+pricing: { table: settings.cennik, currency: PLN }
+settings:
+  godziny_operatora:
+    type: weekly_schedule
+    owner: operator
+    label: Godziny otwarcia dla mieszkańców
+    help: Sloty 90 minut po lekcjach i w weekendy, również dla klubów sportowych.
+    default:
+      - { days: [1, 2, 3, 4, 5], from: "15:00", to: "22:30" }
+      - { days: [6, 7], from: "08:30", to: "22:00" }
+  blokady_szkoly:
+    type: date_blocks
+    owner: school
+    label: Zajęcia szkolne i wydarzenia
+    help: Szkoła ma zawsze pierwszeństwo. Nakładające się rezerwacje wymagają przeniesienia.
+    default: []
+  przerwy_serwisowe:
+    type: date_blocks
+    owner: operator
+    label: Przerwy operatora
+    help: Serwis, dni świąteczne i zamknięcia obiektu.
+    default: []
+  dni_wolne_od_szkoly:
+    type: date_list
+    owner: school
+    label: Dni bez lekcji
+    help: W tych dniach nie obowiązuje stała blokada szkolna 08:00–15:00.
+    default: ["2026-12-23", "2026-12-24", "2026-12-25", "2026-12-26", "2026-12-27", "2026-12-28", "2026-12-29", "2026-12-30", "2026-12-31"]
+  cennik:
+    type: price_table
+    owner: operator
+    label: Cennik wynajmu
+    help: Ceny za godzinę w groszach. Cena rezerwacji zależy od czasu jej trwania.
+    default:
+      - { days: [1, 2, 3, 4, 5, 6, 7], from: "08:30", to: "22:30", price_per_hour: 11000 }
+  czas_na_platnosc:
+    type: duration
+    owner: operator
+    label: Czas na płatność
+    help: Nieopłacona rezerwacja zwalnia termin po upływie tego czasu.
+    limits: { min: 5, max: 30 }
+    default: 15
+access:
+  path: default
+  credential: [pin]
+  valid: { before_minutes: 10, after_minutes: 5 }
+devices:
+  side_entrance_lock: { driver: sim, kind: lock, battery: 80, bring: "4 baterie AA i klucz do wejścia bocznego" }
+  locker_lock: { driver: sim, kind: lock, battery: 95, bring: "4 baterie AA i wkrętak" }
+  hall_lock: { driver: sim, kind: lock, battery: 90, bring: "4 baterie AA i wkrętak" }
+access_points:
+  wejscie_boczne: { device: side_entrance_lock, position: 0 }
+  szatnia: { device: locker_lock, position: 1 }
+  sala: { device: hall_lock, position: 2 }
+paths:
+  default:
+    points: [wejscie_boczne, szatnia, sala]
+    label:
+      - Wejdź wejściem bocznym dla użytkowników sali. Wpisz sześciocyfrowy kod na zamku.
+      - Tym samym kodem otwórz drzwi szatni, a następnie sali.
+      - Pozostałe części szkoły są zamknięte. Po wyjściu zamknij wszystkie trzy zamki.

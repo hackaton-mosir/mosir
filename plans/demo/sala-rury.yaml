@@ -1,0 +1,18 @@
+extends: sala-z-obsluga
+facility:
+  slug: sala-rury
+  urlSlug: sala-ix-lo
+  name: Sala sportowa IX LO
+  type: sala
+  school: lo-9
+  address: ul. Wiejska 1, Lublin
+  description: Sala sportowa z koszami i stołami do tenisa stołowego, dostępna dla mieszkańców po lekcjach.
+  amenities: [Szatnia, Stoły do tenisa]
+  disciplines: [koszykówka, tenis stołowy]
+  photoHue: 210
+booking:
+  max_slots: 3
+settings:
+  cennik:
+    default:
+      - { days: [1, 2, 3, 4, 5, 6, 7], from: "08:30", to: "22:30", price_per_hour: 9500 }
