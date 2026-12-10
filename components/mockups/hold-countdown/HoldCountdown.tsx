@@ -1,0 +1,49 @@
+"use client";
+
+import { useEffect, useEffectEvent, useState } from "react";
+
+import { Progress } from "@/components/ui/progress";
+import { formatCountdown } from "@/lib/format";
+
+const TICK_MS = 1000;
+
+interface HoldCountdownProps {
+  readonly secondsLeft: number;
+  readonly totalSeconds: number;
+  readonly deadline?: number;
+  readonly onExpire: () => void;
+}
+
+/** Licznik holda: mm:ss + pasek postępu. Startuje od stałej wartości mocka. */
+export function HoldCountdown({ secondsLeft, totalSeconds, deadline, onExpire }: HoldCountdownProps) {
+  const [left, setLeft] = useState(secondsLeft);
+
+  const expire = useEffectEvent(onExpire);
+
+  useEffect(() => {
+    const expiresAt = deadline ?? Date.now() + secondsLeft * TICK_MS;
+    const id = setInterval(() => {
+      const remaining = Math.max(0, Math.min(totalSeconds, Math.ceil((expiresAt - Date.now()) / TICK_MS)));
+      setLeft(remaining);
+      if (remaining === 0) {
+        clearInterval(id);
+        expire();
+      }
+    }, TICK_MS);
+    return () => clearInterval(id);
+  }, [deadline, secondsLeft, totalSeconds]);
+
+  return (
+    <div className="flex flex-col items-center gap-3">
+      <span className="text-sm font-medium text-muted-foreground">Termin trzymamy jeszcze</span>
+      <span className="mk-heading font-mono text-6xl text-state-hold tabular-nums" role="timer" aria-live="off">
+        {formatCountdown(left)}
+      </span>
+      <Progress
+        value={(left / totalSeconds) * 100}
+        aria-label="Pozostały czas na płatność"
+        className="h-2 bg-state-hold/15 [&>[data-slot=progress-indicator]]:bg-state-hold"
+      />
+    </div>
+  );
+}
