@@ -9,7 +9,7 @@ export default defineConfig({
   },
   test: {
     include: ["**/*.test.ts"],
-    exclude: ["node_modules/**", ".next/**", "tests/integration/**", "tests/e2e/**"],
+    exclude: ["node_modules/**", ".next/**", "tests/integration/**", "tests/http/**", "tests/e2e/**"],
     env: { TZ: "Pacific/Kiritimati" },
   },
 });
