@@ -4,7 +4,7 @@ import type { Ctx } from "@/src/core/ctx";
 import { DomainError } from "@/src/core/errors";
 import type { FeedEvent, StaffCancelRequest } from "@/src/contracts/api";
 import { eventLog, school } from "@/src/db/schema";
-import { getFacilityById, listFacilities } from "@/src/modules/plans";
+import { getFacilityById, getFacilityBySlug, listFacilities } from "@/src/modules/plans";
 import { cancelByStaff, reservationFacilityId } from "@/src/modules/booking";
 import type { Session } from "./session";
 
@@ -15,8 +15,7 @@ export function staffActor(session: Session | null) {
 
 export async function staffFacility(ctx: Ctx, id: string, session: Session | null) {
   const actor = staffActor(session);
-  if (!z.uuid().safeParse(id).success) throw new DomainError("not_found");
-  const record = await getFacilityById(ctx.tx, id);
+  const record = z.uuid().safeParse(id).success ? await getFacilityById(ctx.tx, id) : await getFacilityBySlug(ctx.tx, id);
   if (!record) throw new DomainError("not_found");
   if (actor.role === "school_admin" && record.schoolId !== actor.schoolId) throw new DomainError("forbidden");
   return record;
@@ -68,9 +67,9 @@ export async function staffCancellation(ctx: Ctx, id: string, input: StaffCancel
 }
 
 export async function panelEvents(ctx: Ctx, id: string, session: Session | null, since?: string) {
-  await staffFacility(ctx, id, session);
+  const { id: facilityId } = await staffFacility(ctx, id, session);
   const rows = await ctx.tx.select({ id: eventLog.id, at: eventLog.occurredAt, type: eventLog.type }).from(eventLog)
-    .where(and(eq(eventLog.facilityId, id), since ? gt(eventLog.occurredAt, new Date(since)) : undefined, lte(eventLog.occurredAt, ctx.now)))
+    .where(and(eq(eventLog.facilityId, facilityId), since ? gt(eventLog.occurredAt, new Date(since)) : undefined, lte(eventLog.occurredAt, ctx.now)))
     .orderBy(desc(eventLog.occurredAt), desc(eventLog.id)).limit(200);
   return { events: rows.map((row): FeedEvent => {
     const [severity, text] = descriptions[row.type] ?? ["info", "Zdarzenie w historii obiektu."];

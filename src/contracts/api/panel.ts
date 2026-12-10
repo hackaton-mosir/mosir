@@ -8,8 +8,18 @@ export const SettingItemSchema = z.object({
   editable: z.boolean(), value: z.unknown(), version: z.number().int().nonnegative(),
   limits: z.object({ min: z.number().optional(), max: z.number().optional() }).optional(),
 });
+const LocalTimeSchema = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$|^24:00$/);
+/** Facility calendar plan: fixed weekly school time and which settings feed each calendar layer. */
+export const CalendarConfigSchema = z.object({
+  timezone: z.string(),
+  schoolWeekly: z.array(z.object({ days: z.array(z.number().int().min(1).max(7)), from: LocalTimeSchema, to: LocalTimeSchema })),
+  keys: z.object({
+    schoolBlocks: z.array(IdSchema), maintenance: IdSchema.nullable(),
+    schoolDaysOff: IdSchema.nullable(), operatorHours: IdSchema,
+  }),
+});
 export const SettingsResponseSchema = z.object({
-  ...ServerTimeShape, items: z.array(SettingItemSchema),
+  ...ServerTimeShape, items: z.array(SettingItemSchema), calendar: CalendarConfigSchema,
 });
 export const UpdateSettingRequestSchema = z.object({
   value: z.unknown().refine((value) => value !== undefined, "Wartość jest wymagana."),
@@ -37,6 +47,7 @@ export const WeekViewSchema = z.object({
 });
 export type SettingItem = z.infer<typeof SettingItemSchema>;
 export type SettingsResponse = z.infer<typeof SettingsResponseSchema>;
+export type CalendarConfig = z.infer<typeof CalendarConfigSchema>;
 export type UpdateSettingRequest = z.infer<typeof UpdateSettingRequestSchema>;
 export type UpdateSettingResponse = z.infer<typeof UpdateSettingResponseSchema>;
 export type WeekViewQuery = z.infer<typeof WeekViewQuerySchema>;

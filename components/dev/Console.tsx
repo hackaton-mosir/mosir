@@ -76,9 +76,11 @@ export function DemoConsole() {
         </div>
       </Panel>
       <Panel title="Skróty scenariuszy">
-        <p className="text-sm text-muted-foreground">Kolejność demo: 18:55 → 20:10 → +15 min → 21:04 → 21:06.</p>
+        <p className="text-sm text-muted-foreground">Kolejność demo: 18:55 → S5 20:00 → 20:10 → +15 min → 21:04 → 21:06.</p>
         <div className="grid gap-2 sm:grid-cols-2">
           <Button variant="outline" className="min-h-12" disabled={action.busy} onClick={() => void changeClock(() => devApi.setClock(DEMO_TIMES.entry), "orlik-husarska")}>S1 · wtorek 18:55</Button>
+          <Button variant="outline" className="min-h-12" disabled={action.busy} onClick={() => void changeClock(() => devApi.setClock(DEMO_TIMES.damage), "orlik-husarska")}>S5 · wtorek 20:00</Button>
+          <Button asChild variant="outline" className="min-h-12"><Link href="/dev/poczta">S5 · otwórz bilet z poczty</Link></Button>
           <Button variant="outline" className="min-h-12" disabled={action.busy} onClick={() => void changeClock(() => devApi.setClock(DEMO_TIMES.afterWindow), "orlik-husarska")}>S1 · wtorek 20:10</Button>
           <Button variant="outline" className="min-h-12" disabled={action.busy} onClick={() => void changeClock(() => devApi.advanceClock(15))}>S2 · +15 min</Button>
           <Button asChild variant="outline" className="min-h-12"><Link href="/panel/logowanie">S3 · dyrektor</Link></Button>

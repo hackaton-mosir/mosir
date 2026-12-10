@@ -38,6 +38,11 @@ test("settings enforce owner, expectedVersion, current price and editable flags"
   const operator = await loginHttp(fixture.seed.users.operator);
   const result = SettingsResponseSchema.parse(await responseBody(await settings(request(`panel/facilities/${id}/settings`, "GET", undefined, { cookie: director }), params({ id }))));
   expect(result.items.every((item) => item.editable === (item.owner === "school"))).toBe(true);
+  expect(result.calendar).toEqual({
+    timezone: "Europe/Warsaw",
+    schoolWeekly: [{ days: [1, 2, 3, 4, 5], from: "08:00", to: "15:00" }],
+    keys: { schoolBlocks: ["blokady_szkoly"], maintenance: "przerwy_serwisowe", schoolDaysOff: "dni_wolne_od_szkoly", operatorHours: "godziny_operatora" },
+  });
   const price = result.items.find((item) => item.key === "cennik")!;
   const input = { value: [{ days: [1, 2, 3, 4, 5, 6, 7], from: "08:30", to: "22:30", price_per_hour: 12300 }], expectedVersion: price.version };
   const path = `panel/facilities/${id}/settings/cennik`;

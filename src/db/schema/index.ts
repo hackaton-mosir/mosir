@@ -8,3 +8,4 @@ export * from "./access";
 export * from "./sim";
 export * from "./dispatch";
 export * from "./notify";
+export * from "./incidents";

@@ -4,8 +4,10 @@ type PaymentEvent = { paymentId: string; reservationId: string; amount?: number 
 type GrantEvent = { grantId: string; reservationId: string; reason?: string };
 type CodeEvent = { deviceId: string; assignmentId: string; from: string; to: string };
 type DeviceEvent = { deviceId: string };
-type AlertEvent = { alertId: string; type: string; deviceId: string };
+type AlertEvent = { alertId: string; type: string; deviceId: string | null };
 export interface EventMap {
+  "incident.checked_in": { reservationId: string; occurrenceId: string };
+  "incident.damage_reported": { reportId: string; reservationId: string; occurrenceId: string };
   "settings.changed": { key: string; version: number; owner: "school" | "operator" };
   "plan.published": { planVersionId: string; number: number; changedSections: string[] };
   "calendar.conflict_detected": { occurrenceIds: string[]; blockKey: string; note: string };

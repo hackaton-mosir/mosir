@@ -1,3 +1,4 @@
+export { incidentReservation, incidentOccurrence, incidentPredecessors, incidentBookingDetails } from "./app/incidents";
 export { hold } from "./app/hold";
 export { seriesPreview } from "./app/series";
 export { expireDue, onPaymentSucceeded, holdExpired, occurrenceEnded, onCalendarConflict } from "./app/lifecycle";
