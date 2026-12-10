@@ -1,8 +1,8 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { sql } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { newId } from "@/src/core/ids";
 import { pgCode } from "@/src/core/errors";
-import { calendarEntry, staffUser } from "@/src/db/schema";
+import { calendarEntry, staffUser, planVersion, reservation, payment, device, alert } from "@/src/db/schema";
 import { setupTestDb, truncateAll } from "./helpers/db";
 import { createFacility } from "./helpers/fixtures";
 
@@ -28,13 +28,14 @@ describe("calendar database invariants", () => {
     const { resourceId, facilityId } = await createFacility(db);
     await entry(resourceId, facilityId, 0, "school");
     await entry(resourceId, facilityId, 0, "maintenance", "11:00", "13:00");
-    expect(await db.select().from(calendarEntry)).toHaveLength(2);
+    await entry(resourceId, facilityId, 0, "school", "11:30", "14:00");
+    expect(await db.select().from(calendarEntry)).toHaveLength(3);
   });
   it("rejects two overlapping bookings but allows adjacency and inactive entries", async () => {
     const { resourceId, facilityId } = await createFacility(db);
     await entry(resourceId, facilityId, 1, "booking");
     const error = await entry(resourceId, facilityId, 1, "booking", "11:00", "13:00").catch((e: unknown) => e);
-    expect(pgCode(error)?.constraint).toBe("cal_no_double_booking");
+    expect(pgCode(error)).toEqual({ code: "23P01", constraint: "cal_no_double_booking" });
     await entry(resourceId, facilityId, 1, "booking", "12:00", "13:00");
     await entry(resourceId, facilityId, 1, "booking", "10:00", "12:00", false);
   });
@@ -47,5 +48,38 @@ describe("calendar database invariants", () => {
   it("requires a school for a school administrator", async () => {
     const error = await db.insert(staffUser).values({ id: newId(), name: "Admin", email: "admin@example.test", role: "school_admin" }).catch((e: unknown) => e);
     expect(pgCode(error)?.constraint).toBe("staff_school_required");
+  });
+});
+
+
+describe("partial unique indexes", () => {
+  it("allows only one published plan while preserving archived versions", async () => {
+    const { facilityId } = await createFacility(db);
+    const first = newId();
+    const make = (id: string, number: number) => db.insert(planVersion).values({ id, facilityId, number, yaml: "{}", compiled: {}, status: "published" });
+    await make(first, 1);
+    expect(pgCode(await make(newId(), 2).catch((e: unknown) => e))?.code).toBe("23505");
+    await db.update(planVersion).set({ status: "archived" }).where(eq(planVersion.id, first));
+    await make(newId(), 2);
+  });
+  it("allows pending payment attempts but only one paid payment per reservation", async () => {
+    const { facilityId, resourceId } = await createFacility(db);
+    const planId = newId(), reservationId = newId();
+    const expiresAt = new Date("2026-12-15T17:15:00Z");
+    await db.insert(planVersion).values({ id: planId, facilityId, number: 1, yaml: "{}", compiled: {}, status: "published" });
+    await db.insert(reservation).values({ id: reservationId, facilityId, resourceId, planVersionId: planId, type: "single", status: "held", emailHash: "hash", priceAmount: 12000, pricingVersion: "1", manageTokenHash: newId(), manageTokenExpiresAt: expiresAt, idempotencyKey: newId() });
+    const make = (status: "pending" | "paid") => db.insert(payment).values({ id: newId(), reservationId, provider: "mock", externalId: newId(), amount: 12000, status, expiresAt });
+    await make("pending"); await make("pending"); await make("paid");
+    expect(pgCode(await make("paid").catch((e: unknown) => e))?.constraint).toBe("payment_one_paid");
+  });
+  it("deduplicates unresolved alerts and permits a new alert after resolution", async () => {
+    const { facilityId } = await createFacility(db);
+    const deviceId = newId(), first = newId();
+    await db.insert(device).values({ id: deviceId, facilityId, name: "brama", driver: "sim" });
+    const make = (id: string) => db.insert(alert).values({ id, facilityId, deviceId, type: "LOW_BATTERY", severity: "warning", openedAt: new Date("2026-12-15T17:00:00Z") });
+    await make(first);
+    expect(pgCode(await make(newId()).catch((e: unknown) => e))?.constraint).toBe("alert_unresolved_device_type");
+    await db.update(alert).set({ status: "resolved" }).where(eq(alert.id, first));
+    await make(newId());
   });
 });

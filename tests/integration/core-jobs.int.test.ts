@@ -70,6 +70,17 @@ describe("durable job engine", () => {
     expect(results.reduce((sum, item) => sum + item, 0)).toBe(1);
     expect(called).toBe(1);
   });
+  it("parallel runners record one failure while the failed handler transaction rolls back", async () => {
+    const base = await now(db);
+    let called = 0;
+    cleanup.push(registerJobHandler("test.once-failed", async (ctx) => {
+      called++; await ctx.tx.execute(sql`SELECT pg_sleep(0.1)`); throw new Error("offline");
+    }));
+    await withCtx({ db, now: base }, (ctx) => ctx.schedule({ type: "test.once-failed", payload: {}, runAt: base }));
+    await Promise.all([runDueJobs(shifted(base, 1000), { db }), runDueJobs(shifted(base, 1000), { db })]);
+    expect(called).toBe(1);
+    expect((await db.select().from(job))[0].attempts).toBe(1);
+  });
   it("deduplicates only pending jobs, and cancellation treats prefix characters literally", async () => {
     const base = await now(db);
     await withCtx({ db, now: base }, async (ctx) => {

@@ -38,7 +38,12 @@ export async function runDueJobs(until: Date, options: RunJobsOptions = {}): Pro
   const connection = drizzle(client, { schema });
   const skipped: string[] = [];
   let count = 0;
+  let clockReadLock = false;
   try {
+    if (!options.advanceClock) {
+      await client.query("SELECT pg_advisory_lock_shared(hashtextextended('engine:clock', 0))");
+      clockReadLock = true;
+    }
     for (;;) {
       let record: Job | undefined;
       let locked = false;
@@ -73,7 +78,10 @@ export async function runDueJobs(until: Date, options: RunJobsOptions = {}): Pro
         if (record && locked) await client.query("SELECT pg_advisory_unlock(hashtextextended($1, 0))", [`job:${record.id}`]);
       }
     }
-  } finally { client.release(); }
+  } finally {
+    try { if (clockReadLock) await client.query("SELECT pg_advisory_unlock_shared(hashtextextended('engine:clock', 0))"); }
+    finally { client.release(); }
+  }
   return count;
 }
 configureClockRunner((until, database) => runDueJobs(until, { db: database, advanceClock: true }));

@@ -20,6 +20,7 @@ describe("foundation", () => {
     expect(new DomainError("clock_backwards").status).toBe(422);
   });
   it("masks email addresses and sensitive fields recursively", () => {
+    expect(redact({ SESSION_SECRET: "secret", PIN_SECRET_V1: "secret", DATABASE_URL: "secret" })).toEqual({ SESSION_SECRET: "[redacted]", PIN_SECRET_V1: "[redacted]", DATABASE_URL: "[redacted]" });
     expect(maskEmails("failed for a+test@example.pl")).toBe("failed for [email]");
     expect(redact({ child: { email: "hello@example.org", pin: "123456", token: "abc" } })).toEqual({ child: { email: "[email]", pin: "[redacted]", token: "[redacted]" } });
   });
