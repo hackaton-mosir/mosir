@@ -8,6 +8,7 @@ import { getEnv } from "@/src/core/env";
 import { accessGrant, credentialAssignment, eventLog, job, simCode, reservation, occurrence } from "@/src/db/schema";
 import { newId } from "@/src/core/ids";
 import { ticket, simKeypad, simSetConnectivity, simDevices } from "@/src/modules/access";
+import { putSetting } from "@/src/modules/settings";
 import { choosePin } from "@/src/modules/access/domain";
 
 const database = setupTestDb();
@@ -26,6 +27,32 @@ async function prepare() {
 }
 const keypad = (deviceId: string, pin: string, at: string) => withCtx({ db: database, now: new Date(at) }, ctx => simKeypad(ctx, deviceId, pin));
 describe("access assignments and device reconciliation", () => {
+  it.each([4, 5, 6, 7, 8])("installs and opens a %i-digit PIN and snapshots settings before confirmation", async (length) => {
+    const fixture = await accessFixture(database);
+    const actor = { role: "operator" as const };
+    await withCtx({ db: database, now: TEST_NOW }, ctx => putSetting(ctx, { facilityId: fixture.facilityId,
+      key: "dlugosc_pinu", value: length, expectedVersion: 0, actor }));
+    const booking = await fixtureReservation(database, fixture); await booking.emitHeld();
+    // Change the setting while payment is pending: the existing grant must keep its length.
+    await withCtx({ db: database, now: TEST_NOW }, ctx => putSetting(ctx, { facilityId: fixture.facilityId,
+      key: "dlugosc_pinu", value: length === 8 ? 4 : 8, expectedVersion: 1, actor }));
+    await booking.emitHeld(); // idempotent retry must not resnapshot the changed setting
+    await booking.confirm(); await runDueJobs(TEST_NOW, { db: database });
+    const original = (await ticket(database, booking.reservationId))!.pin;
+    expect(original).toMatch(new RegExp(`^\\d{${length}}$`));
+    const path = fixture.model.access.paths.find(p => p.name === fixture.model.access.path)!;
+    const point = fixture.model.access.points.find(p => p.name === path.points[0])!;
+    const deviceId = fixture.deviceIds.get(point.device)!;
+    expect(await keypad(deviceId, original, "2026-12-15T18:00:00Z")).toEqual({ result: "opened" });
+    const next = await fixtureReservation(database, fixture); await next.emitHeld(); await next.confirm();
+    await runDueJobs(TEST_NOW, { db: database });
+    expect((await ticket(database, next.reservationId))!.pin).toHaveLength(length === 8 ? 4 : 8);
+    expect((await ticket(database, booking.reservationId))!.pin).toBe(original);
+    // Both lengths coexist on the same device, including after offline operation.
+    await withCtx({ db: database, now: TEST_NOW }, ctx => simSetConnectivity(ctx, deviceId, false));
+    expect(await keypad(deviceId, original, "2026-12-15T18:00:00Z")).toEqual({ result: "opened" });
+    expect(await keypad(deviceId, (await ticket(database, next.reservationId))!.pin, "2026-12-15T18:00:00Z")).toEqual({ result: "opened" });
+  });
   it("held creates only one pending grant, confirmed schedules every path point", async () => {
     const { booking, fixture } = await prepare(); await booking.emitHeld();
     expect(await database.select().from(accessGrant)).toHaveLength(1);
@@ -35,13 +62,13 @@ describe("access assignments and device reconciliation", () => {
     const expected = fixture.model.access.paths.find(p => p.name === fixture.model.access.path)!.points.length;
     expect(await database.select().from(credentialAssignment)).toHaveLength(expected);
     expect(await database.select().from(eventLog).where(eq(eventLog.type, "access.activated"))).toHaveLength(1);
-    expect((await ticket(database, booking.reservationId))?.pin).toMatch(/^\d{6}$/);
+    expect((await ticket(database, booking.reservationId))?.pin).toMatch(/^\d{4}$/);
   });
   it("I-A1 allocation increments PIN version when a path device already has its lookup", async () => {
     const { booking, fixture } = await prepare(); await booking.confirm();
     const second = await fixtureReservation(database, fixture); await second.emitHeld();
     const [grant] = await database.select().from(accessGrant).where(eq(accessGrant.reservationId, second.reservationId));
-    const choice = choosePin({ secret: getEnv().PIN_SECRET_V1, grantId: grant.id, startVersion: 1, taken: new Set(), lookupSecret: getEnv().PIN_LOOKUP_SECRET });
+    const choice = choosePin({ secret: getEnv().PIN_SECRET_V1, grantId: grant.id, startVersion: 1, length: grant.pinLength, taken: new Set(), lookupSecret: getEnv().PIN_LOOKUP_SECRET });
     await database.update(credentialAssignment).set({ pinLookup: choice.lookup });
     await second.confirm();
     const [active] = await database.select().from(accessGrant).where(eq(accessGrant.id, grant.id));

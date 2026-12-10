@@ -1,5 +1,5 @@
 export type SettingOwner = "school" | "operator";
-export type SettingType = "weekly_schedule" | "date_blocks" | "date_list" | "price_table" | "duration";
+export type SettingType = "weekly_schedule" | "date_blocks" | "date_list" | "price_table" | "duration" | "number";
 /** Date limits use the caller's business clock; validation never reads the wall clock. */
 export type SettingLimits = {
   min?: number; max?: number; granularity?: number; today?: string; maxDaysAhead?: number;
@@ -18,5 +18,5 @@ export type DateBlockInput = {
 export type DateBlock = DateBlockInput & { id: string };
 export type SettingValues = {
   weekly_schedule: WeeklySchedule; date_blocks: DateBlockInput[]; date_list: string[];
-  price_table: PriceTable; duration: number;
+  price_table: PriceTable; duration: number; number: number;
 };

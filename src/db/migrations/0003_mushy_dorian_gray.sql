@@ -1,0 +1,2 @@
+ALTER TABLE "access_grant" ADD COLUMN "pin_length" integer DEFAULT 6 NOT NULL;--> statement-breakpoint
+ALTER TABLE "access_grant" ADD CONSTRAINT "grant_pin_length_range" CHECK ("access_grant"."pin_length" BETWEEN 4 AND 8);

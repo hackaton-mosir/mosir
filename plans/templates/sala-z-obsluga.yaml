@@ -22,6 +22,13 @@ booking:
   recurring: { horizon: 180d, min_occurrences: 2 }
 pricing: { table: settings.cennik, currency: PLN }
 settings:
+  dlugosc_pinu:
+    type: number
+    owner: operator
+    label: Długość PIN-u
+    help: Zmiana dotyczy nowych rezerwacji. Wydane kody zachowują długość do końca swoich okien.
+    limits: { min: 4, max: 8 }
+    default: 6
   godziny_operatora:
     type: weekly_schedule
     owner: operator
@@ -78,6 +85,6 @@ paths:
   default:
     points: [wejscie_boczne, szatnia, sala]
     label:
-      - Wejdź wejściem bocznym dla użytkowników sali. Wpisz sześciocyfrowy kod na zamku.
+      - Wejdź wejściem bocznym dla użytkowników sali. Wpisz PIN z biletu na zamku.
       - Tym samym kodem otwórz drzwi szatni, a następnie sali.
       - Pozostałe części szkoły są zamknięte. Po wyjściu zamknij wszystkie trzy zamki.

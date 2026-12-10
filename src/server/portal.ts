@@ -1,4 +1,5 @@
 import "server-only";
+import { PIN_LENGTH, PIN_LENGTH_SETTING } from "@/src/contracts/access";
 import { eq } from "drizzle-orm";
 import { school } from "@/src/db/schema";
 import { z } from "zod";
@@ -39,7 +40,7 @@ async function listing(ctx: Ctx, record: FacilityRecord, availability?: DaySlots
     school: { id: record.schoolId, name: schoolRecord?.name ?? m.school, district }, priceFromGrosze: price,
     facility: { id: record.id, slug: record.slug, name: m.name, type: m.type, schoolId: record.schoolId, address: m.address,
       ...location, slotMinutes: m.booking.slotMinutes, maxSlots: m.booking.maxSlots, priceFrom: price / 100,
-      disciplines: m.disciplines as Listing["facility"]["disciplines"], amenities: m.amenities, photoHue: m.photoHue, pinLength: 6 },
+      disciplines: m.disciplines as Listing["facility"]["disciplines"], amenities: m.amenities, photoHue: m.photoHue, pinLength: Number(values[PIN_LENGTH_SETTING] ?? m.settings[PIN_LENGTH_SETTING]?.default ?? PIN_LENGTH.default) },
     nextFree: days.flatMap(d => d.slots).filter(s => s.state === "free").slice(0, 3).map(s => slotModel({ ...s, start: s.start.toISOString(), end: s.end.toISOString() })) };
 }
 export async function searchListings(filters: SearchFilters = {}) {

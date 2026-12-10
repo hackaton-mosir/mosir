@@ -13,7 +13,7 @@ export const weekRuleSchema = z.object({
 }).strict().refine((v) => !(isLocalTime(v.from) || v.from === "24:00") || !(isLocalTime(v.to) || v.to === "24:00") || timeToMinutes(v.from) < timeToMinutes(v.to), "Koniec musi być po początku");
 const reference = z.string().regex(/^settings\.[\w-]+$/);
 const settingSchema = z.object({
-  type: z.enum(["weekly_schedule", "date_blocks", "date_list", "price_table", "duration"]),
+  type: z.enum(["weekly_schedule", "date_blocks", "date_list", "price_table", "duration", "number"]),
   owner: z.enum(["school", "operator"]), label: z.string().min(1), help: z.string().default(""),
   default: z.unknown(), min: nonnegative.optional(), max: nonnegative.optional(),
   limits: z.object({ min: nonnegative.optional(), max: nonnegative.optional(), granularity: positive.optional() }).strict().default({}),

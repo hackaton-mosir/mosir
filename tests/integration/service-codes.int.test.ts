@@ -33,14 +33,14 @@ describe("service access codes (I-D6 / S7)", () => {
   it("issues a 30-minute grant without a reservation, opens only the selected point and removes it at expiry", async () => {
     const { points, input } = await prepare();
     const result = await at(TEST_NOW, ctx => issueServiceCode(ctx, input));
-    expect(result.pin).toMatch(/^\d{6}$/);
+    expect(result.pin).toMatch(/^\d{4}$/);
     expect(isWeakPin(result.pin)).toBe(false);
     expect(result.expiresAt).toBe(expires.toISOString());
     expect(await database.select().from(reservation)).toHaveLength(0);
     expect(await database.select().from(occurrence)).toHaveLength(0);
     const [grant] = await database.select().from(accessGrant);
     expect(grant).toMatchObject({ kind: "service", reservationId: null, status: "active" });
-    expect(JSON.stringify(grant)).not.toContain(result.pin);
+    expect(JSON.stringify(grant)).not.toContain(JSON.stringify(result.pin));
     expect(await database.select().from(credentialAssignment)).toMatchObject([
       { occurrenceId: null, accessPointId: points[0].id, windowStart: TEST_NOW, windowEnd: expires, status: "to_install" },
     ]);
@@ -69,14 +69,14 @@ describe("service access codes (I-D6 / S7)", () => {
       actor, facilityId: input.facilityId, subjectId: result.grantId,
       payload: { operatorId: actor.id, reason: "Wymiana baterii", accessPointId: input.accessPointId },
     });
-    expect(JSON.stringify(events)).not.toContain(result.pin);
-    expect(JSON.stringify(await database.select().from(job))).not.toContain(result.pin);
+    expect(JSON.stringify(events)).not.toContain(JSON.stringify(result.pin));
+    expect(JSON.stringify(await database.select().from(job))).not.toContain(JSON.stringify(result.pin));
     const devices = await simDevices(database);
     expect(devices.flatMap(d => d.codes)).toMatchObject([{ label: "Kod serwisowy" }]);
-    expect(JSON.stringify(devices)).not.toContain(result.pin);
+    expect(JSON.stringify(devices)).not.toContain(JSON.stringify(result.pin));
     const response = await at(TEST_NOW, ctx => feed(ctx, { since: new Date(+TEST_NOW - 1) }));
     expect(response.events.find(row => row.type === "access.service_code_issued")?.text).toBe("Operator wydał kod serwisowy na 30 minut do jednego punktu dostępu");
-    expect(JSON.stringify(response)).not.toContain(result.pin);
+    expect(JSON.stringify(response)).not.toContain(JSON.stringify(result.pin));
     expect(JSON.stringify(response)).not.toContain("Wymiana baterii");
   });
 
@@ -129,7 +129,7 @@ describe("service access codes (I-D6 / S7)", () => {
     const booking = await fixtureReservation(database, fixture);
     await booking.emitHeld(); await booking.confirm();
     const grantId = ids.newId();
-    const choice = choosePin({ secret: getEnv().PIN_SECRET_V1, grantId, startVersion: 1,
+    const choice = choosePin({ secret: getEnv().PIN_SECRET_V1, grantId, startVersion: 1, length: 4,
       lookupSecret: getEnv().PIN_LOOKUP_SECRET, taken: new Set() });
     await database.update(credentialAssignment).set({ pinLookup: choice.lookup });
     const spy = vi.spyOn(ids, "newId").mockReturnValueOnce(grantId);

@@ -53,8 +53,12 @@ describe("settings type registry", () => {
     for (const value of [5, 15, 30]) expect(settingTypes.duration.validate(value, { min: 5, max: 30 }).success).toBe(true);
     for (const value of [4, 31, 5.5, "15m"]) expect(settingTypes.duration.validate(value, { min: 5, max: 30 }).success).toBe(false);
   });
+  it("validates integer numbers against inclusive PIN length limits", () => {
+    for (const value of [4, 5, 6, 7, 8]) expect(settingTypes.number.validate(value, { min: 4, max: 8 }).success).toBe(true);
+    for (const value of [3, 9, 4.5, "6", NaN, Infinity]) expect(settingTypes.number.validate(value, { min: 4, max: 8 }).success).toBe(false);
+  });
   it("exposes the panel component names", () => {
-    expect(Object.values(settingTypes).map((type) => type.component)).toEqual(["WeeklySchedule", "DateBlocks", "DateList", "PriceTable", "Duration"]);
+    expect(Object.values(settingTypes).map((type) => type.component)).toEqual(["WeeklySchedule", "DateBlocks", "DateList", "PriceTable", "Number", "Duration"]);
   });
 });
 describe("setting ownership and stable block identities", () => {

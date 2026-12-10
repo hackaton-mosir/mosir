@@ -22,6 +22,13 @@ booking:
   recurring: { horizon: 180d, min_occurrences: 2 }
 pricing: { table: settings.cennik, currency: PLN }
 settings:
+  dlugosc_pinu:
+    type: number
+    owner: operator
+    label: Długość PIN-u
+    help: Zmiana dotyczy nowych rezerwacji. Wydane kody zachowują długość do końca swoich okien.
+    limits: { min: 4, max: 8 }
+    default: 6
   godziny_operatora:
     type: weekly_schedule
     owner: operator
@@ -77,5 +84,5 @@ paths:
   default:
     points: [brama, zaplecze]
     label:
-      - Wpisz sześciocyfrowy kod na kłódce bramy.
+      - Wpisz PIN z biletu na kłódce bramy.
       - Tym samym kodem otworzysz zaplecze sanitarne. Po wyjściu zamknij oba zamki.

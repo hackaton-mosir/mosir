@@ -34,7 +34,7 @@ export function loadPlan(yamlSource: string, { templates, settingKeys }: LoadPla
   }
   if (isMap(raw.settings)) {
     for (const [key, value] of Object.entries(raw.settings)) {
-      if (isMap(value) && typeof value.type === "string" && !["weekly_schedule", "date_blocks", "date_list", "price_table", "duration"].includes(value.type)) {
+      if (isMap(value) && typeof value.type === "string" && !["weekly_schedule", "date_blocks", "date_list", "price_table", "duration", "number"].includes(value.type)) {
         report("unknown_setting_type", ["settings", key, "type"], `Typ ustawienia \`${value.type}\` nie istnieje`);
       }
     }

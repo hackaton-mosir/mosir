@@ -8,6 +8,7 @@ import { lockKeys } from "@/src/core/locks";
 import { DomainError } from "@/src/core/errors";
 import { accessGrant, accessPoint, credentialAssignment, planVersion, reservation } from "@/src/db/schema";
 import type { FacilityModel } from "@/src/modules/plans";
+import { grantPinLength } from "./pin-length";
 import { choosePin, grantWindow } from "../domain";
 
 export async function reservationModel(ctx: Pick<Ctx, "tx">, id: string) {
@@ -26,8 +27,9 @@ export const onHeld: EventHandler<"reservation.held"> = async (ctx, input) => {
   const [existing] = await ctx.tx.select().from(accessGrant).where(eq(accessGrant.reservationId, input.reservationId));
   if (existing) return;
   const record = await reservationModel(ctx, input.reservationId);
+  const pinLength = await grantPinLength(ctx, record.facilityId, record.model);
   const id = newId();
-  await ctx.tx.insert(accessGrant).values({ id, reservationId: record.id, facilityId: record.facilityId, pathName: record.model.access.path, status: "pending", keyVersion: 1, pinVersion: 1, pinLookup: "" });
+  await ctx.tx.insert(accessGrant).values({ id, reservationId: record.id, facilityId: record.facilityId, pathName: record.model.access.path, status: "pending", pinLength, keyVersion: 1, pinVersion: 1, pinLookup: "" });
   await ctx.emit("access.granted", { grantId: id, reservationId: record.id }, { facilityId: record.facilityId, subjectId: record.id });
 };
 async function addAssignments(ctx: Ctx, grant: typeof accessGrant.$inferSelect, occurrences: EventOccurrence[], model: FacilityModel) {
@@ -58,7 +60,7 @@ export const onConfirmed: EventHandler<"reservation.confirmed"> = async (ctx, in
   if (!points.length) throw new DomainError("facility_not_ready");
   await lockKeys(ctx, points.map(p => `device:${p.deviceId}`));
   const assignments = await ctx.tx.select({ lookup: credentialAssignment.pinLookup }).from(credentialAssignment).where(and(inArray(credentialAssignment.deviceId, points.map(p => p.deviceId)), ne(credentialAssignment.status, "removed")));
-  const choice = choosePin({ secret: getEnv().PIN_SECRET_V1, grantId: grant.id, startVersion: grant.pinVersion, lookupSecret: getEnv().PIN_LOOKUP_SECRET, taken: new Set(assignments.map(a => a.lookup)) });
+  const choice = choosePin({ secret: getEnv().PIN_SECRET_V1, grantId: grant.id, startVersion: grant.pinVersion, length: grant.pinLength, lookupSecret: getEnv().PIN_LOOKUP_SECRET, taken: new Set(assignments.map(a => a.lookup)) });
   const [active] = await ctx.tx.update(accessGrant).set({ status: "active", pinVersion: choice.pinVersion, pinLookup: choice.lookup }).where(and(eq(accessGrant.id, grant.id), eq(accessGrant.status, "pending"))).returning();
   if (!active) return;
   await addAssignments(ctx, active, input.occurrences, record.model);

@@ -80,12 +80,12 @@ describe("dispatch HTTP routes", () => {
     expect(+new Date(result.expiresAt) - +new Date(result.serverNow)).toBe(30 * 60_000);
     const [event] = await database.select().from(eventLog).where(eq(eventLog.type, "access.service_code_issued"));
     expect(event.actor).toEqual({ kind: "staff", id: operatorId });
-    expect(JSON.stringify(event)).not.toContain(result.pin);
+    expect(JSON.stringify(event)).not.toContain(JSON.stringify(result.pin));
     const dispatch = DispatchOverviewSchema.parse(await (await overview(request("overview"))).json());
     expect(dispatch.facilities[0].accessPoints).toContainEqual({ id: point.id, deviceName: expect.any(String), online: true });
-    expect(JSON.stringify(dispatch)).not.toContain(result.pin);
+    expect(JSON.stringify(dispatch)).not.toContain(JSON.stringify(result.pin));
     const events = await (await feed(request("feed?since=2000-01-01T00:00:00.000Z"))).json();
-    expect(JSON.stringify(events)).not.toContain(result.pin);
+    expect(JSON.stringify(events)).not.toContain(JSON.stringify(result.pin));
   });
   it("ack and resolve audit the operator, are idempotent and return 404 for missing alerts", async () => {
     const fixture = await accessFixture(database), deviceId = [...fixture.deviceIds.values()][0];

@@ -1,23 +1,26 @@
 import { createHmac } from "node:crypto";
 
+import { PIN_LENGTH, PIN_PATTERN, pinCombinations } from "@/src/contracts/access";
+
 export type PinChoice = { pin: string; pinVersion: number; lookup: string };
 export type ChoosePinInput = {
   secret: string; grantId: string; startVersion: number;
-  taken: ReadonlySet<string>; lookupSecret: string;
+  taken: ReadonlySet<string>; lookupSecret: string; length?: number;
 };
 
 /** Secret is selected by the caller using the grant's persisted key_version. */
-export function derivePin(secret: string, grantId: string, pinVersion: number): string {
-  if (!secret || !grantId || !Number.isSafeInteger(pinVersion) || pinVersion < 0) {
+export function derivePin(secret: string, grantId: string, pinVersion: number, length: number = PIN_LENGTH.default): string {
+  if (!secret || !grantId || !Number.isSafeInteger(pinVersion) || pinVersion < 0 ||
+    !Number.isInteger(length) || length < PIN_LENGTH.min || length > PIN_LENGTH.max) {
     throw new RangeError("Invalid PIN derivation parameters");
   }
   const raw = createHmac("sha256", secret).update(`${grantId}:${pinVersion}`).digest();
-  return String(raw.readUInt32BE(0) % 1_000_000).padStart(6, "0");
+  return String(raw.readUInt32BE(0) % pinCombinations(length)).padStart(length, "0");
 }
 
 /** Includes repeated digits and consecutive ascending/descending sequences with wrap. */
 export function isWeakPin(pin: string): boolean {
-  if (!/^\d{6}$/.test(pin) || /^(\d)\1{5}$/.test(pin)) return true;
+  if (!PIN_PATTERN.test(pin) || /^(\d)\1+$/.test(pin)) return true;
   const digits = [...pin].map(Number);
   return [1, 9].some((step) => digits.slice(1).every((digit, index) =>
     digit === (digits[index] + step) % 10,
@@ -25,7 +28,7 @@ export function isWeakPin(pin: string): boolean {
 }
 
 export function pinLookup(lookupSecret: string, pin: string): string {
-  if (!lookupSecret || !/^\d{6}$/.test(pin)) throw new RangeError("Invalid PIN lookup parameters");
+  if (!lookupSecret || !PIN_PATTERN.test(pin)) throw new RangeError("Invalid PIN lookup parameters");
   return createHmac("sha256", lookupSecret).update(pin).digest("hex");
 }
 
@@ -35,7 +38,7 @@ export function choosePin(input: ChoosePinInput): PinChoice {
     input.startVersion > Number.MAX_SAFE_INTEGER - 9) throw new RangeError("Invalid PIN version");
   for (let attempt = 0; attempt < 10; attempt++) {
     const pinVersion = input.startVersion + attempt;
-    const pin = derivePin(input.secret, input.grantId, pinVersion);
+    const pin = derivePin(input.secret, input.grantId, pinVersion, input.length);
     if (isWeakPin(pin)) continue;
     const lookup = pinLookup(input.lookupSecret, pin);
     if (!input.taken.has(lookup)) return { pin, pinVersion, lookup };

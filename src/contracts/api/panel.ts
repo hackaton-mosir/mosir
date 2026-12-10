@@ -3,7 +3,7 @@ import { IdSchema, IntervalShape, LocalDateSchema, ServerTimeShape, UtcInstantSc
 
 export const SettingItemSchema = z.object({
   key: IdSchema,
-  type: z.enum(["weekly_schedule", "date_blocks", "date_list", "price_table", "duration"]),
+  type: z.enum(["weekly_schedule", "date_blocks", "date_list", "price_table", "duration", "number"]),
   label: z.string(), help: z.string().optional(), owner: z.enum(["school", "operator"]),
   editable: z.boolean(), value: z.unknown(), version: z.number().int().nonnegative(),
   limits: z.object({ min: z.number().optional(), max: z.number().optional() }).optional(),

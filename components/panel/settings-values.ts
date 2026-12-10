@@ -27,7 +27,8 @@ export type SettingsDraft =
   | { kind: "weekly_schedule" | "price_table"; rows: ScheduleDraft[] }
   | { kind: "date_blocks"; rows: BlockDraft[] }
   | { kind: "date_list"; rows: string[] }
-  | { kind: "duration"; minutes: string };
+  | { kind: "duration"; minutes: string }
+  | { kind: "number"; value: string };
 
 export function settingToDraft(
   item: Pick<SettingItem, "type" | "value">,
@@ -50,6 +51,8 @@ export function settingToDraft(
       return { kind: item.type, rows: z.array(block).parse(item.value) };
     case "date_list":
       return { kind: item.type, rows: z.array(z.string()).parse(item.value) };
+    case "number":
+      return { kind: item.type, value: String(z.number().parse(item.value)) };
     case "duration":
       return { kind: item.type, minutes: String(z.number().parse(item.value)) };
   }
@@ -87,6 +90,8 @@ export function draftToSetting(draft: SettingsDraft): unknown {
       }));
     case "date_list":
       return draft.rows;
+    case "number":
+      return /^\d+$/.test(draft.value) ? Number(draft.value) : NaN;
     case "duration":
       return /^\d+$/.test(draft.minutes) ? Number(draft.minutes) : NaN;
   }
@@ -101,7 +106,15 @@ export function validateDraft(
   const add = (path: string, message: string) => {
     errors[path] = [...(errors[path] ?? []), message];
   };
-  if (draft.kind === "duration") {
+  if (draft.kind === "number") {
+    const n = Number(draft.value);
+    if (!/^\d+$/.test(draft.value) || !Number.isSafeInteger(n))
+      add("value", "Wpisz liczbę całkowitą.");
+    else if (limits?.min !== undefined && n < limits.min)
+      add("value", `Minimum: ${limits.min}.`);
+    else if (limits?.max !== undefined && n > limits.max)
+      add("value", `Maksimum: ${limits.max}.`);
+  } else if (draft.kind === "duration") {
     const n = Number(draft.minutes);
     if (!/^\d+$/.test(draft.minutes) || !Number.isSafeInteger(n))
       add("value", "Wpisz liczbę całkowitą minut.");

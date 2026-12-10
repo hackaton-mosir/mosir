@@ -27,6 +27,11 @@ describe("plan loader U-L1–U-L6", () => {
     expect(result.model.access.paths[0].points).toEqual(["brama"]);
     expect(result.model.access.valid).toEqual({ beforeMinutes: 10, afterMinutes: 5 });
   });
+  it("validates numeric setting defaults and limits", () => {
+    const numericPlan = (value: string) => validPlan.replace("settings:\n", `settings:\n  dlugosc_pinu: { type: number, owner: operator, label: PIN, limits: { min: 4, max: 8 }, default: ${value} }\n`);
+    expect(load(numericPlan("6")).ok).toBe(true);
+    for (const value of ["3", "9", "4.5", '"6"']) error(numericPlan(value), "invalid_value");
+  });
   it("reports syntax line, not just a generic parse error", () => {
     error("facility: [\n  nope: ]\n foo", "yaml_syntax");
   });

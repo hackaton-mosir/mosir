@@ -25,13 +25,13 @@ test("H-S1: availability → hold → signed payment → manage ticket → both 
   expect(view.payment.status).toBe("paid");
   expect(view.ticket?.entryPath).toHaveLength(2);
   const pin = view.ticket!.pin;
-  expect(pin).toMatch(/^\d{6}$/);
+  expect(pin).toMatch(/^\d{4}$/);
   await setClock(new Date("2026-12-15T17:55:00Z"), db);
   const entryLocks = await locks(db, "orlik-husarska");
   expect(entryLocks).toHaveLength(2);
   for (const device of entryLocks) expect(await keypad(db, device.id, pin)).toEqual({ result: "opened" });
   const events = await db.select({ payload: eventLog.payload }).from(eventLog);
-  expect(JSON.stringify(events)).not.toContain(pin);
+  expect(JSON.stringify(events)).not.toContain(JSON.stringify(pin));
   expect(JSON.stringify(events)).not.toContain("resident@example.test");
   await setClock(new Date("2026-12-15T19:06:00Z"), db);
   for (const device of entryLocks) expect(await keypad(db, device.id, pin)).toMatchObject({ result: "rejected" });

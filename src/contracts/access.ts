@@ -10,7 +10,7 @@ export const PIN_PATTERN = /^\d{4,8}$/;
 /** Klucz ustawienia w planie obiektu. */
 export const PIN_LENGTH_SETTING = "dlugosc_pinu";
 
-/** Ile kombinacji daje PIN danej długości (do podpowiedzi w panelu). */
+/** Liczba kombinacji do wyliczania PIN-u i podpowiedzi w panelu. */
 export function pinCombinations(length: number): number {
   return 10 ** length;
 }
