@@ -16,7 +16,7 @@ export const DispatchOverviewSchema = z.object({
     accessPoints: z.array(z.object({ id: z.uuid(), deviceName: z.string(), online: z.boolean() })),
   })),
   alerts: z.array(z.object({
-    id: IdSchema, type: z.enum(["BRUTE_FORCE", "LOW_BATTERY", "OFFLINE"]),
+    id: IdSchema, type: z.enum(["BRUTE_FORCE", "LOW_BATTERY", "OFFLINE", "DAMAGE"]),
     severity: z.enum(["warning", "error"]), facilitySlug: IdSchema, deviceName: z.string(),
     openedAt: UtcInstantSchema, status: z.enum(["open", "acknowledged"]),
   })),

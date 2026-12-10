@@ -5,6 +5,7 @@ import type { KeypadResponse, SimDevice } from "@/src/contracts/api";
 
 export const DEMO_TIMES = {
   entry: "2026-12-15T17:55:00.000Z",
+  damage: "2026-12-15T19:00:00.000Z",
   afterWindow: "2026-12-15T19:10:00.000Z",
   beforeLightsOff: "2026-12-15T20:04:00.000Z",
   afterLightsOff: "2026-12-15T20:06:00.000Z",

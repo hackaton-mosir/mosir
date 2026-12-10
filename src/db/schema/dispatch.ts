@@ -4,7 +4,7 @@ import { facility } from "./core";
 import { device } from "./access";
 import { createdAt, instant } from "./columns";
 export const alert = pgTable("alert", {
-  id: uuid("id").primaryKey(), facilityId: uuid("facility_id").notNull().references(() => facility.id), deviceId: uuid("device_id").notNull().references(() => device.id), type: text("type").notNull(), severity: text("severity").notNull(),
+  id: uuid("id").primaryKey(), facilityId: uuid("facility_id").notNull().references(() => facility.id), deviceId: uuid("device_id").references(() => device.id), type: text("type").notNull(), severity: text("severity").notNull(),
   status: text("status", { enum: ["open", "acknowledged", "resolved"] }).notNull().default("open"), openedAt: instant("opened_at").notNull(), resolvedAt: instant("resolved_at"), createdAt: createdAt(),
 }, (t) => [uniqueIndex("alert_unresolved_device_type").on(t.deviceId, t.type).where(sql`${t.status} <> 'resolved'`), check("alert_status_check", sql`${t.status} IN ('open','acknowledged','resolved')`)]);
 export const serviceTask = pgTable("service_task", {

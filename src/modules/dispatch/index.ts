@@ -1,4 +1,4 @@
-import { onCredentialsRejected, onBatteryReported, onDeviceOffline, onDeviceOnline, checkOffline } from "./alerts";
+import { onCredentialsRejected, onBatteryReported, onDeviceOffline, onDeviceOnline, checkOffline, onDamageReported } from "./alerts";
 import { evaluateFacilityLights, onReservationChanged } from "./lights";
 export { ackAlert, resolveAlert, checkOffline, onCredentialsRejected, onBatteryReported, onDeviceOffline, onDeviceOnline } from "./alerts";
 export { onScheduleChanged, onReservationChanged, evaluateFacilityLights } from "./lights";
@@ -9,6 +9,7 @@ export type { ScheduleProvider, ReservationFacilityProvider, CurrentAndNextProvi
 export const dispatchModule = {
   name: "dispatch",
   events: {
+    "incident.damage_reported": onDamageReported,
     "credentials.rejected": onCredentialsRejected,
     "device.battery_reported": onBatteryReported,
     "device.offline": onDeviceOffline,

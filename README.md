@@ -70,7 +70,7 @@ Mieszkaniec i klub rezerwują bez konta, podając e-mail. Link `/r/<token>` z bi
 
 Wszystkie godziny poniżej są polskie. Zacznij od „Reset demo” na [/dev](http://localhost:3000/dev). Seed obejmuje pięć obiektów: dwa Orliki, dwie sale i basen poza sprzedażą. Na Husarskiej we wtorek **19:00–20:00 jest wolne**, a 18:00–19:00 i 20:00–21:00 są opłacone. Sala SP 31 ma opłaconą sobotę 19.12, 10:00–11:30, dla `klub.orzel@example.com`. Na Kraśnickiej jest opłacone 20:00–21:00, bateria bramy ma 18%, a boczne wejście sali SP 31 jest offline.
 
-Kolejność zegara dla wspólnego pokazu: **17:00 → 18:55 → 20:10 → S2 +15 min → 21:04 → 21:06**. Zegar nie pozwala się cofać. Skróty S1, S2, S3, S6 i S8 są na `/dev`; S4, S7 i S9 otwieraj pod podanymi niżej adresami. Po zmianie zegara odśwież otwartą stronę rezerwacji, jeśli jeszcze nie pobrała nowego stanu.
+Kolejność zegara dla wspólnego pokazu: **17:00 → 18:55 → S5 20:00 → 20:10 → S2 +15 min → 21:04 → 21:06**. Zegar nie pozwala się cofać. Skróty S1, S2, S3, S5, S6 i S8 są na `/dev`; S4, S7 i S9 otwieraj pod podanymi niżej adresami. Po zmianie zegara odśwież otwartą stronę rezerwacji, jeśli jeszcze nie pobrała nowego stanu.
 
 ### S1 — rezerwacja, płatność, bilet i wejście
 
@@ -113,6 +113,17 @@ Ten scenariusz uruchom **po resecie o 17:00**, przed przesunięciem zegara w S1.
 4. Do osobnego pokazu wejścia połącz „Wejście boczne” w symulatorze sali. W `/dev` ustaw **15.12.2026 18:00**, sprawdź PIN na trzech zamkach ścieżki sali. Następnie ustaw **16.12.2026 18:00**: ten PIN zostanie odrzucony. Po takim pokazie wykonaj reset przed powrotem do wspólnego skryptu S1–S8.
 
 Testy: `H-S4`, `I-R9`, `seed.int.test.ts`. Zakup ponownie sprawdza listę wolnych dat; zmiana od podglądu daje `series_changed` zamiast zakupu innego zestawu.
+
+### S5 — check-in i szkoda ze zdjęciem
+
+1. Po resecie na [/dev](http://localhost:3000/dev) kliknij **„S5 · wtorek 20:00”**. Wspólny pokaz S1 zatrzymaj na ten krok przed przesunięciem do 20:10. Możesz też ręcznie ustawić **15.12.2026 20:00**. Nie cofamy zegara; gdy minęło już 21:05, użyj resetu.
+2. W [/dev/poczta](http://localhost:3000/dev/poczta) otwórz bilet do `pilkarze.husarska@example.com` na **Orlik Husarska, 20:00–21:00**. Link `/r/<token>` pokazuje sekcję **„Stan obiektu”**.
+3. Kliknij **„Potwierdzam stan obiektu”**. Check-in jest jednokrotny dla tego terminu. Następnie kliknij **„Zgłaszam szkodę”**, wpisz „Rozdarta siatka w bramce”, dodaj zdjęcie z aparatu lub plik [torn-net.png](tests/fixtures/torn-net.png) i wyślij. Można też zgłosić szkodę bez wcześniejszego potwierdzenia stanu. Na bilecie pojawi się własne zgłoszenie z miniaturą.
+4. Zaloguj **Operatora MOSiR** i otwórz [/dyspozytor](http://localhost:3000/dyspozytor). Zobaczysz alert **„Zgłoszona szkoda”** i stały wpis w feedzie. Na karcie Husarskiej rozwiń **„Historia szkód”**: data, opis, zdjęcie (kliknięcie powiększa), kod rezerwacji zgłaszającej i poprzedniej — po samym resecie **18:00–19:00**, `grupa.sasiedzka@example.com`. Jeśli wcześniej kupiono 19:00–20:00 w S1, historia wskaże tę nowszą rezerwację. E-mail poprzednika widzi tylko operator, dopóki rezerwacja nie została zanonimizowana.
+
+Okno check-inu i zgłoszenia wynosi **[start − 10 min, koniec + 5 min)**, czyli tutaj **[19:50, 21:05)**, według zegara biznesowego. Działa również przez 5 minut po zakończeniu terminu. Poprzednik to ostatni potwierdzony lub zakończony termin na tym samym obiekcie, którego koniec nie przekracza początku zgłaszającego; pomijamy anulowane, wygasłe, konfliktowe i przeniesione terminy. Powiązanie zapisujemy przy zgłoszeniu, a e-mail odczytujemy na bieżąco, więc anonimizacja nie pozostawia kopii danych w historii.
+
+Testy: `I-S5`, `H-S5`, [rules.test.ts](src/modules/incidents/domain/rules.test.ts). Mobilny przepływ z uploadem i historią: `BASE_URL=http://localhost:3000 node tests/e2e/incidents-browser.mjs` (resetuje demo, wymaga `DEV_MODULES=1`).
 
 ### S6 — pięć błędnych PIN-ów
 
@@ -186,6 +197,7 @@ flowchart TD
   notify --> payments
   notify --> access
   notify --> plans
+  incidents --> booking
   dispatch --> booking
   dispatch --> access
   dispatch --> plans
@@ -247,6 +259,10 @@ erDiagram
   payment ||--o{ refund : zwroty
   reservation ||--o{ access_grant : dostep
   access_grant ||--o{ credential_assignment : przydzialy
+  occurrence ||--o| incident_check_in : potwierdzenie_stanu
+  occurrence ||--o{ damage_report : zglasza
+  occurrence |o--o{ damage_report : poprzedni_termin
+  facility ||--o{ damage_report : historia_szkod
   occurrence ||--o{ credential_assignment : okna
   facility ||--o{ access_point : sciezka
   device ||--o{ access_point : obsluguje
@@ -255,7 +271,8 @@ erDiagram
   device ||--|| sim_device : stan_lokalny
   device ||--o{ sim_code : pamiec_kodow
   facility ||--o{ device : sprzet
-  device ||--o{ alert : alarmy
+  device |o--o{ alert : alarmy
+  facility ||--o{ alert : alerty_obiektu
   alert ||--o{ service_task : serwis
   facility ||--o{ event_log : dziennik
   job {
@@ -334,12 +351,15 @@ Tabela aktualizuje założenia z [pierwotnej wizji](docs/Tab_1.md) do stanu impl
 - Prawdziwe PayU/P24, TTLock, ESOK, SMTP i fizyczne procedury awaryjne.
 - Sprzedaż wejść na basen („wkrótce”), karnety, faktury i podział płatności między graczy.
 - Procentowe zwroty zależne od czasu. Dostępny jest pełny zwrot za anulowany lub kolidujący termin; w serii może to stanowić część sumy całej płatności.
-- S5: check-in ze zdjęciem szkody.
 - Anulowanie nieopłaconych lub zakończonych rezerwacji przez personel. Panel anuluje opłacone aktywne lub kolidujące terminy z wymaganym powodem i pełnym zwrotem, także po terminie anulowania dostępnym klientowi. API `POST /api/v1/panel/reservations/:id/cancel` przyjmuje `{ reason, occurrenceIds? }`; brak listy oznacza wszystkie pozostałe aktywne lub kolidujące terminy.
 - Pełny edytor planów i maili, CEL, Monaco, broker i mikroserwisy. Backend waliduje i publikuje YAML, ale panel nie ma pełnego edytora planu.
 - Produkcyjne odzyskiwanie linków i transport poczty produkcyjnej.
 
 ## Bezpieczeństwo
+
+Zdjęcia szkód zapisujemy w PostgreSQL jako `damage_report.photo` (`bytea`), w oryginalnej postaci. Akceptujemy JPEG/PNG/WebP po sygnaturze bajtów, do **3 MiB (3 145 728 bajtów)**; zadeklarowany MIME i nazwa pliku nie decydują o formacie. Upload ma także limit rzeczywistego strumienia przed parsowaniem multipart oraz limit prób na IP. Zdjęcia nie trafiają do zdarzeń. Trasy zdjęć wymagają sesji personelu z kontrolą szkoły albo poprawnego tokenu własnej rezerwacji; odpowiedzi mają `no-store` i `nosniff`. Historia personelu nie zwraca tokenów ani e-maila zgłaszającego, a kontakt poprzednika jest dostępny wyłącznie operatorowi, gdy `reservation.email` nie jest `null`.
+
+Migracja [0005_freezing_arclight.sql](src/db/migrations/0005_freezing_arclight.sql) dodaje `incident_check_in(occurrence_id PK/FK, checked_in_at)` oraz `damage_report(id PK, facility_id FK, occurrence_id FK, previous_occurrence_id FK nullable, reported_at, description, photo bytea, photo_type)`. Historia ma indeksy po obiekcie/dacie i po terminie; baza ogranicza długość opisu, wielkość i typ zdjęcia. `alert.device_id` dopuszcza `null`, ponieważ szkoda dotyczy obiektu, a nie urządzenia. Jedno zgłoszenie otwiera jeden alert `DAMAGE` w tej samej transakcji.
 
 Webhook mocka podpisujemy HMAC-SHA256 z czasu i **surowego body**, przed parsowaniem JSON. Weryfikacja używa `timingSafeEqual` i okna ±300 s na zegarze ściennym, a następnie kontroli kwoty. Klucz idempotencji rezerwacji, blokady, CAS i ograniczenia bazy chronią ponowienia oraz wyścigi; tylko jedna płatność danej rezerwacji może mieć status `paid`.
 
@@ -386,11 +406,13 @@ Konfiguracja sama uruchamia migracje testowej bazy, ustawia `DEV_MODULES=1` i `T
 | `I-J1`–`I-J3`: rollback zadania, kolejność i równolegli wykonawcy | [core-jobs.int.test.ts](tests/integration/core-jobs.int.test.ts) |
 | `H-S1`: przepływ wszystkich podpiętych modułów, mail i PIN | [flow-s1.int.test.ts](tests/integration/flow-s1.int.test.ts) |
 | `H-S1`, `H-S2`: rezerwacja przez HTTP, podpisana płatność i wygaśnięcie | [booking-flow.http.test.ts](tests/http/booking-flow.http.test.ts) |
+| `S5`: granice okna, poprzedni termin, równoległy check-in, szkoda → alert + historia; upload i kontrola dostępu do zdjęć | [rules.test.ts](src/modules/incidents/domain/rules.test.ts), [incidents.int.test.ts](tests/integration/incidents.int.test.ts), [incidents.http.test.ts](tests/http/incidents.http.test.ts) |
 | `H-S3`, `H-S4`: dzień otwarty, przeniesienie i zakup serii | [school-series.http.test.ts](tests/http/school-series.http.test.ts) |
 | Role, cudza szkoła i zapis ustawień; ochrona linków i anulowanie klienta | [panel.http.test.ts](tests/http/panel.http.test.ts), [manage.http.test.ts](tests/http/manage.http.test.ts) |
 | `S9`: stabilne liczby listopada, zdarzenia, CSV i ograniczenie do szkoły | [reports.int.test.ts](tests/integration/reports.int.test.ts), [reports.http.test.ts](tests/http/reports.http.test.ts) |
 | Pięć obiektów, sześć grudniowych opłaconych rezerwacji i podgląd 10/14 | [seed.int.test.ts](tests/integration/seed.int.test.ts) |
 | `E-S1`: rezerwacja, płatność i bilet w przeglądarce na 390 px | [s1-browser.mjs](tests/e2e/s1-browser.mjs) |
+| `E-S5`: check-in, upload, miniatura i historia szkód na 390 px | [incidents-browser.mjs](tests/e2e/incidents-browser.mjs) |
 | `E-S9`: raport na 390 px, wybór miesiąca, pobranie CSV i rola dyrektora | [reports-browser.mjs](tests/e2e/reports-browser.mjs) |
 
 [CI](.github/workflows/ci.yml) wykonuje instalację z lockfile, typecheck, lint, dependency-cruiser, testy jednostkowe, migracje, testy integracyjne/HTTP i build Next.js. Przed oddaniem można powtórzyć build: `npm run build`. Granice modułów sprawdza `npm run deps`, a typy kontraktów i kodu są sprawdzane przez TypeScript. Nie podajemy wskaźnika pokrycia, którego nie zmierzyliśmy.
@@ -407,7 +429,7 @@ W [rejestrze błędów AI](docs/ai-bledy.md) zapisaliśmy rzeczywiste pomyłki, 
 
 1. Integracja sandboxa PayU/P24, sterownika sprzętowego i transportu SMTP. Sprawdzenie ograniczeń TTLock dotyczących tego samego PIN-u w wielu oknach, limitu kodów i odwołania przy offline.
 2. Wykonywanie retencji danych i pełna rotacja sekretów. Produkcyjne logowanie personelu i odzyskiwanie linków mieszkańca.
-3. Check-in ze zgłoszeniem szkody (S5). Panel zadań serwisowych i wymiana baterii w symulatorze są dostępne w `/dyspozytor`.
+3. Procedury obsługi szkód: przypisanie serwisanta i rozliczenie naprawy. Check-in, historia szkód, panel zadań serwisowych i wymiana baterii w symulatorze są dostępne.
 4. Pilotaż jednego obiektu, procedury dostępu awaryjnego i pomiary. Przy rozszerzeniu z 5 do 40 obiektów najpierw zmierzyć koszt liczenia dostępności; w razie potrzeby dodać cache unieważniany zdarzeniami. Nie wykonaliśmy testu obciążeniowego dla 40 obiektów. Limity w pamięci procesu wymagają wspólnego magazynu przy wielu instancjach WWW; broker może przejąć publikację zdarzeń z outboxa.
 
 ## Dokumenty
