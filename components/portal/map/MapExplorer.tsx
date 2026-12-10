@@ -20,8 +20,10 @@ export interface MapExplorerProps {
   readonly filterLinks: readonly MapFilterLink[];
   readonly listHref: string;
   readonly summary: string;
-  /** Static preview without overlays (home hero before it is expanded). */
+  /** Compact home layout with small markers and space for the search sheet. */
   readonly compact?: boolean;
+  /** Expands the home map to reveal the selected marker's listing card. */
+  readonly onExpand?: () => void;
   /** Shows a collapse button; used when the explorer is an expanded overlay. */
   readonly onCollapse?: () => void;
 }
@@ -39,7 +41,7 @@ function facilitiesLabel(count: number): string {
   return `${count} ${ones >= 2 && ones <= 4 && (tens < 12 || tens > 14) ? "obiekty" : "obiektów"}`;
 }
 
-export function MapExplorer({ listings, filterLinks, listHref, summary, compact = false, onCollapse }: MapExplorerProps) {
+export function MapExplorer({ listings, filterLinks, listHref, summary, compact = false, onExpand, onCollapse }: MapExplorerProps) {
   const places = useMemo(() => groupPlaces(listings), [listings]);
   const placeOf = useMemo(() => new Map(places.flatMap((p) => p.slugs.map((slug) => [slug, p.key] as const))), [places]);
   const [selectedKey, setSelectedKey] = useState<string | undefined>();
@@ -50,13 +52,14 @@ export function MapExplorer({ listings, filterLinks, listHref, summary, compact 
 
   const selectPlace = useCallback((key: string) => {
     setSelectedKey(key);
+    if (compact) onExpand?.();
     const slug = places.find((p) => p.key === key)?.slugs[0];
     const card = slug && railRef.current?.querySelector<HTMLElement>(`[data-slug="${CSS.escape(slug)}"]`);
     if (!card) return;
     scrollLock.current = Date.now() + PROGRAMMATIC_SCROLL_MS;
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     card.scrollIntoView({ behavior: reduce ? "auto" : "smooth", inline: "start", block: "nearest" });
-  }, [places]);
+  }, [places, compact, onExpand]);
 
   useEffect(() => {
     const rail = railRef.current;
@@ -111,8 +114,8 @@ export function MapExplorer({ listings, filterLinks, listHref, summary, compact 
 
   return (
     <div className="relative min-h-0 flex-1 overflow-hidden">
-      <FacilityMap places={places} selectedKey={compact ? undefined : selectedKey} user={user} onSelect={selectPlace} renderMarker={renderMarker} className="absolute inset-0"
-        interactive={!compact} padding={compact ? COMPACT_PADDING : FIT_PADDING} />
+      <FacilityMap places={places} selectedKey={compact ? undefined : selectedKey} user={user} onSelect={selectPlace} renderMarker={renderMarker}
+        className={cn("absolute inset-0", compact && "facility-map-compact")} padding={compact ? COMPACT_PADDING : FIT_PADDING} />
       {!compact && <>
 
       <header className="map-overlay-top pointer-events-none absolute inset-x-0 top-0 z-10 flex flex-col gap-2 px-4 pt-4">
