@@ -4,7 +4,7 @@ import { DomainError } from "@/src/core/errors";
 import { calendarEntry, facility, planVersion, resource, settingValue } from "@/src/db/schema";
 import type { CalendarEntry, WeeklySchedule } from "./domain";
 export type CalendarModel = {
-  timezone: string; pricing: { settingKey: string };
+  timezone: string; resources: { name: string }[]; pricing: { settingKey: string };
   booking: { slotMinutes: number; leadMinutes: number; horizonDays: number };
   calendar: { schoolWeekly: WeeklySchedule; schoolSettingKeys: string[]; maintenanceSettingKey?: string;
     schoolDaysOffSettingKey?: string; operatorHoursSettingKey: string };

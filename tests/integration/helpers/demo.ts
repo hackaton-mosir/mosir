@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { withCtx } from "@/src/core/ctx";
 import type { Db } from "@/src/core/db";
+import { addLocalDays, instantToLocal, localToInstant } from "@/src/core/time";
 import { school, staffUser } from "@/src/db/schema";
 import { recomputeBlocks } from "@/src/modules/calendar";
 import { loadDemoPlans, publishPlan } from "@/src/modules/plans";
@@ -31,6 +32,8 @@ export async function seedDemoStructure(db: Db) {
       facilities[item.id] = published.facilityId;
       await recomputeBlocks(ctx, published.facilityId);
     }
+    const nextDate = addLocalDays(instantToLocal(ctx.now).date, 1);
+    await ctx.schedule({ type: "calendar.extend_horizon", payload: {}, runAt: localToInstant(nextDate, "03:00"), dedupeKey: `horizon:${nextDate}` });
   });
   return { schools, facilities, users, now: demoNow };
 }

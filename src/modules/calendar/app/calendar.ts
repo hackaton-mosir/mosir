@@ -1,5 +1,6 @@
 import { and, eq, inArray } from "drizzle-orm";
 import type { Ctx } from "@/src/core/ctx";
+import { LocalDateSchema } from "@/src/contracts/api/common";
 import { DomainError } from "@/src/core/errors";
 import { newId } from "@/src/core/ids";
 import { addLocalDays, eachLocalDay, localToInstant } from "@/src/core/time";
@@ -10,9 +11,9 @@ export type CalendarPricing = (model: CalendarModel, values: Record<string, unkn
 let price: CalendarPricing = () => null;
 export function setCalendarPricing(provider: CalendarPricing): void { price = provider; }
 export async function freeSlots(ctx: Ctx, facilityId: string, fromDate: string, days: number) {
-  if (!Number.isInteger(days) || days < 1 || days > 200) throw new DomainError("validation_failed");
+  if (!LocalDateSchema.safeParse(fromDate).success || !Number.isInteger(days) || days < 1 || days > 200) throw new DomainError("validation_failed");
   const { model, values } = await calendarModel(ctx.tx, facilityId);
-  const [item] = await facilityResources(ctx.tx, facilityId);
+  const item = (await facilityResources(ctx.tx, facilityId)).find((item) => item.name === model.resources[0]?.name);
   if (!item) throw new DomainError("not_found");
   const entries = await rangeEntries(ctx.tx, item.id, localToInstant(fromDate, "00:00", model.timezone), localToInstant(addLocalDays(fromDate, days), "00:00", model.timezone));
   return buildSlotGrid({ days: eachLocalDay(fromDate, addLocalDays(fromDate, days - 1)), zone: model.timezone,

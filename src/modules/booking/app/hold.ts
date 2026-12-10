@@ -31,12 +31,14 @@ export async function hold(ctx: Ctx, raw: CreateReservationRequest, options: { i
   await lockKeys(ctx, [`idempotency:${idempotencyKey}`]);
   const [existing] = await ctx.tx.select().from(reservation).where(eq(reservation.idempotencyKey, idempotencyKey));
   if (existing) return response(ctx, existing);
-  const record = await getFacilityBySlug(ctx.tx, input.facilitySlug);
+  let record = await getFacilityBySlug(ctx.tx, input.facilitySlug);
   if (!record) throw new DomainError("not_found");
-  const resource = await firstResource(ctx.tx, record.id);
+  const resource = await firstResource(ctx.tx, record.id, record.model.resources[0]?.name);
   const email = input.email.trim().toLowerCase();
   const emailHash = hash(email);
   await lockKeys(ctx, [`email:${emailHash}`, `resource:${resource.id}`]);
+  record = await getFacilityBySlug(ctx.tx, input.facilitySlug);
+  if (!record) throw new DomainError("not_found");
   const values = await getSettingValues(ctx.tx, record.id);
   await expireDue(ctx, resource.id);
   const [active] = await ctx.tx.select({ total: count() }).from(reservation)
@@ -49,7 +51,7 @@ export async function hold(ctx: Ctx, raw: CreateReservationRequest, options: { i
   } else {
     const preview = await previewFor(ctx, record.model, resource.id, values, input);
     const starts = preview.occurrences.filter((o) => o.state === "free").map((o) => o.start).sort();
-    const expected = [...new Set(input.expectedStarts)].sort();
+    const expected = [...new Set(input.expectedStarts.map((start) => new Date(start).toISOString()))].sort();
     if (starts.length !== input.expectedStarts.length || JSON.stringify(starts) !== JSON.stringify(expected)) throw new DomainError("series_changed", preview);
     periods = preview.occurrences.filter((o) => o.state === "free").map((o) => ({ start: new Date(o.start), end: new Date(o.end) }));
   }

@@ -53,5 +53,6 @@ export const onSettingsChanged: EventHandler<"settings.changed"> = async (ctx, p
 export const extendHorizon: JobHandler = async (ctx, payload) => {
   const ids = typeof payload.facilityId === "string" ? [payload.facilityId] : (await ctx.tx.select({ id: facility.id }).from(facility)).map((row) => row.id);
   for (const id of ids) await recomputeBlocks(ctx, id);
-  await ctx.schedule({ type: "calendar.extend_horizon", payload, runAt: localToInstant(addLocalDays(instantToLocal(ctx.now).date, 1), "00:00") });
+  const nextDate = addLocalDays(instantToLocal(ctx.now).date, 1);
+  await ctx.schedule({ type: "calendar.extend_horizon", payload, runAt: localToInstant(nextDate, "03:00"), dedupeKey: `horizon:${nextDate}${typeof payload.facilityId === "string" ? `:${payload.facilityId}` : ""}` });
 };

@@ -1,6 +1,7 @@
 import type { Ctx } from "@/src/core/ctx";
+import { addLocalDays, instantToLocal } from "@/src/core/time";
 import { DomainError } from "@/src/core/errors";
-import type { SeriesPreviewRequest, SeriesPreviewResponse } from "@/src/contracts/api/facilities";
+import { SeriesPreviewRequestSchema, type SeriesPreviewRequest, type SeriesPreviewResponse } from "@/src/contracts/api/facilities";
 import { checkPeriods, type Period } from "@/src/modules/calendar";
 import { getFacilityBySlug, type FacilityModel } from "@/src/modules/plans";
 import { quoteFor } from "@/src/modules/pricing";
@@ -19,6 +20,10 @@ export function validatePeriods(ctx: Ctx, model: FacilityModel, values: Record<s
   if (!validation.ok) throw new DomainError(validation.error);
 }
 export async function previewFor(ctx: Ctx, model: FacilityModel, resourceId: string, values: Record<string, unknown>, input: SeriesPreviewRequest): Promise<SeriesPreviewResponse> {
+  const today = instantToLocal(ctx.now, model.timezone).date;
+  if (input.dateFrom > input.dateTo) throw new DomainError("validation_failed");
+  if (input.dateFrom < today) throw new DomainError("too_soon");
+  if (input.dateTo > addLocalDays(today, model.booking.recurring.horizonDays)) throw new DomainError("too_far");
   const periods = expandSeries({ ...input, slotMinutes: model.booking.slotMinutes, zone: model.timezone });
   // Validate each period separately so blocked dates remain visible in the preview.
   const states = await checkPeriods(ctx, resourceId, periods);
@@ -42,9 +47,11 @@ export async function previewFor(ctx: Ctx, model: FacilityModel, resourceId: str
   return { serverNow: ctx.now.toISOString(), occurrences, freeCount: free.length, totalAmount: free.reduce((sum, item) => sum + (item.amount ?? 0), 0) };
 }
 export async function seriesPreview(ctx: Ctx, slug: string, request: SeriesPreviewRequest): Promise<SeriesPreviewResponse> {
+  const parsed = SeriesPreviewRequestSchema.safeParse(request);
+  if (!parsed.success) throw new DomainError("validation_failed", parsed.error.issues);
   const record = await getFacilityBySlug(ctx.tx, slug);
   if (!record) throw new DomainError("not_found");
   if (!record.model.booking.types.includes("recurring")) throw new DomainError("type_not_allowed");
-  const resource = await firstResource(ctx.tx, record.id);
+  const resource = await firstResource(ctx.tx, record.id, record.model.resources[0]?.name);
   return previewFor(ctx, record.model, resource.id, await getSettingValues(ctx.tx, record.id), request);
 }

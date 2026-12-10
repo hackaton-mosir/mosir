@@ -2,10 +2,11 @@ import { beforeAll, expect, test } from "vitest";
 import { and, eq } from "drizzle-orm";
 import { bootstrap } from "@/src/composition";
 import { withCtx } from "@/src/core/ctx";
+import { runDueJobs } from "@/src/core/jobs";
 import { localToInstant } from "@/src/core/time";
 import { freeSlots, recomputeBlocks, checkPeriods } from "@/src/modules/calendar";
 import { putSetting } from "@/src/modules/settings";
-import { calendarEntry, resource } from "@/src/db/schema";
+import { job, calendarEntry, resource } from "@/src/db/schema";
 import { setupTestDb } from "./helpers/db";
 import { demoNow, seedDemoStructure } from "./helpers/demo";
 const db = setupTestDb();
@@ -35,4 +36,13 @@ test("I-K2: overlapping school blocks are accepted; recompute preserves identiti
     const rows = await ctx.tx.select().from(calendarEntry).where(and(eq(calendarEntry.facilityId, facilityId), eq(calendarEntry.publicNote, "Dzień otwarty")));
     expect(rows).toHaveLength(1);
   });
+});
+
+test("calendar horizon extends daily at 03:00 in Warsaw and schedules its next run", async () => {
+  const [initial] = await db.select().from(job).where(eq(job.type, "calendar.extend_horizon"));
+  expect(initial.runAt.toISOString()).toBe("2026-12-16T02:00:00.000Z");
+  await runDueJobs(initial.runAt, { db, advanceClock: true });
+  const pending = await db.select().from(job).where(and(eq(job.type, "calendar.extend_horizon"), eq(job.status, "pending")));
+  expect(pending).toHaveLength(1);
+  expect(pending[0].runAt.toISOString()).toBe("2026-12-17T02:00:00.000Z");
 });

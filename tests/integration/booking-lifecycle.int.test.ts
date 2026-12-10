@@ -4,7 +4,7 @@ import { bootstrap } from "@/src/composition";
 import { withCtx } from "@/src/core/ctx";
 import { advance, setClock } from "@/src/core/clock";
 import { newId } from "@/src/core/ids";
-import { hold, manageView, cancel, currentAndNext } from "@/src/modules/booking";
+import { hold, manageView, cancel, currentAndNext, setConfirmationStep } from "@/src/modules/booking";
 import { freeSlots } from "@/src/modules/calendar";
 import { calendarEntry, eventLog, job, occurrence, reservation } from "@/src/db/schema";
 import { setupTestDb, truncateAll } from "./helpers/db";
@@ -66,4 +66,22 @@ test("cancellation respects the deadline and releases a paid future reservation"
   const result = await withCtx({ db, now: demoNow }, (ctx) => cancel(ctx, future.manageUrl.split("/").at(-1)!));
   expect(result.refundAmount).toBe(future.amount);
   expect((await db.select().from(reservation).where(eq(reservation.id, future.reservationId)))[0].status).toBe("cancelled");
+});
+
+test("confirmation port failure rolls back the hold and all its calendar rows", async () => {
+  setConfirmationStep({ start: async () => { throw new Error("payment setup failed"); } });
+  try { await expect(create()).rejects.toThrow("payment setup failed"); }
+  finally { setConfirmationStep({ start: async () => {} }); }
+  expect(await db.select().from(reservation)).toHaveLength(0);
+  expect(await db.select().from(occurrence)).toHaveLength(0);
+  expect(await db.select().from(calendarEntry).where(eq(calendarEntry.layer, 1))).toHaveLength(0);
+  expect(await db.select().from(job).where(eq(job.type, "booking.hold_expired"))).toHaveLength(0);
+});
+test("payment and expiry racing at the same business instant cannot confirm", async () => {
+  const held = await create();
+  const atExpiry = new Date("2026-12-15T16:15:00Z");
+  await Promise.all([advance(15, db), pay(held.reservationId, atExpiry)]);
+  expect((await db.select().from(reservation))[0].status).toBe("expired");
+  expect(await db.select().from(eventLog).where(eq(eventLog.type, "reservation.confirmed"))).toHaveLength(0);
+  expect((await db.select().from(eventLog).where(eq(eventLog.type, "reservation.payment_rejected")))[0].payload.reason).toBe("late_payment");
 });

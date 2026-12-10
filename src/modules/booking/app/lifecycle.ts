@@ -45,7 +45,7 @@ export const onPaymentSucceeded: EventHandler<"payment.succeeded"> = async (ctx,
   const occurrences = await occurrencesFor(ctx.tx, row.id);
   await markConfirmed(ctx, occurrences.map((o) => o.id));
   await ctx.cancelJobs(`hold:${row.id}`);
-  for (const item of occurrences) await ctx.schedule({ type: "booking.occurrence_ended", payload: { occurrenceId: item.id }, runAt: item.endsAt, dedupeKey: `ended:${item.id}` });
+  for (const item of occurrences) await ctx.schedule({ type: "booking.occurrence_ended", payload: { occurrenceId: item.id }, runAt: item.endsAt, dedupeKey: `occ-end:${item.id}` });
   await ctx.emit("reservation.confirmed", { reservationId: row.id,
     occurrences: occurrences.map((o) => ({ id: o.id, start: o.startsAt.toISOString(), end: o.endsAt.toISOString() })) }, { facilityId: row.facilityId, subjectId: row.id });
 };
@@ -79,6 +79,7 @@ export const onCalendarConflict: EventHandler<"calendar.conflict_detected"> = as
     const changed = await ctx.tx.update(occurrence).set({ status: "conflicted" }).where(and(inArray(occurrence.id, ids), eq(occurrence.status, "active"))).returning();
     if (!changed.length) continue;
     await release(ctx, changed.map((item) => item.id));
+    for (const item of changed) await ctx.schedule({ type: "booking.conflict_deadline", payload: { occurrenceId: item.id }, runAt: item.startsAt, dedupeKey: `conflict:${item.id}` });
     // Conflict decisions/proposals are read after the new blocks have been inserted.
     await ctx.emit("reservation.conflicted", { reservationId: row.id, occurrenceIds: changed.map((item) => item.id) }, { facilityId: row.facilityId, subjectId: row.id });
   }

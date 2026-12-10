@@ -1,4 +1,4 @@
-import { and, eq, gt } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { createHash, createHmac } from "node:crypto";
 import type { Ctx } from "@/src/core/ctx";
 import type { DbExecutor } from "@/src/core/db";
@@ -14,15 +14,16 @@ export const manageToken = (row: Pick<ReservationRow, "id" | "idempotencyKey">) 
 export const tokenHash = (token: string) => hash(token + env.TOKEN_PEPPER);
 export async function findByToken(ctx: Ctx, token: string): Promise<ReservationRow> {
   if (!/^[A-Za-z0-9_-]{43}$/.test(token)) throw new DomainError("not_found");
-  const [row] = await ctx.tx.select().from(reservation).where(and(eq(reservation.manageTokenHash, tokenHash(token)), gt(reservation.manageTokenExpiresAt, ctx.now)));
+  const [row] = await ctx.tx.select().from(reservation).where(eq(reservation.manageTokenHash, tokenHash(token)));
   if (!row) throw new DomainError("not_found");
+  if (row.manageTokenExpiresAt <= ctx.now) throw new DomainError("manage_link_expired");
   return row;
 }
 export async function occurrencesFor(db: DbExecutor, reservationId: string): Promise<OccurrenceRow[]> {
   return db.select().from(occurrence).where(eq(occurrence.reservationId, reservationId)).orderBy(occurrence.startsAt, occurrence.id);
 }
-export async function firstResource(db: DbExecutor, facilityId: string) {
-  const [row] = await db.select().from(resource).where(eq(resource.facilityId, facilityId)).orderBy(resource.name).limit(1);
+export async function firstResource(db: DbExecutor, facilityId: string, name?: string) {
+  const [row] = await db.select().from(resource).where(and(eq(resource.facilityId, facilityId), name ? eq(resource.name, name) : undefined)).orderBy(resource.name).limit(1);
   if (!row) throw new DomainError("not_found");
   return row;
 }

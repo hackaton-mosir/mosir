@@ -32,6 +32,7 @@ test("I-R2: parallel idempotent retries return the same reservation, occurrences
   expect(Buffer.from(token, "base64url")).toHaveLength(32);
   await expect(withCtx({ db, now: demoNow }, (ctx) => findByToken(ctx, `${token.slice(0, -1)}!`))).rejects.toMatchObject({ code: "not_found" });
   expect((await withCtx({ db, now: demoNow }, (ctx) => manageView(ctx, token))).reservation.status).toBe("held");
+  await expect(withCtx({ db, now: new Date("2027-02-01T00:00:00Z") }, (ctx) => findByToken(ctx, token))).rejects.toMatchObject({ code: "manage_link_expired" });
 });
 test("I-R3: fourth active hold per normalized email is rejected", async () => {
   for (const start of ["2026-12-15T18:00:00Z", "2026-12-15T19:00:00Z", "2026-12-15T20:00:00Z"]) await create(start);
@@ -64,4 +65,10 @@ test("I-R9: series snapshot changes are rejected and a fresh snapshot can be pur
   expect(held.amount).toBe(preview.totalAmount);
   const record = (await getFacilityBySlug(db, "sala-husarska"))!;
   expect(await db.select().from(resource).where(eq(resource.facilityId, record.id))).toHaveLength(1);
+});
+
+test("series preview rejects an unbounded horizon before expanding dates", async () => {
+  await expect(withCtx({ db, now: demoNow }, (ctx) => seriesPreview(ctx, "sala-husarska", {
+    weekdays: [2], timeFrom: "18:00", slots: 1, dateFrom: "2026-12-15", dateTo: "9999-12-31",
+  }))).rejects.toMatchObject({ code: "too_far" });
 });

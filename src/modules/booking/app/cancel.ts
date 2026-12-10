@@ -23,9 +23,12 @@ export async function cancel(ctx: Ctx, token: string, occurrenceIds?: string[]):
   const ids = selected.map((item) => item.id);
   const changed = await ctx.tx.update(occurrence).set({ status: "cancelled" }).where(and(inArray(occurrence.id, ids), eq(occurrence.status, "active"))).returning();
   await release(ctx, changed.map((item) => item.id));
-  for (const item of changed) await ctx.cancelJobs(`ended:${item.id}`);
-  if ((await occurrencesFor(ctx.tx, row.id)).every((item) => ["cancelled", "refunded", "rebooked"].includes(item.status))) await ctx.tx.update(reservation)
+  for (const item of changed) await ctx.cancelJobs(`occ-end:${item.id}`);
+  const remaining = await occurrencesFor(ctx.tx, row.id);
+  if (remaining.every((item) => ["cancelled", "refunded", "rebooked"].includes(item.status))) await ctx.tx.update(reservation)
     .set({ status: "cancelled", cancelledAt: ctx.now, cancelReason: "customer" }).where(and(eq(reservation.id, row.id), eq(reservation.status, "confirmed")));
+  else if (remaining.every((item) => ["completed", "cancelled", "refunded", "rebooked"].includes(item.status))) await ctx.tx.update(reservation)
+    .set({ status: "completed" }).where(and(eq(reservation.id, row.id), eq(reservation.status, "confirmed")));
   await ctx.emit("reservation.cancelled", { reservationId: row.id, occurrenceIds: changed.map((item) => item.id), by: "customer", reason: "customer" }, { facilityId: row.facilityId, subjectId: row.id });
   return { refundAmount: changed.reduce((sum, item) => sum + item.priceAmount, 0) };
 }

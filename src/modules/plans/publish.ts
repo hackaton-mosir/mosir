@@ -1,10 +1,11 @@
 import { and, desc, eq, gt, inArray } from "drizzle-orm";
 import type { Ctx } from "@/src/core/ctx";
+import { now } from "@/src/core/clock";
 import type { Tx } from "@/src/core/db";
 import { newId } from "@/src/core/ids";
 import { lockKeys } from "@/src/core/locks";
 import { DomainError } from "@/src/core/errors";
-import { accessGrant, accessPoint, credentialAssignment, device, facility, planVersion, resource, settingValue } from "@/src/db/schema";
+import { accessGrant, accessPoint, occurrence, reservation, device, facility, planVersion, resource, settingValue } from "@/src/db/schema";
 import { assignBlockIds } from "@/src/modules/settings";
 import type { FacilityModel } from "./types";
 
@@ -12,16 +13,21 @@ export type PublishPlanInput = { schoolId: string; facilityId?: string; model: F
 /** Caller owns the transaction. Recompute calendar blocks after publication in the same context. */
 export async function publishPlan(context: Ctx | Tx, input: PublishPlanInput) {
   const tx = "tx" in context ? context.tx : context;
+  const businessNow = "now" in context ? context.now : await now(tx);
   const { model } = input;
   await lockKeys({ tx }, [`plan:${input.facilityId ?? model.slug}`]);
   const [existing] = await tx.select().from(facility).where(input.facilityId ? eq(facility.id, input.facilityId) : eq(facility.slug, model.slug));
   const facilityId = existing?.id ?? input.facilityId ?? newId();
+  await lockKeys({ tx }, [`settings:${facilityId}`]);
+  const resources = await tx.select({ id: resource.id }).from(resource).where(eq(resource.facilityId, facilityId));
+  await lockKeys({ tx }, resources.map((row) => `resource:${row.id}`));
   const [previous] = await tx.select().from(planVersion).where(eq(planVersion.facilityId, facilityId)).orderBy(desc(planVersion.number)).limit(1);
   if (previous && JSON.stringify((previous.compiled as unknown as FacilityModel).access) !== JSON.stringify(model.access)) {
     const active = await tx.select({ id: accessGrant.id }).from(accessGrant)
-      .innerJoin(credentialAssignment, eq(credentialAssignment.grantId, accessGrant.id))
+      .innerJoin(reservation, eq(reservation.id, accessGrant.reservationId))
+      .innerJoin(occurrence, eq(occurrence.reservationId, reservation.id))
       .where(and(eq(accessGrant.facilityId, facilityId), inArray(accessGrant.status, ["pending", "active"]),
-        "now" in context ? gt(credentialAssignment.windowEnd, context.now) : undefined)).limit(1);
+        inArray(reservation.status, ["held", "confirmed"]), eq(occurrence.status, "active"), gt(occurrence.endsAt, businessNow))).limit(1);
     if (active.length) throw new DomainError("paths_in_use");
   }
   const values = { schoolId: input.schoolId, slug: model.slug, name: model.name, type: model.type,
@@ -41,7 +47,7 @@ export async function publishPlan(context: Ctx | Tx, input: PublishPlanInput) {
   const planVersionId = newId();
   await tx.insert(planVersion).values({ id: planVersionId, facilityId, number: (previous?.number ?? 0) + 1, yaml: input.yaml,
     compiled: model as unknown as Record<string, unknown>, status: "published", createdBy: input.createdBy,
-    publishedAt: "now" in context ? context.now : undefined });
+    publishedAt: businessNow });
   await tx.update(facility).set({ currentPlanVersionId: planVersionId }).where(eq(facility.id, facilityId));
   const settings = await tx.select({ key: settingValue.key }).from(settingValue).where(eq(settingValue.facilityId, facilityId));
   for (const [key, declaration] of Object.entries(model.settings)) {
