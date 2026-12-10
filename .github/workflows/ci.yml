@@ -1,0 +1,57 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: mosir
+          POSTGRES_PASSWORD: mosir
+          POSTGRES_DB: mosir_test
+        ports:
+          - 5433:5432
+        options: >-
+          --health-cmd "pg_isready -U mosir -d mosir_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgres://mosir:mosir@localhost:5433/mosir_test
+      TEST_DATABASE_URL: postgres://mosir:mosir@localhost:5433/mosir_test
+      APP_URL: http://localhost:3000
+      DEV_MODULES: "1"
+      # Public, isolated CI demo values; never use these in a deployment.
+      SESSION_SECRET: ci-demo-session-secret-at-least-32-characters
+      PIN_SECRET_V1: ci-demo-pin-secret-v1-at-least-32-characters
+      PIN_LOOKUP_SECRET: ci-demo-pin-lookup-secret-at-least-32-characters
+      TOKEN_PEPPER: ci-demo-token-pepper-at-least-32-characters
+      MOCK_GATEWAY_SECRET: ci-demo-gateway-secret-at-least-32-characters
+      NEXT_TELEMETRY_DISABLED: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npm run deps
+      - run: npm test
+      - run: npm run db:migrate
+      - run: npm run test:int
+      - run: npx next build
