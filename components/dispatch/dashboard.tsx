@@ -34,6 +34,7 @@ import { LiveFeed } from "./feed";
 import { UnlockForm } from "./unlock-form";
 import { ServiceCodeForm } from "./service-code-form";
 import { ServiceTasksSection } from "./service-tasks";
+import { DamageHistory } from "./damage-history";
 import { deviceLabel } from "@/lib/device-label";
 
 type Facility = DispatchOverview["facilities"][number];
@@ -41,6 +42,7 @@ const ALERT_LABELS = {
   BRUTE_FORCE: "Wiele nieudanych prób wejścia",
   LOW_BATTERY: "Niska bateria",
   OFFLINE: "Urządzenie offline",
+  DAMAGE: "Zgłoszona szkoda",
 };
 
 function BookingLine({
@@ -149,6 +151,7 @@ function FacilityCard({
       </div>
       <UnlockForm devices={facility.devices} refresh={refresh} />
       <ServiceCodeForm facility={facility} refresh={refresh} serverNow={serverNow} />
+      <DamageHistory slug={facility.slug} />
     </Card>
   );
 }

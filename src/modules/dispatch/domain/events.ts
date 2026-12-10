@@ -3,6 +3,8 @@ export type EventDescription = { text: string; severity: "info" | "success" | "w
 /** Fixed Polish copy: never echo arbitrary payloads, PINs, emails or operator reasons. */
 export function describeEvent(event: { type: string; payload: Record<string, unknown> }): EventDescription {
   switch (event.type) {
+    case "incident.checked_in": return { text: "Klient potwierdził stan obiektu", severity: "success" };
+    case "incident.damage_reported": return { text: "Zgłoszono szkodę na obiekcie", severity: "warning" };
     case "credentials.accepted": return { text: "Poprawny kod dostępu", severity: "success" };
     case "credentials.rejected": return { text: "Odrzucono próbę użycia kodu", severity: "warning" };
     case "lock.opened": return { text: event.payload.by === "remote" ? "Operator otworzył zamek zdalnie" : "Otwarto zamek kodem", severity: "success" };
@@ -10,7 +12,7 @@ export function describeEvent(event: { type: string; payload: Record<string, unk
     case "device.offline": return { text: "Urządzenie utraciło połączenie", severity: "warning" };
     case "device.battery_reported": return { text: "Zaktualizowano stan baterii", severity: "info" };
     case "intercom.called": return { text: "Wezwanie z domofonu", severity: "warning" };
-    case "alert.opened": return { text: event.payload.type === "BRUTE_FORCE" ? "Alarm: wielokrotne błędne próby dostępu" : event.payload.type === "LOW_BATTERY" ? "Alarm: niski poziom baterii" : "Alarm: urządzenie bez połączenia", severity: event.payload.type === "BRUTE_FORCE" ? "error" : "warning" };
+    case "alert.opened": return { text: event.payload.type === "DAMAGE" ? "Alarm: zgłoszona szkoda" : event.payload.type === "BRUTE_FORCE" ? "Alarm: wielokrotne błędne próby dostępu" : event.payload.type === "LOW_BATTERY" ? "Alarm: niski poziom baterii" : "Alarm: urządzenie bez połączenia", severity: event.payload.type === "BRUTE_FORCE" ? "error" : "warning" };
     case "alert.acknowledged": return { text: "Operator przyjął alert", severity: "info" };
     case "alert.resolved": return { text: "Zamknięto alert", severity: "success" };
     case "service_task.created": return { text: "Utworzono zadanie serwisowe", severity: "warning" };

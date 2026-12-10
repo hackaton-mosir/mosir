@@ -1,4 +1,5 @@
 import { and, count, eq, gte, inArray, lt, lte, or, sql } from "drizzle-orm";
+import type { EventHandler } from "@/src/core/events";
 import type { Ctx } from "@/src/core/ctx";
 import { DomainError } from "@/src/core/errors";
 import { newId } from "@/src/core/ids";
@@ -46,6 +47,13 @@ export async function onDeviceOnline(ctx: Ctx, { deviceId }: { deviceId: string 
     .where(and(eq(alert.deviceId, deviceId), eq(alert.type, "OFFLINE"), inArray(alert.status, ["open", "acknowledged"]))).returning();
   for (const row of closed) await ctx.emit("alert.resolved", { alertId: row.id, type: row.type, deviceId }, { facilityId: row.facilityId, subjectId: deviceId });
 }
+export const onDamageReported: EventHandler<"incident.damage_reported"> = async (ctx, _payload, event) => {
+  if (!event.facilityId) throw new Error("Damage report requires facilityId");
+  const alertId = newId();
+  await ctx.tx.insert(alert).values({ id: alertId, facilityId: event.facilityId, deviceId: null,
+    type: "DAMAGE", severity: "warning", openedAt: ctx.now });
+  await ctx.emit("alert.opened", { alertId, deviceId: null, type: "DAMAGE" }, { facilityId: event.facilityId, subjectId: event.subjectId });
+};
 async function changeAlert(ctx: Ctx, id: string, operatorId: string, resolve: boolean): Promise<void> {
   // HTTP passes the authenticated identity; preserve it in ctx.emit's audit actor.
   if (ctx.actor.kind !== "staff" || ctx.actor.id !== operatorId) throw new DomainError("forbidden");
@@ -56,7 +64,7 @@ async function changeAlert(ctx: Ctx, id: string, operatorId: string, resolve: bo
     .where(and(eq(alert.id, id), eq(alert.status, row.status))).returning();
   if (!changed) return;
   await ctx.emit(resolve ? "alert.resolved" : "alert.acknowledged",
-    { alertId: id, type: row.type, deviceId: row.deviceId }, { facilityId: row.facilityId, subjectId: row.deviceId });
+    { alertId: id, type: row.type, deviceId: row.deviceId }, { facilityId: row.facilityId, subjectId: row.deviceId ?? row.facilityId });
 }
 export const ackAlert = (ctx: Ctx, id: string, operatorId: string) => changeAlert(ctx, id, operatorId, false);
 export const resolveAlert = (ctx: Ctx, id: string, operatorId: string) => changeAlert(ctx, id, operatorId, true);

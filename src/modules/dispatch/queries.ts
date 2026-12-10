@@ -26,13 +26,13 @@ export async function overview(ctx: Ctx): Promise<DispatchOverview> {
     const accessPoints = await providers.serviceAccessPoints(ctx.tx, record.id);
     return { slug: record.slug, name: record.model.name, light, devices, accessPoints, ...currentAndNext };
   }));
-  const rows = await ctx.tx.select({ alert, deviceName: device.name }).from(alert).innerJoin(device, eq(device.id, alert.deviceId))
+  const rows = await ctx.tx.select({ alert, deviceName: device.name }).from(alert).leftJoin(device, eq(device.id, alert.deviceId))
     .where(inArray(alert.status, ["open", "acknowledged"])).orderBy(asc(alert.severity), desc(alert.openedAt));
   const alerts: DispatchOverview["alerts"] = rows.flatMap(({ alert: row, deviceName }) => {
     const record = byId.get(row.facilityId);
-    if (!record || row.status === "resolved" || !["BRUTE_FORCE", "LOW_BATTERY", "OFFLINE"].includes(row.type)) return [];
-    return [{ id: row.id, type: row.type as "BRUTE_FORCE" | "LOW_BATTERY" | "OFFLINE", severity: row.severity === "error" ? "error" : "warning",
-      facilitySlug: record.slug, deviceName, openedAt: row.openedAt.toISOString(), status: row.status }];
+    if (!record || row.status === "resolved" || !["BRUTE_FORCE", "LOW_BATTERY", "OFFLINE", "DAMAGE"].includes(row.type)) return [];
+    return [{ id: row.id, type: row.type as "BRUTE_FORCE" | "LOW_BATTERY" | "OFFLINE" | "DAMAGE", severity: row.severity === "error" ? "error" : "warning",
+      facilitySlug: record.slug, deviceName: deviceName ?? "Obiekt", openedAt: row.openedAt.toISOString(), status: row.status }];
   });
   const recent = await ctx.tx.select().from(eventLog).where(and(
     inArray(eventLog.type, ["intercom.called", "lock.opened"]),
