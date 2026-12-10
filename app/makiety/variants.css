@@ -1,0 +1,143 @@
+/*
+ * Tokeny wariantów makiet. Komponenty są wspólne — wariant zmienia tylko
+ * zmienne shadcn i semantyczne kolory stanów. Wybrany wariant przenosi się
+ * do produkcji jako :root bez przepisywania komponentów.
+ */
+
+/* A. „Ride” — czysta czerń i biel, kolor tylko semantycznie */
+[data-mk-variant="ride"] {
+  --background: oklch(1 0 0);
+  --foreground: oklch(0.14 0 0);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.14 0 0);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.14 0 0);
+  --primary: oklch(0.14 0 0);
+  --primary-foreground: oklch(1 0 0);
+  --secondary: oklch(0.955 0 0);
+  --secondary-foreground: oklch(0.14 0 0);
+  --muted: oklch(0.955 0 0);
+  --muted-foreground: oklch(0.44 0 0);
+  --accent: oklch(0.94 0 0);
+  --accent-foreground: oklch(0.14 0 0);
+  --border: oklch(0.9 0 0);
+  --input: oklch(0.88 0 0);
+  --ring: oklch(0.14 0 0);
+  --radius: 0.75rem;
+  --slot-free: oklch(0.48 0.14 150);
+  --slot-taken: oklch(0.52 0 0);
+  --slot-school: oklch(0.47 0.13 262);
+  --state-hold: oklch(0.55 0.14 62);
+  --state-conflict: oklch(0.53 0.21 27);
+  --state-ok: oklch(0.48 0.14 150);
+  --mk-hero: oklch(0.14 0 0);
+  --mk-hero-foreground: oklch(1 0 0);
+  --mk-map-land: oklch(0.955 0 0);
+  --mk-map-road: oklch(1 0 0);
+  --mk-map-park: oklch(0.92 0.04 150);
+  --mk-map-water: oklch(0.9 0.03 230);
+  --mk-shadow: 0 1px 0 oklch(0 0 0 / 0.06);
+  --mk-heading-tracking: -0.03em;
+}
+
+/* B. „Night” — ciemno, warstwy i limonkowy akcent na wolnych slotach i PIN-ie */
+[data-mk-variant="night"] {
+  color-scheme: dark;
+  --background: oklch(0.17 0.012 265);
+  --foreground: oklch(0.97 0.005 265);
+  --card: oklch(0.225 0.016 265);
+  --card-foreground: oklch(0.97 0.005 265);
+  --popover: oklch(0.25 0.018 265);
+  --popover-foreground: oklch(0.97 0.005 265);
+  --primary: oklch(0.9 0.2 128);
+  --primary-foreground: oklch(0.2 0.04 128);
+  --secondary: oklch(0.29 0.018 265);
+  --secondary-foreground: oklch(0.97 0.005 265);
+  --muted: oklch(0.27 0.016 265);
+  --muted-foreground: oklch(0.76 0.012 265);
+  --accent: oklch(0.31 0.02 265);
+  --accent-foreground: oklch(0.97 0.005 265);
+  --destructive: oklch(0.7 0.19 24);
+  --border: oklch(1 0 0 / 0.1);
+  --input: oklch(1 0 0 / 0.16);
+  --ring: oklch(0.9 0.2 128);
+  --radius: 1rem;
+  --slot-free: oklch(0.9 0.2 128);
+  --slot-taken: oklch(0.62 0.01 265);
+  --slot-school: oklch(0.75 0.11 262);
+  --state-hold: oklch(0.83 0.15 78);
+  --state-conflict: oklch(0.72 0.18 24);
+  --state-ok: oklch(0.9 0.2 128);
+  --mk-hero: oklch(0.225 0.016 265);
+  --mk-hero-foreground: oklch(0.97 0.005 265);
+  --mk-map-land: oklch(0.22 0.014 265);
+  --mk-map-road: oklch(0.3 0.016 265);
+  --mk-map-park: oklch(0.27 0.05 150);
+  --mk-map-water: oklch(0.28 0.05 240);
+  --mk-shadow: 0 12px 32px -12px oklch(0 0 0 / 0.6), 0 0 0 1px oklch(1 0 0 / 0.06);
+  --mk-heading-tracking: -0.02em;
+}
+
+/* C. „Miejski” — ciepła biel, czerwień i żółć Lublina, układ katalogowy */
+[data-mk-variant="miejski"] {
+  --background: oklch(0.985 0.008 85);
+  --foreground: oklch(0.21 0.02 40);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.21 0.02 40);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.21 0.02 40);
+  --primary: oklch(0.5 0.2 27);
+  --primary-foreground: oklch(1 0 0);
+  --secondary: oklch(0.95 0.03 90);
+  --secondary-foreground: oklch(0.25 0.03 60);
+  --muted: oklch(0.955 0.012 85);
+  --muted-foreground: oklch(0.45 0.02 50);
+  --accent: oklch(0.87 0.15 92);
+  --accent-foreground: oklch(0.22 0.03 60);
+  --border: oklch(0.9 0.015 80);
+  --input: oklch(0.87 0.02 80);
+  --ring: oklch(0.5 0.2 27);
+  --radius: 1.25rem;
+  --slot-free: oklch(0.48 0.13 150);
+  --slot-taken: oklch(0.55 0.01 60);
+  --slot-school: oklch(0.47 0.13 262);
+  --state-hold: oklch(0.55 0.14 62);
+  --state-conflict: oklch(0.5 0.2 27);
+  --state-ok: oklch(0.48 0.13 150);
+  --mk-hero: oklch(0.5 0.2 27);
+  --mk-hero-foreground: oklch(1 0 0);
+  --mk-map-land: oklch(0.95 0.02 85);
+  --mk-map-road: oklch(1 0 0);
+  --mk-map-park: oklch(0.9 0.06 140);
+  --mk-map-water: oklch(0.88 0.04 230);
+  --mk-shadow: 0 6px 18px -10px oklch(0.3 0.05 40 / 0.35);
+  --mk-heading-tracking: -0.025em;
+}
+
+[data-mk-variant] {
+  background: var(--background);
+  color: var(--foreground);
+}
+
+.mk-heading {
+  font-family: var(--font-display), var(--font-geist-sans), system-ui, sans-serif;
+  font-weight: 800;
+  letter-spacing: var(--mk-heading-tracking);
+  line-height: 1.05;
+}
+
+.mk-surface {
+  box-shadow: var(--mk-shadow);
+}
+
+.mk-scroll-x {
+  scrollbar-width: none;
+  scroll-snap-type: x mandatory;
+  overscroll-behavior-x: contain;
+}
+.mk-scroll-x::-webkit-scrollbar {
+  display: none;
+}
+.mk-scroll-x > * {
+  scroll-snap-align: start;
+}
