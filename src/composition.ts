@@ -1,3 +1,5 @@
+import { calendarModule, setCalendarPricing } from "@/src/modules/calendar";
+import { quoteFor } from "@/src/modules/pricing";
 import { getEnv } from "@/src/core/env";
 import { registerEventHandler, type EventHandler } from "@/src/core/events";
 import { registerJobHandler, type JobHandler } from "@/src/core/jobs";
@@ -47,3 +49,6 @@ export function bootstrap(): void {
     throw error;
   }
 }
+
+setCalendarPricing((model, values, period) => { const result = quoteFor(model, values, period); return "amount" in result ? result.amount : null; });
+registerModule(calendarModule);

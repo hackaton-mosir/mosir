@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { withCtx } from "@/src/core/ctx";
 import type { Db } from "@/src/core/db";
 import { school, staffUser } from "@/src/db/schema";
+import { recomputeBlocks } from "@/src/modules/calendar";
 import { loadDemoPlans, publishPlan } from "@/src/modules/plans";
 import { SCHOOLS, FACILITIES } from "@/lib/mock/facilities";
 
@@ -28,6 +29,7 @@ export async function seedDemoStructure(db: Db) {
       const published = await publishPlan(ctx, { schoolId: schools[item.schoolId], facilityId: demoId(100 + i), model,
         yaml: readFileSync(new URL(`../../../plans/demo/${item.id}.yaml`, import.meta.url), "utf8"), createdBy: users.operator });
       facilities[item.id] = published.facilityId;
+      await recomputeBlocks(ctx, published.facilityId);
     }
   });
   return { schools, facilities, users, now: demoNow };
