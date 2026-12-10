@@ -44,6 +44,7 @@ function ReportData({ report }: { report: MonthlyReport }) {
             <h2 className="mk-heading text-2xl">Wykorzystanie obiektów</h2>
             <p className="mt-2 max-w-2xl text-sm text-muted-foreground">
               Udział zarezerwowanego czasu w dostępnych godzinach operatora, po odjęciu czasu szkoły i zamknięć.
+              Raport obejmuje obiekty dostępne w sprzedaży; obiekty „wkrótce” są poza pilotażem.
             </p>
           </div>
           <div className="flex flex-wrap gap-4 text-xs" aria-label="Legenda wykresu">

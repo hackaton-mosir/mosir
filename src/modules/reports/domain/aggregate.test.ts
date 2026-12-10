@@ -1,10 +1,20 @@
 import { describe, expect, test } from "vitest";
 import { aggregateReport, hours, intersect, metrics, monthPeriod, sellablePeriods, totalMetrics, type CapacityCalendar } from "./aggregate";
+import { beforePilot } from "./baseline";
+import { loadDemoPlans } from "@/src/modules/plans";
 
 const calendar: CapacityCalendar = { zone: "Europe/Warsaw", operator: [{ days: [1, 2, 3, 4, 5, 6, 7], from: "14:00", to: "18:00" }],
   school: [{ days: [1, 2, 3, 4, 5], from: "08:00", to: "15:00" }], schoolDaysOff: [], blocks: [] };
 const period = (start: string, end: string) => ({ start: new Date(start), end: new Date(end) });
 const baseline = { bookedHours: 20, sellableHours: 100, revenueGrosze: 10000, incidents: { BRUTE_FORCE: 1, LOW_BATTERY: 2, OFFLINE: 3 } };
+
+test("before-pilot reference covers exactly the facilities enabled for sales", () => {
+  const slugs = Object.values(loadDemoPlans()).filter(model => model.booking.types.length > 0).map(model => model.slug);
+  expect(Object.keys(beforePilot).sort()).toEqual(slugs.sort());
+  expect(totalMetrics(Object.values(beforePilot).map(metrics))).toMatchObject({
+    bookedHours: 247, sellableHours: 1062, revenueGrosze: 2493000, incidentCount: 25,
+  });
+});
 
 describe("monthly capacity", () => {
   test("subtracts school and overlapping explicit closures once, allows a day off and unions operator windows", () => {

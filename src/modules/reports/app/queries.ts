@@ -8,7 +8,9 @@ import { reportCalendar } from "./calendar";
 
 /** Read-only projection. Scope is applied before both DB reads and aggregation. */
 export async function monthlyReport(db: DbExecutor, month: string, scope: { schoolId?: string }) {
-  const records = (await listFacilities(db)).filter(record => scope.schoolId === undefined || record.schoolId === scope.schoolId);
+  // Empty booking types mark facilities "wkrótce", outside the sales pilot and its reference set.
+  const records = (await listFacilities(db)).filter(record => record.model.booking.types.length > 0 &&
+    (scope.schoolId === undefined || record.schoolId === scope.schoolId));
   const range = monthPeriod(month);
   const ids = records.map(record => record.id);
   if (!ids.length) return aggregateReport({ month, facilities: [], terms: [], incidents: [], baselines: beforePilot });

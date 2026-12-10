@@ -21,7 +21,7 @@ const digest = (value: string) => createHash("sha256").update(value).digest("hex
 /** Historical fixtures bypass handlers: no old jobs, codes, mails or active calendar entries. */
 export async function seedNovemberHistory(db: Db): Promise<void> {
   const random = mulberry32(42);
-  const facilities = await listFacilities(db);
+  const facilities = (await listFacilities(db)).filter(facility => facility.model.booking.types.length > 0);
   await db.transaction(async tx => {
     const reservations: (typeof reservation.$inferInsert)[] = [];
     const terms: (typeof occurrence.$inferInsert)[] = [];
