@@ -30,7 +30,7 @@ async function recordFailure(tx: Tx, record: Job, error: unknown, businessNow: D
   if (exhausted) await createCtx(tx, { now: businessNow, correlationId: record.correlationId ?? undefined, causationId: record.causationId ?? undefined })
     .emit("job.failed", { jobId: record.id, type: record.type, attempts, error: errorText });
 }
-export type RunJobsOptions = { db?: Db; advanceClock?: boolean };
+export type RunJobsOptions = { db?: Db; advanceClock?: boolean; deadline?: number };
 /** Each handler commits separately. Session lock covers rollback + failure recording. */
 export async function runDueJobs(until: Date, options: RunJobsOptions = {}): Promise<number> {
   const database = options.db ?? db;
@@ -44,7 +44,7 @@ export async function runDueJobs(until: Date, options: RunJobsOptions = {}): Pro
       await client.query("SELECT pg_advisory_lock_shared(hashtextextended('engine:clock', 0))");
       clockReadLock = true;
     }
-    for (;;) {
+    while (options.deadline === undefined || wallNowMs() < options.deadline) {
       let record: Job | undefined;
       let locked = false;
       let businessNow = until;
