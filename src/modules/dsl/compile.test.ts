@@ -139,4 +139,18 @@ describe("facility DSL compiler", () => {
     });
     expect(parseCurl("curl --compressed https://a.pl")).toEqual({ error: expect.stringContaining("--compressed") });
   });
+
+  it("extra field defaults are stored in the unit the CMS shows", () => {
+    const src = `${base}extra_fields:
+  limit:   { type: number, label: Limit, default: 2 }
+  oplata:  { type: money, label: Opłata, default: 12.50zł }
+  rabat:   { type: percent, label: Rabat, default: 20% }
+  przerwa: { type: duration, label: Przerwa, default: 2h }
+  pusty:   { type: number, label: Pusty }
+`;
+    const result = compileDsl(src);
+    expect(result.ok && Object.fromEntries(Object.entries(result.model.fields).map(([k, f]) => [k, f.default])))
+      .toEqual({ limit: 2, oplata: 12.5, rabat: 20, przerwa: 120, pusty: 0 });
+    expectError(`${base}extra_fields:\n  oplata: { type: money, label: Opłata, default: dwadzieścia }\n`, "dwadzieścia", /kwota/);
+  });
 });

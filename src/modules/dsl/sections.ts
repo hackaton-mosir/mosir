@@ -6,6 +6,22 @@ import {
 import type { AskSpec, DeviceSpec, FieldSpec, ScheduleSpec, SellSpec, SpaceSpec } from "./model";
 import { NAME, RESERVED, isObj, parseCurl, parseDuration, type NameKind, type Path, type Unit } from "./source";
 
+const FIELD_HINT: Record<FieldSpec["type"], string> = {
+  number: "default: liczba, np. 2.", money: "default: kwota, np. 20zł albo 12.50zł.",
+  percent: "default: procent, np. 20%.", duration: "default: czas, np. 30m albo 2h.",
+};
+
+/** Field value in the unit the CMS shows: number, złote, percent, minutes. */
+function fieldValue(type: FieldSpec["type"], raw: unknown): number | null {
+  const text = String(raw).trim().replace(",", ".");
+  const plain = typeof raw === "number" ? raw : null;
+  const unit = (suffix: string) => (text.endsWith(suffix) && /^\d+(\.\d+)?$/.test(text.slice(0, -suffix.length).trim()) ? Number(text.slice(0, -suffix.length)) : plain);
+  if (type === "money") return unit("zł");
+  if (type === "percent") return unit("%");
+  if (type === "duration") { const ms = parseDuration(text); return ms !== null ? ms / 60_000 : plain; }
+  return plain;
+}
+
 export function compileSections(u: Unit) {
   const { root, errors, error, warn, unknownKeys, kinds, devices, deviceOwner, webhooks } = u;
   // ------------------------------------------------------------ names
@@ -71,14 +87,15 @@ export function compileSections(u: Unit) {
   for (const [name, raw] of Object.entries(fieldsIn)) {
     const path = ["extra_fields", name];
     if (!isObj(raw)) { error(path, "Pole: { type: number, label: …, default: … }."); continue; }
-    unknownKeys(raw, ["type", "label", "default", "options", "owner"], path);
+    unknownKeys(raw, ["type", "label", "default", "owner"], path);
     if (!FIELD_TYPES.includes(raw.type as never)) { error([...path, "type"], `Typ pola: ${FIELD_TYPES.join(", ")}.`); continue; }
+    const type = raw.type as FieldSpec["type"];
     if (typeof raw.label !== "string") error([...path, "label"], "Pole potrzebuje label (podpis w CMS-ie).");
     const owner = raw.owner ?? "school";
     if (owner !== "school" && owner !== "operator") error([...path, "owner"], "owner: school albo operator.");
-    if (raw.type === "select" && !Array.isArray(raw.options)) error([...path, "options"], "Pole select potrzebuje listy options.");
-    fields[name] = { type: raw.type as FieldSpec["type"], label: String(raw.label ?? name), owner: owner as "school",
-      ...(raw.default !== undefined ? { default: raw.default } : {}), ...(Array.isArray(raw.options) ? { options: raw.options.map(String) } : {}) };
+    const value = raw.default === undefined ? 0 : fieldValue(type, raw.default);
+    if (value === null) error([...path, "default"], FIELD_HINT[type]);
+    fields[name] = { type, label: String(raw.label ?? name), owner: owner as "school", default: value ?? 0 };
   }
 
   // ------------------------------------------------------------ spaces

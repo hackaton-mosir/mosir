@@ -14,6 +14,7 @@ import { api, facilityPath, PanelApiError, type FieldErrors } from "./api";
 import {
   conflictMessage,
   draftToSetting,
+  isPlanData,
   settingToDraft,
   validateDraft,
   type SettingsDraft,
@@ -132,7 +133,7 @@ function SettingEditor({
   );
 }
 
-function SettingCard({
+export function SettingCard({
   item,
   id,
   refresh,
@@ -191,11 +192,11 @@ export function SettingsScreen({ id }: { id: string }) {
       {resource.error !== undefined && (
         <ErrorState error={resource.error} retry={resource.refresh} />
       )}
-      {resource.data?.items.length === 0 && (
+      {resource.data?.items.filter((item) => !isPlanData(item.key)).length === 0 && (
         <EmptyState>Ten obiekt nie ma jeszcze ustawień.</EmptyState>
       )}
       <div className="max-w-4xl space-y-6">
-        {resource.data?.items.map((item) => (
+        {resource.data?.items.filter((item) => !isPlanData(item.key)).map((item) => (
           <SettingCard
             key={`${id}-${item.key}-${item.version}`}
             item={item}

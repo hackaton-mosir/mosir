@@ -67,8 +67,8 @@ export function toFacilityModel(dsl: DslModel, card: FacilityCard, seed: Facilit
   for (const [name, field] of Object.entries(dsl.fields)) {
     const key = `pole_${name}`;
     const type = field.type === "duration" ? "duration" : "number";
-    const value = field.type === "duration" ? Number(field.default ?? 0) : Number(field.default ?? 0);
-    settings[key] = { key, type, owner: field.owner, label: field.label, help: `Pole „${name}” z planu obiektu.`, limits: {}, default: value } as SettingDeclaration;
+    const unit = { number: "", money: " Wartość w złotych.", percent: " Wartość w procentach.", duration: " Wartość w minutach." }[field.type];
+    settings[key] = { key, type, owner: field.owner, label: field.label, help: `Pole „${name}” z planu obiektu.${unit}`, limits: { min: 0 }, default: field.default } as SettingDeclaration;
   }
   for (const [key, value] of Object.entries(seed.settings ?? {})) {
     if (settings[key]) settings[key] = { ...settings[key], default: value } as SettingDeclaration;

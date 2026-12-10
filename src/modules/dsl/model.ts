@@ -28,7 +28,8 @@ export type SpaceSpec = SellSpec & {
 };
 export type DeviceSpec = { type: DeviceKind; driver: string; accepts?: "pin" | "qr"; only?: "dark" };
 export type ScheduleSpec = { label: string; owner: "school" | "operator"; builtin: boolean; settingKey?: string };
-export type FieldSpec = { type: FieldType; label: string; default?: unknown; options?: string[]; owner: "school" | "operator" };
+/** `default` is in the unit the CMS shows: plain number, złote, percent, minutes. */
+export type FieldSpec = { type: FieldType; label: string; default: number; owner: "school" | "operator" };
 export type AskSpec = { type: string; label: string; options?: string[] };
 
 export type WebhookSpec =
