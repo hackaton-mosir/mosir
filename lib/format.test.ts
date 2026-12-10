@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  formatAmount,
   formatCountdown,
   formatDateRange,
   formatDay,
@@ -8,6 +9,21 @@ import {
   formatTime,
   warsawParts,
 } from "./format";
+
+describe("formatAmount (U-F1)", () => {
+  it.each([
+    [12050, "120,50 zł"], [12000, "120 zł"], [0, "0 zł"],
+    [1, "0,01 zł"], [-12050, "-120,50 zł"],
+  ])("formats %i grosze as %s", (grosze, expected) => {
+    expect(formatAmount(grosze).replace(/\s/g, " ")).toBe(expected);
+  });
+
+  it.each([Number.NaN, Number.POSITIVE_INFINITY, 120.5, Number.MAX_SAFE_INTEGER + 1])(
+    "rejects invalid integer grosze: %s", (amount) => {
+      expect(() => formatAmount(amount)).toThrow("Nieprawidłowa kwota w groszach");
+    },
+  );
+});
 
 describe("formatDateRange", () => {
   it("formats a same-day range in Warsaw time from UTC input", () => {

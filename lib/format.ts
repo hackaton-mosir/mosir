@@ -113,6 +113,23 @@ export function formatPrice(amountPln: number): string {
   return priceFormatter.format(amountPln);
 }
 
+const fractionalAmountFormatter = new Intl.NumberFormat("pl-PL", {
+  style: "currency",
+  currency: "PLN",
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 2,
+});
+
+/** Kwota API w groszach: „120 zł” lub „120,50 zł”. */
+export function formatAmount(grosze: number): string {
+  if (!Number.isSafeInteger(grosze)) {
+    throw new Error(`Nieprawidłowa kwota w groszach: ${grosze}`);
+  }
+  return grosze % 100 === 0
+    ? formatPrice(grosze / 100)
+    : fractionalAmountFormatter.format(grosze / 100);
+}
+
 /** „1,2 km” albo „450 m” */
 export function formatDistance(km: number): string {
   if (km < 1) return `${Math.round(km * 1000)} m`;
