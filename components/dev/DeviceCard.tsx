@@ -11,6 +11,7 @@ import { useDevAction } from "./hooks";
 import { Keypad } from "./Keypad";
 import { keypadMessage } from "./logic";
 import { ActionNotice, Timestamp } from "./shared";
+import { deviceLabel } from "@/lib/device-label";
 
 function BatteryControl({ id, pct, disabled, onSave }: { id: string; pct: number; disabled: boolean; onSave: (pct: number) => void }) {
   const [value, setValue] = useState(pct);
@@ -38,7 +39,7 @@ export function DeviceCard({ device, reload }: { device: SimDevice; reload: () =
   return <article className="min-w-0 space-y-5 rounded-xl border bg-card p-4 sm:p-5">
     <header className="flex items-start justify-between gap-3">
       <div className="min-w-0"><p className="text-xs text-muted-foreground">{device.kind === "lock" ? "Zamek" : device.kind === "switch" ? "Oświetlenie" : "Domofon"}</p>
-        <h2 className="font-heading text-xl font-bold tracking-tight">{device.name}</h2><p className="mt-1 break-all font-mono text-xs text-muted-foreground">{device.id}</p></div>
+        <h2 className="font-heading text-xl font-bold tracking-tight">{deviceLabel(device.name)}</h2><p className="mt-1 break-all font-mono text-xs text-muted-foreground">{device.id}</p></div>
       <span className={`inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-1 text-xs font-medium ${device.online ? "bg-state-ok/10 text-state-ok" : "bg-state-hold/10 text-state-hold"}`}>
         {device.online ? <Wifi className="size-3" aria-hidden /> : <WifiOff className="size-3" aria-hidden />}{device.online ? "Online" : "Offline"}
       </span>
@@ -56,7 +57,7 @@ export function DeviceCard({ device, reload }: { device: SimDevice; reload: () =
       <Lightbulb aria-hidden className="size-7" /><p className="font-medium">{device.switchOn === undefined ? "Stan światła niedostępny" : device.switchOn ? "Światło włączone" : "Światło wyłączone"}</p>
     </div>}
     {device.kind === "intercom" && <Button className="min-h-14 w-full" disabled={action.busy || !device.online} onClick={() => void mutate(() => devApi.intercom(device.id), "Wezwanie wysłane do dyspozytora.")}><PhoneCall aria-hidden />Naciśnij domofon</Button>}
-    <Button variant="outline" role="switch" aria-checked={device.online} aria-label={`Połączenie: ${device.name}`} className="min-h-11 w-full" disabled={action.busy} onClick={() => void mutate(() => devApi.connectivity(device.id, !device.online), device.online ? "Urządzenie odłączone." : "Urządzenie połączone. Rozpoczęto synchronizację.")}>
+    <Button variant="outline" role="switch" aria-checked={device.online} aria-label={`Połączenie: ${deviceLabel(device.name)}`} className="min-h-11 w-full" disabled={action.busy} onClick={() => void mutate(() => devApi.connectivity(device.id, !device.online), device.online ? "Urządzenie odłączone." : "Urządzenie połączone. Rozpoczęto synchronizację.")}>
       {device.online ? "Odłącz urządzenie (offline)" : "Połącz urządzenie (online)"}
     </Button>
     {device.kind === "lock" && !device.online && <p className="text-xs text-muted-foreground">Zamek nadal sprawdza wgrane kody. Nowe kody i unieważnienia dotrą po powrocie online.</p>}

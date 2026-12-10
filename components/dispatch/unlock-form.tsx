@@ -19,6 +19,7 @@ import {
 } from "@/src/contracts/api";
 import { command } from "@/components/panel/api";
 import { ErrorState } from "@/components/panel/shared";
+import { deviceLabel } from "@/lib/device-label";
 
 type Facility = DispatchOverview["facilities"][number];
 
@@ -97,7 +98,7 @@ export function UnlockForm({
             >
               {locks.map((device) => (
                 <option key={device.id} value={device.id}>
-                  {device.name}
+                  {deviceLabel(device.name)}
                   {device.online ? "" : " · offline"}
                 </option>
               ))}

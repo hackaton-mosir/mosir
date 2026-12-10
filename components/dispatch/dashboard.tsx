@@ -31,6 +31,7 @@ import {
 import { sortedAlerts } from "./feed-values";
 import { LiveFeed } from "./feed";
 import { UnlockForm } from "./unlock-form";
+import { deviceLabel } from "@/lib/device-label";
 
 type Facility = DispatchOverview["facilities"][number];
 const ALERT_LABELS = {
@@ -101,7 +102,7 @@ function FacilityCard({
         {facility.devices.map((device) => (
           <li key={device.id} className="space-y-1">
             <div className="flex items-center justify-between gap-2 text-sm">
-              <span className="font-medium">{device.name}</span>
+              <span className="font-medium">{deviceLabel(device.name)}</span>
               <span
                 className={`flex shrink-0 items-center gap-1 text-xs ${device.online ? "text-state-ok" : "text-state-conflict"}`}
               >

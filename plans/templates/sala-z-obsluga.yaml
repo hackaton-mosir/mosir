@@ -52,7 +52,7 @@ settings:
     type: price_table
     owner: operator
     label: Cennik wynajmu
-    help: Ceny za godzinę w groszach. Cena rezerwacji zależy od czasu jej trwania.
+    help: Ceny za godzinę. Cena rezerwacji zależy od czasu jej trwania.
     default:
       - { days: [1, 2, 3, 4, 5, 6, 7], from: "08:30", to: "22:30", price_per_hour: 11000 }
   czas_na_platnosc:
