@@ -5,7 +5,7 @@ import { now } from "@/src/core/clock";
 import { runSeed, demoBookings } from "@/src/db/seed";
 import { demoId, demoNow } from "@/src/db/seed/structure";
 import { accessGrant, credentialAssignment, device, devMailbox, eventLog, facility, job,
-  occurrence, payment, planVersion, reservation, school, simCode, simDevice, staffUser } from "@/src/db/schema";
+  occurrence, payment, planVersion, reservation, school, simCode, simDevice, staffUser, alert, serviceTask } from "@/src/db/schema";
 import { freeSlots } from "@/src/modules/calendar";
 import { manageTokenFor, manageView, seriesPreview } from "@/src/modules/booking";
 import { simDevices } from "@/src/modules/access";
@@ -51,6 +51,10 @@ test("S1/S2 slot stays free and S3 has a confirmed Saturday reservation with a P
     .toMatchObject({ online: false, codes: [expect.objectContaining({ label: "Kod rezerwacji" })] });
   const gate = devices.find((d) => d.facilitySlug === "orlik-krasnicka" && d.name === "gate_lock")!;
   expect(gate.batteryPct).toBe(18);
+  const [batteryAlert] = await db.select().from(alert).where(and(eq(alert.deviceId, gate.id), eq(alert.type, "LOW_BATTERY"), eq(alert.status, "open")));
+  expect(batteryAlert.status).toBe("open");
+  expect(await db.select().from(serviceTask).where(eq(serviceTask.alertId, batteryAlert.id)))
+    .toMatchObject([{ status: "open", facilityId: demoId(101), assignedTo: null }]);
   expect((await db.select().from(eventLog).where(eq(eventLog.type, "device.battery_reported"))).map((e) => e.payload))
     .toContainEqual({ deviceId: gate.id, pct: 18 });
 });

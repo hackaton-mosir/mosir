@@ -18,10 +18,12 @@ async function openAlert(ctx: Ctx, deviceId: string, type: AlertType) {
     const record = await getFacilityById(ctx.tx, hardware.facilityId);
     const config = record?.model.access.devices.find(item => item.name === hardware.name);
     const bring = config?.bring ?? (typeof hardware.config.bring === "string" ? hardware.config.bring : undefined);
-    await ctx.tx.insert(serviceTask).values({ id: newId(), alertId: opened.id, facilityId: hardware.facilityId,
+    const taskId = newId();
+    await ctx.tx.insert(serviceTask).values({ id: taskId, createdAt: ctx.now, alertId: opened.id, facilityId: hardware.facilityId,
       description: `Wymień baterię: ${hardware.name}, ${record?.model.name ?? "obiekt"}, ${record?.model.address ?? ""}.`,
       bring: bring ? [bring] : [],
     });
+    await ctx.emit("service_task.created", { taskId, alertId: opened.id }, { facilityId: hardware.facilityId, subjectId: taskId });
   }
   await ctx.emit("alert.opened", { alertId: opened.id, deviceId, type }, { facilityId: hardware.facilityId, subjectId: deviceId });
 }

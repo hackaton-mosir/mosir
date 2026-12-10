@@ -38,6 +38,10 @@ export interface EventMap {
   "alert.opened": AlertEvent;
   "alert.acknowledged": AlertEvent;
   "alert.resolved": AlertEvent;
+  "service_task.created": { taskId: string; alertId: string };
+  "service_task.taken": { taskId: string; operatorId: string };
+  "service_task.completed": { taskId: string };
+  "service_task.cancelled": { taskId: string };
   "light.switched": { on: boolean };
   "job.failed": { jobId: string; type: string; attempts: number; error: string };
   "dev.clock_changed": { from: string; to: string };
