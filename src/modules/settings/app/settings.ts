@@ -18,7 +18,7 @@ export async function getSettings(ctx: Ctx, facilityId: string, actor: SettingsA
   return Object.entries(model.settings).map(([key, declaration]) => {
     const row = rows.find((item) => item.key === key);
     return { key, type: declaration.type, label: declaration.label, help: declaration.help, owner: declaration.owner,
-      editable: canEdit(actor.role, declaration.owner), value: row?.value ?? declaration.default, version: row?.version ?? 0,
+      editable: canEdit(actor.role), value: row?.value ?? declaration.default, version: row?.version ?? 0,
       limits: declaration.limits };
   });
 }
@@ -28,7 +28,7 @@ export async function putSetting(ctx: Ctx, input: { facilityId: string; key: str
   const { model, schoolId } = await settingsModel(ctx.tx, facilityId);
   const declaration = model.settings[key];
   if (!declaration) throw new DomainError("not_found");
-  if (!canEdit(actor.role, declaration.owner) || actor.role === "school_admin" && actor.schoolId !== schoolId) throw new DomainError("setting_forbidden");
+  if (!canEdit(actor.role) || actor.role === "school_admin" && actor.schoolId !== schoolId) throw new DomainError("setting_forbidden");
   const parsed = settingTypes[declaration.type].validate(input.value, { ...declaration.limits,
     today: instantToLocal(ctx.now, model.timezone).date });
   if (!parsed.success) throw new DomainError("validation_failed", parsed.error.issues);

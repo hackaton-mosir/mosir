@@ -33,6 +33,8 @@ Czytelna struktura katalogów po domenie (`scheduling/`, `booking/`, `payments/`
 
 Przygotuj panel "Demo" (tylko w trybie dev) z przyciskami: reset seed, przewiń zegar +15 min, ustaw baterię 18%, wpisz zły kod ×5, naciśnij domofon, przewiń do 21:05. Demo nie może zależeć od czekania ani od internetu. Nagraj zapasowe wideo przepływu S1+S2.
 
+S3, zmianę cen, godzin, przerw i publikację planu pokazuj jako dyrektor = administrator obiektu (`school_admin`) właściwej szkoły. Operator MOSiR dopuszcza obiekty i tworzy konta; ustawienia oraz plany widzi tylko do odczytu.
+
 Kolejność: S1 (mieszkaniec na telefonie — widok mobilny!) → S2 (przewinięcie zegara) → wybrane rozszerzenie → panel dyspozytora jako finał.
 
 ## Pytania jury — przygotuj odpowiedzi z odniesieniem do kodu

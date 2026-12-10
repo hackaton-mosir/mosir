@@ -41,7 +41,7 @@ test("I-R3: fourth active hold per normalized email is rejected", async () => {
 test("I-R4: school and maintenance have explicit errors; touching intervals remain legal", async () => {
   await expect(create("2026-12-16T09:00:00Z")).rejects.toMatchObject({ code: "school_time" });
   await withCtx({ db, now: demoNow }, (ctx) => putSetting(ctx, { facilityId: seed.facilities["orlik-husarska"], key: "przerwy_serwisowe", value: [{ from: "2026-12-16T19:00", to: "2026-12-16T20:00" }],
-    expectedVersion: 1, actor: { id: seed.users.operator, role: "operator" } }));
+    expectedVersion: 1, actor: { id: seed.users.sp31, role: "school_admin", schoolId: seed.schools["sp-31"] } }));
   await expect(create("2026-12-16T18:00:00Z")).rejects.toMatchObject({ code: "maintenance" });
   await create("2026-12-15T18:00:00Z");
   await create("2026-12-15T19:00:00Z");

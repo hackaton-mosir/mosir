@@ -12,21 +12,21 @@ const LESSONS = [{ days: [1, 2, 3, 4, 5], from: "08:00", to: "15:00" }];
 /** Settings every facility has. Keys are storage keys; the DSL names them lessons, school_events, … */
 export function builtinSettings(): Record<string, SettingDeclaration> {
   const list: SettingDeclaration[] = [
-    { key: "godziny_operatora", type: "weekly_schedule", owner: "operator", label: BUILTIN_SCHEDULES.opening_hours.label,
+    { key: "godziny_dostepnosci", type: "weekly_schedule", owner: "school", label: BUILTIN_SCHEDULES.opening_hours.label,
       help: "Rezerwacje są dostępne po lekcjach i w weekendy.", limits: {},
       default: [{ days: [1, 2, 3, 4, 5], from: "16:00", to: "22:00" }, { days: [6, 7], from: "08:00", to: "22:00" }] },
     { key: "blokady_szkoly", type: "date_blocks", owner: "school", label: BUILTIN_SCHEDULES.school_events.label,
       help: "Szkoła ma zawsze pierwszeństwo. Nakładające się rezerwacje wymagają przeniesienia.", limits: {}, default: [] },
-    { key: "przerwy_serwisowe", type: "date_blocks", owner: "operator", label: BUILTIN_SCHEDULES.maintenance.label,
+    { key: "przerwy_serwisowe", type: "date_blocks", owner: "school", label: BUILTIN_SCHEDULES.maintenance.label,
       help: "Serwis, dni świąteczne i zamknięcia obiektu.", limits: {}, default: [] },
     { key: "dni_wolne_od_szkoly", type: "date_list", owner: "school", label: BUILTIN_SCHEDULES.days_off.label,
       help: "W tych dniach nie obowiązuje stała blokada szkolna 08:00–15:00.", limits: {}, default: [] },
-    { key: "cennik", type: "price_table", owner: "operator", label: "Cennik wynajmu",
+    { key: "cennik", type: "price_table", owner: "school", label: "Cennik wynajmu",
       help: "Ceny za godzinę. Cena rezerwacji zależy od czasu jej trwania.", limits: {},
       default: [{ days: WEEK, from: "08:00", to: "22:00", price_per_hour: 10000 }] },
-    { key: "czas_na_platnosc", type: "duration", owner: "operator", label: "Czas na płatność",
+    { key: "czas_na_platnosc", type: "duration", owner: "school", label: "Czas na płatność",
       help: "Nieopłacona rezerwacja zwalnia termin po upływie tego czasu.", limits: { min: 5, max: 30 }, default: 15 },
-    { key: "dlugosc_pinu", type: "number", owner: "operator", label: "Długość PIN-u",
+    { key: "dlugosc_pinu", type: "number", owner: "school", label: "Długość PIN-u",
       help: "Zmiana dotyczy nowych rezerwacji. Wydane kody zachowują długość do końca swoich okien.", limits: { min: 4, max: 8 }, default: 6 },
   ];
   return Object.fromEntries(list.map((s) => [s.key, s]));
@@ -88,7 +88,7 @@ export function toFacilityModel(dsl: DslModel, card: FacilityCard, seed: Facilit
     },
     calendar: {
       schoolWeekly: LESSONS, schoolSettingKeys: ["blokady_szkoly", ...closedKeys], maintenanceSettingKey: "przerwy_serwisowe",
-      operatorHoursSettingKey: "godziny_operatora", schoolDaysOffSettingKey: "dni_wolne_od_szkoly",
+      operatorHoursSettingKey: "godziny_dostepnosci", schoolDaysOffSettingKey: "dni_wolne_od_szkoly",
     },
     pricing: { settingKey: "cennik", currency: "PLN" },
     access: {

@@ -16,14 +16,14 @@ const { db } = fixture;
 const yaml = readFileSync(resolve(process.cwd(), "plans/demo/orlik-husarska.yaml"), "utf8");
 const longerSlots = yaml.replace("slot: 60m", "slot: 90m");
 
-test("plan editor: director reads and checks, operator publishes a new version the portal uses at once", async () => {
+test("plan editor: director reads, checks and publishes; operator only reads a new version the portal uses at once", async () => {
   const id = fixture.seed.facilities["orlik-husarska"];
   const director = await loginHttp(fixture.seed.users.sp31);
   const operator = await loginHttp(fixture.seed.users.operator);
   const path = `panel/facilities/${id}/plan`;
 
   const forDirector = PlanResponseSchema.parse(await responseBody(await plan(request(path, "GET", undefined, { cookie: director }), params({ id }))));
-  expect(forDirector).toMatchObject({ canPublish: false, current: { number: 1, status: "published" }, template: null });
+  expect(forDirector).toMatchObject({ canPublish: true, current: { number: 1, status: "published" }, template: null });
   expect(forDirector.current.yaml).toBe(yaml);
   expect(forDirector.dictionary.map((section) => section.name)).toContain("rules");
   const otherSchool = fixture.seed.facilities["sala-rury"];
@@ -34,15 +34,15 @@ test("plan editor: director reads and checks, operator publishes a new version t
   const checked = PlanCheckResponseSchema.parse(await responseBody(await validate(request(`${path}/validate`, "POST", { yaml: longerSlots }, { cookie: director }), params({ id }))));
   expect(checked).toMatchObject({ ok: true, changedSections: ["spaces"], summary: { booking: { slotMinutes: 90 } } });
 
-  expect(await responseBody(await publish(request(`${path}/publish`, "POST", { yaml: longerSlots, expectedVersion: 1 }, { cookie: director }), params({ id })), 403)).toMatchObject({ error: "forbidden" });
-  const invalid = await responseBody(await publish(request(`${path}/publish`, "POST", { yaml: `${yaml}lighting: {}\n`, expectedVersion: 1 }, { cookie: operator }), params({ id })), 422);
+  expect(await responseBody(await publish(request(`${path}/publish`, "POST", { yaml: longerSlots, expectedVersion: 1 }, { cookie: operator }), params({ id })), 403)).toMatchObject({ error: "forbidden" });
+  const invalid = await responseBody(await publish(request(`${path}/publish`, "POST", { yaml: `${yaml}lighting: {}\n`, expectedVersion: 1 }, { cookie: director }), params({ id })), 422);
   expect(invalid).toMatchObject({ error: "plan_invalid", details: { errors: [{ code: "dsl" }] } });
 
-  const published = PlanPublishResponseSchema.parse(await responseBody(await publish(request(`${path}/publish`, "POST", { yaml: longerSlots, expectedVersion: 1 }, { cookie: operator }), params({ id }))));
+  const published = PlanPublishResponseSchema.parse(await responseBody(await publish(request(`${path}/publish`, "POST", { yaml: longerSlots, expectedVersion: 1 }, { cookie: director }), params({ id }))));
   expect(published).toMatchObject({ number: 2, changedSections: ["spaces"] });
-  expect(await responseBody(await publish(request(`${path}/publish`, "POST", { yaml: longerSlots, expectedVersion: 1 }, { cookie: operator }), params({ id })), 409)).toMatchObject({ error: "plan_version_conflict" });
+  expect(await responseBody(await publish(request(`${path}/publish`, "POST", { yaml: longerSlots, expectedVersion: 1 }, { cookie: director }), params({ id })), 409)).toMatchObject({ error: "plan_version_conflict" });
 
-  const after = PlanResponseSchema.parse(await responseBody(await plan(request(path, "GET", undefined, { cookie: operator }), params({ id }))));
+  const after = PlanResponseSchema.parse(await responseBody(await plan(request(path, "GET", undefined, { cookie: director }), params({ id }))));
   expect(after.versions.map((version) => [version.number, version.status])).toEqual([[2, "published"], [1, "archived"]]);
   const slots = AvailabilityResponseSchema.parse(await responseBody(await availability(request("facilities/orlik-husarska/availability?from=2026-12-16&days=1"), params({ slug: "orlik-husarska" }))));
   expect(slots.days[0].slots.every((slot) => Date.parse(slot.end) - Date.parse(slot.start) === 90 * 60_000)).toBe(true);
@@ -54,12 +54,12 @@ test("with future access codes a booking change publishes, a path change is refu
   await payHttp(db, held.paymentUrl);
   expect((await db.select().from(accessGrant)).map((grant) => grant.status)).not.toContain("revoked");
   const id = fixture.seed.facilities["orlik-husarska"];
-  const operator = await loginHttp(fixture.seed.users.operator);
+  const director = await loginHttp(fixture.seed.users.sp31);
   const path = `panel/facilities/${id}/plan/publish`;
   // Regression: compiled plans come back from jsonb with reordered keys and used to look "changed".
-  expect(await responseBody(await publish(request(path, "POST", { yaml: longerSlots, expectedVersion: 1 }, { cookie: operator }), params({ id })))).toMatchObject({ number: 2, changedSections: ["spaces"] });
+  expect(await responseBody(await publish(request(path, "POST", { yaml: longerSlots, expectedVersion: 1 }, { cookie: director }), params({ id })))).toMatchObject({ number: 2, changedSections: ["spaces"] });
   const newPath = longerSlots.replace("devices: [brama, zaplecze]", "devices: [brama]");
-  expect(await responseBody(await publish(request(path, "POST", { yaml: newPath, expectedVersion: 2 }, { cookie: operator }), params({ id })), 422)).toMatchObject({ error: "paths_in_use" });
+  expect(await responseBody(await publish(request(path, "POST", { yaml: newPath, expectedVersion: 2 }, { cookie: director }), params({ id })), 422)).toMatchObject({ error: "paths_in_use" });
 });
 
 test("plan DSL docs and agent skill download as Markdown for staff only", async () => {
@@ -75,4 +75,19 @@ test("plan DSL docs and agent skill download as Markdown for staff only", async 
     expect(text).toContain("## Dodatek B: plany obiektów demo");
   }
   expect(await responseBody(await handbook(request("panel/plan-docs/secrets", "GET", undefined, { cookie }), params({ kind: "secrets" })), 404)).toMatchObject({ error: "not_found" });
+});
+
+test("plan validation and publishing require the own school's administrator", async () => {
+  const id = fixture.seed.facilities["orlik-husarska"];
+  const operator = await loginHttp(fixture.seed.users.operator);
+  const otherSchool = await loginHttp(fixture.seed.users.lo9);
+  const view = PlanResponseSchema.parse(await responseBody(await plan(request(`panel/facilities/${id}/plan`, "GET", undefined, { cookie: operator }), params({ id }))));
+  expect(view.canPublish).toBe(false);
+  for (const cookie of [operator, otherSchool]) {
+    for (const [handler, action] of [[validate, "validate"], [publish, "publish"]] as const) {
+      const body = action === "publish" ? { yaml: longerSlots, expectedVersion: 1 } : { yaml: longerSlots };
+      expect(await responseBody(await handler(request(`panel/facilities/${id}/plan/${action}`, "POST", body, { cookie }), params({ id })), 403)).toMatchObject({ error: "forbidden" });
+    }
+  }
+  expect(await db.select().from(eventLog).where(eq(eventLog.type, "plan.published"))).toEqual([]);
 });

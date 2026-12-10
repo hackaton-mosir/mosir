@@ -27,11 +27,11 @@ describe("plan loader: DSL plan + CMS card → runtime model", () => {
 
   it("gives every facility the built-in calendars, price list and payment time as CMS settings", () => {
     const m = model();
-    expect(m.calendar).toMatchObject({ schoolSettingKeys: ["blokady_szkoly"], operatorHoursSettingKey: "godziny_operatora",
+    expect(m.calendar).toMatchObject({ schoolSettingKeys: ["blokady_szkoly"], operatorHoursSettingKey: "godziny_dostepnosci",
       maintenanceSettingKey: "przerwy_serwisowe", schoolDaysOffSettingKey: "dni_wolne_od_szkoly" });
-    expect(Object.keys(m.settings).sort()).toEqual(["blokady_szkoly", "cennik", "czas_na_platnosc", "dlugosc_pinu", "dni_wolne_od_szkoly", "godziny_operatora", "przerwy_serwisowe"]);
+    expect(Object.keys(m.settings).sort()).toEqual(["blokady_szkoly", "cennik", "czas_na_platnosc", "dlugosc_pinu", "dni_wolne_od_szkoly", "godziny_dostepnosci", "przerwy_serwisowe"]);
     expect(m.settings.blokady_szkoly).toMatchObject({ owner: "school", type: "date_blocks" });
-    expect(m.settings.cennik).toMatchObject({ owner: "operator", type: "price_table" });
+    expect(m.settings.cennik).toMatchObject({ owner: "school", type: "price_table" });
   });
 
   it("turns extra schedules and fields into CMS settings; closed_during blocks like school time", () => {

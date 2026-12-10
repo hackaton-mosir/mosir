@@ -17,7 +17,7 @@ describe("demo plans", () => {
         disciplines: facility.disciplines, photoHue: facility.photoHue,
       });
       expect(plans[facility.id].settings.dlugosc_pinu).toMatchObject({
-        type: "number", owner: "operator", limits: { min: 4, max: 8 }, default: facility.pinLength,
+        type: "number", owner: "school", limits: { min: 4, max: 8 }, default: facility.pinLength,
       });
       const prices = plans[facility.id].settings.cennik;
       expect(prices.type).toBe("price_table");
@@ -56,7 +56,7 @@ describe("demo plans", () => {
     expect(blockedDates).toEqual(["2026-12-17", "2026-12-24", "2026-12-31", "2027-01-14"]);
     expect(occurrences.length - blockedDates.length).toBe(10);
     expect(model.access.devices.find((device) => device.name === "wejscie_boczne")?.kind).toBe("lock");
-    const hours = model.settings.godziny_operatora;
+    const hours = model.settings.godziny_dostepnosci;
     if (hours.type !== "weekly_schedule") throw new Error("Expected hours");
     const minutes = (time: string) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3));
     const weekday = hours.default.find((rule) => rule.days.includes(2))!;

@@ -17,7 +17,7 @@ orlik-husarska:
     zaplecze: {battery: 90, bring: 4 baterie AA i wkrętak}
   settings:
     dlugosc_pinu: 4
-    godziny_operatora:
+    godziny_dostepnosci:
     - days: [1, 2, 3, 4, 5]
       from: '16:00'
       to: '22:00'
@@ -58,7 +58,7 @@ orlik-krasnicka:
     domofon: {bring: Zasilacz i przewód sieciowy}
   settings:
     dlugosc_pinu: 6
-    godziny_operatora:
+    godziny_dostepnosci:
     - days: [1, 2, 3, 4, 5]
       from: '16:00'
       to: '22:00'
@@ -96,7 +96,7 @@ sala-husarska:
     drzwi_sali: {battery: 90, bring: 4 baterie AA i wkrętak}
   settings:
     dlugosc_pinu: 4
-    godziny_operatora:
+    godziny_dostepnosci:
     - days: [1, 2, 3, 4, 5]
       from: '15:00'
       to: '22:30'
@@ -136,7 +136,7 @@ sala-rury:
     drzwi_sali: {battery: 90, bring: 4 baterie AA i wkrętak}
   settings:
     dlugosc_pinu: 6
-    godziny_operatora:
+    godziny_dostepnosci:
     - days: [1, 2, 3, 4, 5]
       from: '15:00'
       to: '22:30'
@@ -170,7 +170,7 @@ basen-rury:
     drzwi_basenu: {battery: 90, bring: 4 baterie AA i wkrętak}
   settings:
     dlugosc_pinu: 6
-    godziny_operatora:
+    godziny_dostepnosci:
     - days: [1, 2, 3, 4, 5]
       from: '15:00'
       to: '22:30'

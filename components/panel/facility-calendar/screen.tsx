@@ -2,7 +2,7 @@
 
 /**
  * Staff calendar on /panel/obiekty/[id]/grafiki. The school director marks
- * school time and days off, the MOSiR operator marks maintenance; both see
+ * school time, days off and maintenance; the MOSiR operator reads. Both see
  * the whole picture. Main view: school year; `?tydzien=<monday>` opens a week.
  * Saving writes the changed facility settings with optimistic versions; the
  * server then rebuilds the calendar and offers colliding bookings a new slot (S3).
@@ -73,7 +73,7 @@ function toModel(settings: SettingsResponse): Model {
       school: BlocksSchema.parse(school?.value ?? []),
       maintenance: BlocksSchema.parse(maintenance?.value ?? []),
     },
-    role: school?.editable ? "school" : maintenance?.editable ? "operator" : null,
+    role: school?.editable ? "school" : null,
     keys: { daysOff: ref(daysOff), school: ref(school), maintenance: ref(maintenance) },
   };
 }
@@ -229,10 +229,8 @@ function CalendarEditor({
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-sm text-muted-foreground">
           {model.role === "school"
-            ? "Jako szkoła oznaczasz zajęcia szkolne i dni bez lekcji."
-            : model.role === "operator"
-              ? "Jako operator MOSiR oznaczasz przerwy techniczne. Czas szkoły zmienia dyrekcja."
-              : "Podgląd kalendarza."}
+            ? "Jako szkoła oznaczasz zajęcia szkolne, dni bez lekcji i przerwy techniczne."
+            : "Ustawienia ustala szkoła. Podgląd kalendarza tylko do odczytu."}
         </p>
         <Legend />
       </div>

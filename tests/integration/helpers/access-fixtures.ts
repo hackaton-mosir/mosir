@@ -38,7 +38,7 @@ export async function accessFixture(database: Db) {
   }
   for (const point of model.access.points) await database.insert(accessPoint).values({ id: newId(), facilityId, name: point.name, deviceId: deviceIds.get(point.device)!, position: point.position });
   await database.transaction(tx => ensureSimDevices(tx, facilityId));
-  return { model, facilityId, resourceId, versionId, deviceIds };
+  return { model, schoolId, facilityId, resourceId, versionId, deviceIds };
 }
 export async function fixtureReservation(database: Db, fixture: Awaited<ReturnType<typeof accessFixture>>, status: "held" | "confirmed" = "held") {
   const reservationId = newId(), occurrenceId = newId();

@@ -206,7 +206,7 @@ export function viewDay(date: string, ctx: ViewContext): DayView {
   };
   add(layers.school, "school", role === "school");
   add(plan.extraSchool, "school", false);
-  add(layers.maintenance, "maintenance", role === "operator");
+  add(layers.maintenance, "maintenance", role === "school");
   segments.sort((a, b) => a.from - b.from || a.to - b.to);
 
   const window = rulesOn(plan.operatorHours, date);
@@ -291,13 +291,13 @@ export type Edit =
   | { type: "busy"; kind: BlockKind; from?: string; to?: string; note?: string }
   | { type: "reset" };
 
-/** Which edits a role may make: the school owns days off and school blocks, the operator maintenance. */
-export const canApply = (role: Role, edit: Edit) =>
-  edit.type === "reset" || (edit.type === "free" ? role === "school" : (edit.kind === "school") === (role === "school"));
+/** The school manages all calendar layers; operators only read. */
+export const canApply = (role: Role) =>
+  role === "school";
 
 /** Applies one edit to each date; the role only ever touches its own layers. */
 export function applyToDates(layers: Layers, dates: string[], edit: Edit, role: Role): Layers {
-  if (!canApply(role, edit)) throw new Error("Ta rola nie może wprowadzić tej zmiany");
+  if (!canApply(role)) throw new Error("Ta rola nie może wprowadzić tej zmiany");
   let { daysOff, school, maintenance } = layers;
   for (const date of dates) {
     const dayStart = startOf(date), dayEnd = startOf(addDays(date, 1));
@@ -310,10 +310,11 @@ export function applyToDates(layers: Layers, dates: string[], edit: Edit, role: 
       continue;
     }
     // Whole-day edits replace everything the role owns on that date.
-    if (role === "school") {
+    if (edit.type !== "busy" || edit.kind === "school") {
       daysOff = daysOff.filter((d) => d !== date);
       school = cut(school, dayStart, dayEnd);
-    } else maintenance = cut(maintenance, dayStart, dayEnd);
+    }
+    if (edit.type === "reset" || edit.type === "busy" && edit.kind === "maintenance") maintenance = cut(maintenance, dayStart, dayEnd);
     if (edit.type === "free") daysOff = [...daysOff, date];
     if (edit.type === "busy") {
       const block: Block = { id: tmpId(), from: dayStart, to: dayEnd, ...(edit.note ? { note_public: edit.note } : {}) };

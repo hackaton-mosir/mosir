@@ -73,11 +73,11 @@ function PlanWorkspace({ id, data, refresh }: { id: string; data: PlanResponse; 
   }
   // Live check while typing; the button forces an immediate run.
   useEffect(() => {
-    if (!dirty) return;
+    if (!data.canPublish || !dirty) return;
     const timer = setTimeout(() => void runCheck(draft), 650);
     return () => clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- runCheck is stable for a given facility id.
-  }, [draft, dirty]);
+  }, [draft, dirty, data.canPublish]);
 
   async function publish() {
     setPublishing(true);
@@ -125,7 +125,7 @@ function PlanWorkspace({ id, data, refresh }: { id: string; data: PlanResponse; 
                 <RotateCcw className="size-4" aria-hidden /> Cofnij zmiany
               </Button>
             )}
-            <Button variant="outline" className="h-11" onClick={() => void runCheck(draft)} disabled={checking}>
+            <Button variant="outline" className="h-11" onClick={() => void runCheck(draft)} disabled={checking || !data.canPublish}>
               {checking ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <ScanSearch className="size-4" aria-hidden />} Sprawdź
             </Button>
             {data.canPublish && (
@@ -138,10 +138,10 @@ function PlanWorkspace({ id, data, refresh }: { id: string; data: PlanResponse; 
         {!data.canPublish && (
           <p className="flex items-center gap-2 rounded-lg bg-muted p-3 text-sm">
             <LockKeyhole className="size-4 shrink-0" aria-hidden />
-            Plan publikuje operator MOSiR. Możesz sprawdzić zmiany i przekazać je operatorowi.
+            Plan ustala i publikuje szkoła. Podgląd tylko do odczytu.
           </p>
         )}
-        <PlanEditor ref={editor} value={draft} onChange={setDraft} errors={errors} label="Plan obiektu w YAML" />
+        <PlanEditor ref={editor} value={draft} onChange={setDraft} errors={errors} readOnly={!data.canPublish} label="Plan obiektu w YAML" />
         {checkError !== undefined && <ErrorState error={checkError} retry={() => void runCheck(draft)} />}
         {errors.length > 0 && (
           <div className="space-y-2">
@@ -200,7 +200,7 @@ function PlanWorkspace({ id, data, refresh }: { id: string; data: PlanResponse; 
                       {version.createdBy && ` · ${version.createdBy}`}
                     </span>
                   </span>
-                  {version.status !== "published" && (
+                  {data.canPublish && version.status !== "published" && (
                     <Button variant="outline" size="sm" onClick={() => { setDraft(version.yaml); setTab("podglad"); }}>Wczytaj do edytora</Button>
                   )}
                 </li>

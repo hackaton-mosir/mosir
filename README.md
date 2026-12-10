@@ -62,9 +62,11 @@ Otwórz [/panel/logowanie](http://localhost:3000/panel/logowanie) i kliknij nazw
 
 | Konto | E-mail w seedzie | Uprawnienia |
 | --- | --- | --- |
-| Operator MOSiR | `operator@example.com` | Wszystkie obiekty, ustawienia operatora i panel dyspozytora |
-| Dyrektor SP 31 | `dyrektor.sp31@example.com` | Obiekty SP 31; edycja ustawień szkoły |
-| Dyrektor IX LO | `dyrektor.lo9@example.com` | Obiekty IX LO; edycja ustawień szkoły |
+| Operator MOSiR | `operator@example.com` | Wszystkie obiekty, podgląd ustawień i planów, panel dyspozytora |
+| Dyrektor SP 31 | `dyrektor.sp31@example.com` | Obiekty SP 31; wszystkie ustawienia i publikacja planów |
+| Dyrektor IX LO | `dyrektor.lo9@example.com` | Obiekty IX LO; wszystkie ustawienia i publikacja planów |
+
+Dyrektor = administrator obiektu = `school_admin`. W S3 oraz przy zmianie cen, godzin, przerw i planu zaloguj dyrektora właściwej szkoły. Na przykład Dyrektor SP 31 zmienia cennik sali Husarska w zakładce **Ustawienia**; operator widzi formularz z etykietą „Ustawienia ustala szkoła”.
 
 Mieszkaniec i klub rezerwują bez konta, podając e-mail. Link `/r/<token>` z biletu daje dostęp do zarządzania konkretną rezerwacją. Nie udostępniaj go innym. Zalogowanie drugiej roli w tej samej przeglądarce zmienia sesję we wszystkich kartach; do jednoczesnego pokazu dyrektora i operatora użyj osobnych profili przeglądarki.
 
@@ -78,7 +80,7 @@ Pełny pokaz na jednym resecie: **S4 kroki 1–3 → S1 kroki 1–4 → S5 → S
 
 1. Na [Orliku Husarska](http://localhost:3000/o/orlik-husarska) zaznacz wtorek 15.12, **19:00–20:00**, a następnie „Rezerwuj” z ceną.
 2. Wpisz np. `mieszkaniec@example.com`, zaakceptuj regulamin i kliknij „Rezerwuj i zapłać”. Powstaje hold na 15 minut; bramka otwiera się pod `/dev/bramka/<sessionId>`.
-3. Kliknij **„Zapłać (BLIK)”**. Podpisany webhook potwierdzi płatność i rezerwację. Na `/r/<token>` pojawi się PIN o długości ustawionej przez operatora (4–8 cyfr, domyślnie 6; na Orliku Husarska w demo 4). Bilet trafi również do [/dev/poczta](http://localhost:3000/dev/poczta); zapis maila i instalację kodów wykonuje worker.
+3. Kliknij **„Zapłać (BLIK)”**. Podpisany webhook potwierdzi płatność i rezerwację. Na `/r/<token>` pojawi się PIN o długości ustawionej przez administratora szkoły (4–8 cyfr, domyślnie 6; na Orliku Husarska w demo 4). Bilet trafi również do [/dev/poczta](http://localhost:3000/dev/poczta); zapis maila i instalację kodów wykonuje worker.
 4. Na `/dev` kliknij **„S1 · wtorek 18:55”**. W [symulatorze Husarskiej](http://localhost:3000/dev/symulator?facility=orlik-husarska) wpisz PIN na „Kłódce bramy” i „Zamku zaplecza”, zatwierdzając klawiaturę. Oba zamki zwrócą „Otwarto zamek”. Okno wejścia to **[18:50, 20:05)**.
 5. Najpierw wykonaj S5 o 20:00. Potem kliknij **„S1 · wtorek 20:10”** i ponownie użyj PIN-u. Zostanie odrzucony. Po końcu okna kod jest usuwany z urządzenia; przy urządzeniu offline samo okno nadal ogranicza ważność lokalnego kodu.
 
@@ -342,17 +344,17 @@ Pierwsze ograniczenie zabrania dwóch rezerwacji tego samego zasobu w tym samym 
 
 ### Jak rozdzieliliśmy czas szkoły i operatora
 
-Dyrektor edytuje ustawienia `owner: school` tylko własnej szkoły, w tym wydarzenia i dni bez lekcji. Operator zarządza godzinami sprzedaży, przerwami i cenami. Blokady szkoły i serwisu są materializowane w kalendarzu; wolny slot musi mieścić się w godzinach operatora i nie nachodzić na blokadę. Sam zakres godzin operatora nie jest osobnym rodzajem wpisu chronionym przez `EXCLUDE`.
+Dyrektor, czyli administrator obiektu (`school_admin`), edytuje ustawienia i publikuje plany tylko własnej szkoły: godziny dostępności, ceny, przerwy serwisowe, czas na płatność, długość PIN-u, wydarzenia i dni bez lekcji. Operator MOSiR dopuszcza szkoły i obiekty do platformy oraz tworzy konta administratorów; ustawienia i plany widzi tylko do odczytu. Blokady szkoły i serwisu są materializowane w kalendarzu; wolny slot musi mieścić się w godzinach operatora i nie nachodzić na blokadę. Sam zakres godzin operatora nie jest osobnym rodzajem wpisu chronionym przez `EXCLUDE`.
 
 Dodanie blokady najpierw zwalnia kolidujące wpisy komercyjne i uruchamia obsługę konfliktu w tej samej transakcji. Nieopłacony hold wygasa w całości; opłacony termin wymaga zmiany lub pełnego zwrotu za ten termin. Przekroczenie terminu decyzji uruchamia zwrot. Baza odrzuci próbę zajęcia czasu szkoły także z pominięciem formularza. Usunięcie blokady nie reaktywuje automatycznie starego terminu.
 
 ### Kalendarz obiektu dla szkoły i MOSiR
 
-[Kalendarz](http://localhost:3000/panel/obiekty/sala-husarska/grafiki) pokazuje cały rok szkolny i tydzień z godzinami: stały plan lekcji, blokady szkoły, przerwy techniczne, godziny otwarcia i rezerwacje. Nie ma osobnego modelu danych. Edytuje te same ustawienia co zakładka Ustawienia (dni bez lekcji, blokady szkoły, przerwy operatora), a uprawnienia wynikają z właściciela ustawienia: dyrektor zmienia czas szkoły, operator przerwy. Zmiany są szkicem do kliknięcia „Zapisz”; zapis wysyła tylko zmienione ustawienia z oczekiwaną wersją, więc równoległa edycja kończy się konfliktem wersji, a nie nadpisaniem. Podgląd stanu dnia i kolizji liczy [editor.ts](components/panel/facility-calendar/editor.ts) według tych samych reguł co serwer, ale źródłem prawdy pozostaje przebudowa kalendarza po zapisie i obsługa konfliktów z S3. Odpowiedź `GET /api/v1/panel/facilities/:id/settings` zawiera pole `calendar` z planem lekcji i mapą kluczy ustawień, żeby interfejs nie zależał od nazw kluczy w YAML.
+[Kalendarz](http://localhost:3000/panel/obiekty/sala-husarska/grafiki) pokazuje cały rok szkolny i tydzień z godzinami: stały plan lekcji, blokady szkoły, przerwy techniczne, godziny otwarcia i rezerwacje. Nie ma osobnego modelu danych. Edytuje te same ustawienia co zakładka Ustawienia (dni bez lekcji, blokady szkoły, przerwy serwisowe). Dyrektor zarządza wszystkimi tymi warstwami swojej szkoły, operator ma podgląd tylko do odczytu. Zmiany są szkicem do kliknięcia „Zapisz”; zapis wysyła tylko zmienione ustawienia z oczekiwaną wersją, więc równoległa edycja kończy się konfliktem wersji, a nie nadpisaniem. Podgląd stanu dnia i kolizji liczy [editor.ts](components/panel/facility-calendar/editor.ts) według tych samych reguł co serwer, ale źródłem prawdy pozostaje przebudowa kalendarza po zapisie i obsługa konfliktów z S3. Odpowiedź `GET /api/v1/panel/facilities/:id/settings` zawiera pole `calendar` z planem lekcji i mapą kluczy ustawień, żeby interfejs nie zależał od nazw kluczy w YAML.
 
 ### Jak generujemy i unieważniamy kody
 
-Hold tworzy grant `pending`, ale nie instaluje PIN-u. Płatność aktywuje grant: PIN o długości 4–8 cyfr (ustawia operator, domyślnie 6) wyliczamy z `HMAC-SHA256(PIN_SECRET_V1, grantId + ':' + pinVersion)`. Odrzucamy słabe PIN-y i sprawdzamy kolizje na urządzeniach ścieżki za pomocą osobnego HMAC `pin_lookup`. Kolizja zwiększa `pin_version` przed pokazaniem biletu. Długość zapisujemy jako `access_grant.pin_length` już przy holdzie; zmiana ustawienia dotyczy tylko nowych rezerwacji i nie zmienia istniejących ani wgranych kodów. Cztery cyfry to 10 000 kombinacji: przy 5 próbach / 10 min napastnik może wykonać około 720 prób dziennie, zanim zareaguje operator. Alert i czasowa blokada klawiatury ograniczają tempo, ale nie zastępują reakcji operatora.
+Hold tworzy grant `pending`, ale nie instaluje PIN-u. Płatność aktywuje grant: PIN o długości 4–8 cyfr (ustawia administrator szkoły, domyślnie 6) wyliczamy z `HMAC-SHA256(PIN_SECRET_V1, grantId + ':' + pinVersion)`. Odrzucamy słabe PIN-y i sprawdzamy kolizje na urządzeniach ścieżki za pomocą osobnego HMAC `pin_lookup`. Kolizja zwiększa `pin_version` przed pokazaniem biletu. Długość zapisujemy jako `access_grant.pin_length` już przy holdzie; zmiana ustawienia dotyczy tylko nowych rezerwacji i nie zmienia istniejących ani wgranych kodów. Cztery cyfry to 10 000 kombinacji: przy 5 próbach / 10 min napastnik może wykonać około 720 prób dziennie, zanim zareaguje operator. Alert i czasowa blokada klawiatury ograniczają tempo, ale nie zastępują reakcji operatora.
 
 Każda para termin–punkt dostępu ma osobny `credential_assignment` z półotwartym oknem. W seedzie jest to **start − 10 min, koniec + 5 min**. Seria ma jeden PIN i wiele okien; symulator przyjmuje ten sam PIN w rozłącznych oknach. Zgodność takiej strategii z konkretnym zamkiem TTLock wymaga sprawdzenia przed integracją sprzętu.
 
@@ -448,7 +450,7 @@ Konfiguracja sama uruchamia migracje testowej bazy, ustawia `DEV_MODULES=1` i `T
 | `E-S1`: rezerwacja, płatność i bilet w przeglądarce na 390 px | [s1-browser.mjs](tests/e2e/s1-browser.mjs) |
 | `E-S5`: check-in, upload, miniatura i historia szkód na 390 px | [incidents-browser.mjs](tests/e2e/incidents-browser.mjs) |
 | `E-S9`: raport na 390 px, wybór miesiąca, pobranie CSV i rola dyrektora | [reports-browser.mjs](tests/e2e/reports-browser.mjs) |
-| Kalendarz: dyrektor zaznacza zakres i zapisuje, widok tygodnia, operator tylko przerwy (resetuje demo) | [calendar-browser.mjs](tests/e2e/calendar-browser.mjs) |
+| Kalendarz: dyrektor zaznacza zakres i zapisuje, widok tygodnia, szkoła także przerwy, operator tylko odczyt (resetuje demo) | [calendar-browser.mjs](tests/e2e/calendar-browser.mjs) |
 
 [CI](.github/workflows/ci.yml) wykonuje instalację z lockfile, typecheck, lint, dependency-cruiser, testy jednostkowe, migracje, testy integracyjne/HTTP i build Next.js. Przed oddaniem można powtórzyć build: `npm run build`. Granice modułów sprawdza `npm run deps`, a typy kontraktów i kodu są sprawdzane przez TypeScript. Nie podajemy wskaźnika pokrycia, którego nie zmierzyliśmy.
 
