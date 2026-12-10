@@ -21,23 +21,24 @@ export async function proposals(ctx: Ctx, facilityId: string, model: FacilityMod
     .slice(0, 3).map((slot) => ({ start: slot.start.toISOString(), end: new Date(+slot.start + duration).toISOString() }));
 }
 export async function manageView(ctx: Ctx, token: string): Promise<ManageView> {
-  const row = await findByToken(ctx, token);
+  const row = await findByToken(ctx, token, { allowAnonymised: true });
   const record = await getFacilityById(ctx.tx, row.facilityId);
   if (!record) throw new DomainError("not_found");
   const items = await occurrencesFor(ctx.tx, row.id);
   const active = items.filter((item) => item.status === "active");
   const deadlines = active.map((item) => addMinutes(item.startsAt, -record.model.booking.cancelUntilHours * 60));
   const until = deadlines.length ? new Date(Math.min(...deadlines.map(Number))) : undefined;
-  const allowed = row.status === "confirmed" && !!until && ctx.now < until;
+  const allowed = row.email !== null && row.status === "confirmed" && !!until && ctx.now < until;
   const occurrences = await Promise.all(items.map(async (item) => ({ id: item.id, start: item.startsAt.toISOString(), end: item.endsAt.toISOString(),
     amount: item.priceAmount, status: item.status, ...(item.status === "conflicted" ? { conflict: { note: "Termin koliduje z blokadą szkoły lub operatora",
       decideBy: item.startsAt.toISOString(), proposals: await proposals(ctx, row.facilityId, record.model, item) } } : {}) })));
   return { serverNow: ctx.now.toISOString(), reservation: { id: row.id, shortCode: shortCode(row.id), type: row.type, status: row.status,
+    ...(row.email === null ? { anonymised: true } : {}),
     ...(row.status === "expired" ? { expiredReason: row.cancelReason === "school_block" ? "school_block" as const : "no_payment" as const } : {}),
     facility: { slug: record.slug, name: record.model.name, address: record.model.address }, amount: row.priceAmount,
     ...(row.holdExpiresAt ? { holdExpiresAt: row.holdExpiresAt.toISOString() } : {}) }, occurrences,
-    payment: await paymentStatusProvider(ctx, row.id), ticket: row.status === "confirmed" ? await ticketProvider(ctx, row.id) : undefined,
-    actions: { pay: row.status === "held" && !!row.holdExpiresAt && row.holdExpiresAt > ctx.now,
+    payment: await paymentStatusProvider(ctx, row.id), ticket: row.email !== null && row.status === "confirmed" ? await ticketProvider(ctx, row.id) : undefined,
+    actions: { pay: row.email !== null && row.status === "held" && !!row.holdExpiresAt && row.holdExpiresAt > ctx.now,
       cancel: { allowed, ...(until ? { until: until.toISOString() } : {}), ...(allowed ? { refundAmount: active.reduce((sum, item) => sum + item.priceAmount, 0) } : {}) } } };
 }
 export async function weekView(ctx: Ctx, facilityId: string, from: string, to: string): Promise<WeekView> {

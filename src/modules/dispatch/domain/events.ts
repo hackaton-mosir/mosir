@@ -16,6 +16,7 @@ export function describeEvent(event: { type: string; payload: Record<string, unk
     case "light.switched": return { text: event.payload.on ? "Włączono oświetlenie" : "Wyłączono oświetlenie", severity: "info" };
     case "reservation.held": return { text: "Utworzono rezerwację oczekującą na płatność", severity: "info" };
     case "reservation.confirmed": return { text: "Potwierdzono rezerwację", severity: "success" };
+    case "reservation.anonymised": return { text: "Zanonimizowano dane osobowe rezerwacji", severity: "info" };
     case "reservation.expired": return { text: "Rezerwacja wygasła", severity: "warning" };
     case "reservation.cancelled": return { text: "Anulowano rezerwację", severity: "info" };
     case "reservation.conflicted": return { text: "Rezerwacja wymaga zmiany terminu", severity: "warning" };

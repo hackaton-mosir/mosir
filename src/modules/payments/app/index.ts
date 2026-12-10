@@ -7,7 +7,7 @@ import { lockKeys } from "@/src/core/locks";
 import { DomainError } from "@/src/core/errors";
 import { logger } from "@/src/core/logger";
 import type { EventHandler } from "@/src/core/events";
-import { occurrence, payment, refund } from "@/src/db/schema";
+import { occurrence, payment, refund, mockGatewaySession } from "@/src/db/schema";
 import type { PaymentProvider } from "../provider";
 import { createMockProvider } from "../providers/mock";
 import { requestRefund } from "./refunds";
@@ -106,4 +106,10 @@ export async function paymentStatus(database: DbExecutor | Ctx, reservationId: s
   if (!record) return { status: "pending" as const, refundedAmount: 0 };
   const refunds = allRefunds.filter(r => r.paymentId === record.id && r.status === "succeeded");
   return { status: record.status, refundedAmount: refunds.reduce((sum, r) => sum + r.amount, 0) };
+}
+
+/** Keep financial history, remove the customer capability stored by the mock provider. */
+export async function eraseReservationPaymentLinks(ctx: Ctx, reservationId: string): Promise<void> {
+  const sessions = ctx.tx.select({ externalId: payment.externalId }).from(payment).where(eq(payment.reservationId, reservationId));
+  await ctx.tx.update(mockGatewaySession).set({ returnUrl: "/" }).where(inArray(mockGatewaySession.externalId, sessions));
 }

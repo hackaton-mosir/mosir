@@ -7,13 +7,13 @@ import {
 } from "@/src/modules/booking";
 import { calendarModule, setCalendarPricing } from "@/src/modules/calendar";
 import { quoteFor } from "@/src/modules/pricing";
-import { confirmationStep, paymentStatus, paymentsModule } from "@/src/modules/payments";
+import { confirmationStep, eraseReservationPaymentLinks, paymentStatus, paymentsModule } from "@/src/modules/payments";
 import { accessModule, ticket } from "@/src/modules/access";
 import {
   dispatchModule, setCurrentAndNextProvider, setReservationFacilityProvider, setScheduleProvider,
 } from "@/src/modules/dispatch";
 import {
-  notifyModule, setManageTokenProvider, setReservationContactProvider, setTicketProvider as setNotifyTicketProvider,
+  eraseReservationMessages, notifyModule, setManageTokenProvider, setReservationContactProvider, setTicketProvider as setNotifyTicketProvider,
 } from "@/src/modules/notify";
 
 export { registerModule } from "@/src/core/modules";
@@ -30,6 +30,13 @@ registerModule(paymentsModule);
 registerModule(accessModule);
 registerModule(notifyModule);
 registerModule(dispatchModule);
+// Erasure follows ownership boundaries and commits atomically with reservation.email = null.
+registerModule({ name: "reservation-privacy", events: {
+  "reservation.anonymised": async (ctx, { reservationId }) => {
+    await eraseReservationMessages(ctx, reservationId);
+    await eraseReservationPaymentLinks(ctx, reservationId);
+  },
+} });
 
 // Porty: moduły niżej w grafie nie importują modułów wyżej.
 setCalendarPricing((model, values, period) => {

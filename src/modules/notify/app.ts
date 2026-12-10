@@ -1,8 +1,10 @@
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import type { Ctx } from "@/src/core/ctx";
 import type { EventHandler } from "@/src/core/events";
+import { lockKeys } from "@/src/core/locks";
 import { getEnv } from "@/src/core/env";
+import { devMailbox } from "@/src/db/schema/notify";
 import { payment } from "@/src/db/schema/payments";
 import { reservationContact, reservationTicket, getMailTransport, getManageTokenProvider } from "./providers";
 import { renderMail, type MailKind } from "./templates";
@@ -34,6 +36,8 @@ async function reminders(ctx: Ctx, reservationId: string, occurrences: { id: str
 }
 export async function sendNotification(ctx: Ctx, payload: Record<string, unknown>): Promise<void> {
   const data = JobPayloadSchema.parse(payload);
+  // Serialize rendering/persistence with retention, then read the current contact.
+  await lockKeys(ctx, [`reservation-data:${data.reservationId}`]);
   const contact = await reservationContact(ctx.tx, data.reservationId);
   if (!contact?.email) return; // Privacy/anonymisation is checked at send time, never at enqueue time.
   const ticket = data.kind === "ticket" || data.kind === "reminder" ? await reservationTicket(ctx.tx, data.reservationId) : null;
@@ -73,3 +77,10 @@ export const onRefunded: EventHandler<"payment.refunded"> = async (ctx, data) =>
   if (!paid) throw new Error("Notify refund references missing payment");
   await enqueue(ctx, "refunded", paid.reservationId, { key: data.refundId });
 };
+
+/** All rendered mails contain the full manage URL; no reservation FK/schema change needed. */
+export async function eraseReservationMessages(ctx: Ctx, reservationId: string): Promise<void> {
+  const token = await getManageToken(ctx, reservationId);
+  if (!token) throw new Error("Missing manage token during mail erasure");
+  await ctx.tx.delete(devMailbox).where(sql`strpos(${devMailbox.body}, ${`/r/${encodeURIComponent(token)}\n`}) > 0`);
+}

@@ -8,6 +8,9 @@ export { findByToken, manageTokenFor } from "./db";
 export { setConfirmationStep, setTicketProvider, setPaymentStatusProvider } from "./app/ports";
 export type { ConfirmationStep, TicketProvider, PaymentStatusProvider } from "./app/ports";
 import { onPaymentSucceeded, holdExpired, occurrenceEnded, onCalendarConflict } from "./app/lifecycle";
+import { scheduleAnonymisation, anonymiseReservation } from "./app/retention";
+export { PERSONAL_DATA_RETENTION_DAYS } from "./domain/retention";
 import { conflictDeadline } from "./app/conflicts";
-export const bookingModule = { name: "booking", events: { "payment.succeeded": onPaymentSucceeded, "calendar.conflict_detected": onCalendarConflict },
-  jobs: { "booking.hold_expired": holdExpired, "booking.occurrence_ended": occurrenceEnded, "booking.conflict_deadline": conflictDeadline } };
+export const bookingModule = { name: "booking", events: { "payment.succeeded": onPaymentSucceeded, "calendar.conflict_detected": onCalendarConflict,
+    "reservation.expired": scheduleAnonymisation, "reservation.cancelled": scheduleAnonymisation, "occurrence.ended": scheduleAnonymisation },
+  jobs: { "booking.anonymise": anonymiseReservation, "booking.hold_expired": holdExpired, "booking.occurrence_ended": occurrenceEnded, "booking.conflict_deadline": conflictDeadline } };

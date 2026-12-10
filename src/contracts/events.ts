@@ -10,6 +10,7 @@ export interface EventMap {
   "calendar.conflict_detected": { occurrenceIds: string[]; blockKey: string; note: string };
   "reservation.held": { reservationId: string; type: "single" | "recurring"; occurrences: EventOccurrence[]; holdExpiresAt: string; amount: number };
   "reservation.confirmed": { reservationId: string; occurrences: EventOccurrence[] };
+  "reservation.anonymised": { reservationId: string };
   "reservation.expired": { reservationId: string; reason: "no_payment" | "school_block" };
   "reservation.payment_rejected": { reservationId: string; paymentId: string; reason: "late_payment" | "duplicate" };
   "reservation.cancelled": { reservationId: string; occurrenceIds: string[]; by: "customer" | "staff"; reason: string };
