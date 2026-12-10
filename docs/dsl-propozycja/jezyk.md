@@ -1,6 +1,12 @@
 # DSL obiektu (propozycja)
 
-Plan opisuje tylko to, czym obiekt różni się od innych. Resztę system robi sam.
+Plan opisuje, jak ludzie (klient, administrator, zewnętrzny system) i zdarzenia wpływają na obiekt: na rezerwacje, urządzenia i wiadomości. Wszystko, co powtarza się w każdym obiekcie, system robi sam.
+
+Najważniejsza idea: **każda rzecz w obiekcie to obiekt z metodami.** `furtka.open`, `booking.cancel`, `hala.block`, `bookings.where(date = today).cancel`. Tę samą metodę można:
+
+- wywołać w regule: `- furtka.open`,
+- dać klientowi jako link w wiadomości: `{{ @button("Otwórz furtkę", furtka.open) }}`,
+- dać administratorowi jako przycisk w panelu (sekcja `actions`).
 
 ## 1. Co system robi sam
 
@@ -10,16 +16,16 @@ Tego się nie pisze. Dane bierze z CMS-u (wpisuje je dyrektor) i z ustawień pla
 - Gdy szkoła zajmie termin, rezerwacja jest odwoływana ze zwrotem pieniędzy i wiadomością do klienta.
 - Ceny biorą się z cennika w CMS-ie, a rabaty klubów z karty klubu.
 - Po rezerwacji: płatność z 15-minutową blokadą terminu, bilet, kod i e-mail.
-- Kody trafiają na zamki z listy `devices` przestrzeni i wygasają po rezerwacji.
+- Kody PIN i QR trafiają na urządzenia przestrzeni, które je przyjmują, i wygasają po rezerwacji.
 - Światło włącza się 10 minut przed rezerwacją i gaśnie po niej. Przy rezerwacjach jedna po drugiej nie gaśnie.
 - Szafka jest przydzielana przy wejściu.
-- Przypomnienie wychodzi 2 godziny przed terminem.
+- Odwołanie rezerwacji (z każdego powodu) wysyła klientowi wiadomość `cancelled` i zwraca pieniądze według polityki.
 - Awaria urządzenia trafia jako alert do dyspozytora.
 - Limity platformy (cisza nocna, horyzont rezerwacji) obowiązują zawsze. Plan może je tylko zawęzić.
 
 ## 2. Plan
 
-Każda sekcja jest opcjonalna poza `spaces`. Każdy element ma postać `nazwa: { opcje }`.
+Każda sekcja jest opcjonalna poza `spaces`.
 
 ```yaml
 spaces:           # co się wynajmuje
@@ -28,11 +34,12 @@ payment:          # skąd płatność, jeśli inaczej niż domyślnie
 extra_schedules:  # dodatkowe grafiki do wypełnienia w CMS-ie
 extra_fields:     # dodatkowe pola do wypełnienia w CMS-ie
 webhooks:         # połączenia z zewnętrznymi systemami
+actions:          # nazwane sekwencje: przyciski w panelu i linki dla klienta
 rules:            # automatyzacje: when / if / do
 messages:         # własne treści wiadomości
 ```
 
-**Jedna zasada odwołań.** W wyrażeniach do wszystkiego odwołujesz się przez `sekcja.nazwa`: `schedules.ratownicy`, `fields.weekly_limit`, `webhooks.pogoda`, `devices.furtka`, `spaces.hala`. W akcjach wystarczy sama nazwa: `- open: furtka`, `- send: sprzatanie`.
+**Nazwy.** Każda nazwa w planie jest unikalna, więc odwołujesz się do niej wprost: `furtka`, `hala`, `ratownicy`, `sprzatanie`, `weekly_limit`. Nazwy wbudowane (sekcja 3) są zarezerwowane.
 
 ### `spaces`
 
@@ -41,7 +48,7 @@ spaces:
   hala:
     slot: 90m                         # długość jednej rezerwacji
     parts: 3                          # można wynająć całość albo 1/3
-    devices: [furtka, drzwi, swiatlo] # zamki w kolejności przejścia
+    devices: [furtka, drzwi, swiatlo] # urządzenia tej przestrzeni
     sell:                             # kto i na jakich zasadach kupuje
       residents: {}
       clubs: { recurring: true, payment: invoice }
@@ -69,14 +76,15 @@ Grupy klientów (`residents`, `clubs`, `organizers`, …) są zdefiniowane w CMS
 
 ```yaml
 devices:
-  furtka:  { type: lock,  driver: ttlock, open: remote }
-  drzwi:   { type: lock,  driver: nuki,   open: code }
-  swiatlo: { type: light, driver: shelly }
+  furtka:   { type: lock,      driver: ttlock }
+  drzwi:    { type: lock,      driver: nuki,    accepts: pin }
+  kolowrot: { type: turnstile, driver: gunnebo, accepts: qr }
+  swiatlo:  { type: light,     driver: shelly }
 ```
 
-- `type`: `lock`, `turnstile`, `light`, `locker`, `intercom`, `sensor`.
-- `open` (dla `lock` i `turnstile`): `code`, `remote` (przycisk w e-mailu), `qr`, `staff`.
-- Opcjonalnie `only: dark` dla światła: włącza się tylko po zmroku.
+- `type` wyznacza metody i zdarzenia (sekcja 3).
+- `accepts: pin | qr`: urządzenie samo wpuszcza po kodzie z biletu. Bez `accepts` urządzenie otwiera się tylko przez metodę (link, przycisk, reguła).
+- Opcjonalnie `only: dark` dla światła.
 - Adresy, klucze i ID urządzeń są w CMS-ie, nie w planie.
 
 ### `payment`
@@ -87,7 +95,7 @@ payment: przelewy24          # albo payu, mock, invoice
 
 ### `extra_schedules`
 
-Każdy obiekt ma wbudowane grafiki, które dyrektor wypełnia w CMS-ie: `lessons`, `school_events`, `days_off`, `opening_hours`. Plan może dodać własne. Każdy pojawia się w CMS-ie jako osobny kalendarz do wypełnienia.
+Każdy obiekt ma wbudowane grafiki, które dyrektor wypełnia w CMS-ie: `lessons`, `school_events`, `days_off`, `opening_hours`. Plan może dodać własne. Każdy pojawia się w CMS-ie jako osobny kalendarz.
 
 ```yaml
 extra_schedules:
@@ -95,32 +103,22 @@ extra_schedules:
   liga:      { label: Mecze ligi szkolnej }
 ```
 
-Wbudowane i dodatkowe grafiki działają tak samo. Każdego używasz na trzy sposoby:
-
-| Gdzie | Zapis |
-| --- | --- |
-| w przestrzeni | `open_during: [ratownicy]`, `closed_during: [liga]` |
-| jako wyzwalacz | `when: schedules.liga.started`, `when: schedules.school_events.ended` |
-| w wyrażeniu | `schedules.ratownicy.active` (teraz trwa), `schedules.ratownicy.covers_booking` (obejmuje całą rezerwację), `schedules.liga.next_start` |
-
-Wbudowanych grafików plan nie zmienia, tylko z nich korzysta.
+Wbudowane i dodatkowe grafiki działają tak samo: `open_during` / `closed_during` w przestrzeni, zdarzenia `liga.started` / `liga.ended`, właściwości `ratownicy.active`, `ratownicy.covers_booking`, `liga.next_start`. Wbudowanych plan nie zmienia.
 
 ### `extra_fields`
 
-Wartość, którą dyrektor ma zmieniać bez dotykania planu. Pojawia się jako pole formularza w CMS-ie.
+Wartość, którą dyrektor zmienia w CMS-ie bez dotykania planu.
 
 ```yaml
 extra_fields:
   weekly_limit: { type: number, default: 2, label: Darmowe rezerwacje na tydzień }
 ```
 
-Typy: `number`, `money`, `percent`, `duration`, `toggle`, `text`, `select`, `photo`. W wyrażeniach: `fields.weekly_limit`.
+Typy: `number`, `money`, `percent`, `duration`, `toggle`, `text`, `select`, `photo`. W wyrażeniach: `weekly_limit`.
 
 ### `webhooks`
 
-Każdy webhook ma nazwę i jeden z dwóch kierunków.
-
-**Przychodzący (`receive`)**: zewnętrzny system wysyła dane do nas. System nadaje adres (`https://…/hooks/<obiekt>/<nazwa>`) i pokazuje go w panelu razem z sekretem do podpisu. Deklarujesz, jakie pola przychodzą:
+**Przychodzący (`receive`).** System nadaje adres (`https://…/hooks/<obiekt>/<nazwa>`) i sekret do podpisu, widoczne w panelu.
 
 ```yaml
 webhooks:
@@ -129,12 +127,11 @@ webhooks:
       level: number
       from: datetime
       to: datetime
-      opis: { type: text, optional: true }
 ```
 
-Użycie: `when: webhooks.pogoda.received`, a pola są w `event`: `event.level`, `event.from`. Żądanie bez wymaganych pól albo z błędnym podpisem jest odrzucane i nie uruchamia reguł.
+Zdarzenie: `when: pogoda.received`. Pola: `pogoda.level`, `pogoda.from`. Żądanie bez wymaganych pól albo z błędnym podpisem jest odrzucane.
 
-**Wychodzący (`request` albo `curl`)**: my wysyłamy dane do zewnętrznego systemu. W treści można używać `{{ }}`. Klucze i tokeny są w CMS-ie jako `secrets.*`, nigdy w planie.
+**Wychodzący (`request` albo `curl`).** W treści można używać `{{ }}`. Klucze są w CMS-ie jako `secrets.*`.
 
 ```yaml
 webhooks:
@@ -149,141 +146,114 @@ webhooks:
       numer: text
 ```
 
-Ten sam webhook zapisany jako `curl`, wklejony np. z dokumentacji dostawcy:
+albo to samo jako `curl: |` z komendą wklejoną z dokumentacji dostawcy. Metoda: `- sprzatanie.send`. Potem pola odpowiedzi: `sprzatanie.numer`. Opcje: `timeout` (10s), `retry` (2), `on_error` (własne kroki; domyślnie alert do dyspozytora).
+
+### `actions`
+
+Nazwana sekwencja kroków, którą ktoś uruchamia ręcznie.
 
 ```yaml
-webhooks:
-  sprzatanie:
-    curl: |
-      curl -X POST https://api.czystosc.pl/zlecenia
-        -H "Authorization: Bearer {{ secrets.czystosc_token }}"
-        -d '{"adres": "{{ facility.address }}", "od": "{{ booking.end }}"}'
-    response:
-      numer: text
+actions:
+  wejscie:
+    label: Wejdź do hali
+    who: customer              # link w wiadomości dla klienta
+    do:
+      - furtka.open
+      - drzwi.open
+
+  zla_woda:
+    label: Zły wynik badania wody
+    who: admin                 # przycisk w panelu obiektu
+    ask:
+      until: { type: date, label: Do kiedy zamknąć }
+    do:
+      - bookings.where(space = basen, date = today..input.until).cancel: { refund: 100%, reason: Zła jakość wody }
 ```
 
-Użycie: `- send: sprzatanie`. Po wysłaniu pola z `response` są dostępne w kolejnych krokach jako `webhooks.sprzatanie.numer`.
+- `who: customer`: akcję można dać klientowi jako link (`@button("Wejdź", wejscie)`).
+- `who: admin` albo `staff`: akcja pojawia się jako przycisk w panelu obiektu. `ask` dodaje formularz, a wartości są w `input.*`.
+- W regule: `- wejscie.run`.
 
-Opcje wspólne: `timeout` (domyślnie 10s), `retry` (domyślnie 2). Gdy żądanie się nie uda, reguła zatrzymuje się, a dyspozytor dostaje alert. Możesz też dodać `on_error:` z własnymi akcjami.
+## 3. Obiekty, metody, zdarzenia
 
-## 3. Reguły
+| Obiekt | Metody | Właściwości | Zdarzenia (`when`) |
+| --- | --- | --- | --- |
+| przestrzeń (`hala`) | `block { for \| from, until, reason }`, `unblock` | `is_booked`, `next_booking_in` | — |
+| `lock` | `open`, `lock`, `hold_open` | `is_open` | `opened`, `failed` |
+| `turnstile` | `pass`, `lock`, `hold_open` | — | `passed`, `failed` |
+| `light` | `on { level }`, `off` | `is_on` | `failed` |
+| `locker` | `open` (szafka klienta), `release` | — | `opened` |
+| `intercom` | `call { to }` | — | `rang` |
+| grafik (`ratownicy`) | — | `active`, `covers_booking`, `next_start` | `started`, `ended` |
+| webhook wychodzący | `send` | pola `response` | — |
+| webhook przychodzący | — | pola `receive` | `received` |
+| akcja (`wejscie`) | `run` | — | — |
+| `booking` | `cancel { refund, reason }`, `move { to }`, `extend { by }`, `approve`, `reject { reason }` | `start`, `end`, `date`, `week`, `weekday`, `starts_in`, `part`, `price`, `recurring`, `status`, `cancel_reason`, `answers.*` | `requested`, `pricing`, `confirmed`, `started`, `ended`, `cancelled`, `no_show` |
+| `bookings.where(…)` | te same co `booking`, wykonane dla każdej pasującej | `count`, `any`, `first` | — |
+| `customer` | `notify { message \| text }` | `name`, `email`, `group`, `no_shows` | — |
+| `ticket` | `resend`, `revoke` | `code`, `valid_from`, `valid_to` | — |
+| `admin`, `dispatcher` | `notify { text }`, `alert { text }` | — | — |
+| `facility` | — | `name`, `address` (z CMS-u) | — |
 
-Każda reguła wygląda tak samo:
+Czas: `now`, `today`, `sunset`. Czasy `30m 2h 7d`, kwoty `20zł`, zakres `today..today + 7d`.
+
+### `bookings.where(…)`
+
+Wybór rezerwacji filtrem. Wynik można policzyć albo wykonać na nim metodę rezerwacji.
+
+```yaml
+if: bookings.where(customer = customer, date = today).count >= 2
+
+do:
+  - bookings.where(space = basen, date = today..input.until).cancel: { refund: 100%, reason: Zła jakość wody }
+```
+
+Filtry: `space`, `part`, `customer`, `group`, `status` (domyślnie aktywne), `date` (dzień albo zakres `a..b`), `from` / `to` (godziny), `week`. To nie jest pętla: metoda wykonuje się raz na zbiorze, z limitem platformy na liczbę rezerwacji.
+
+## 4. Reguły
 
 ```yaml
 rules:
   - name: Opis po ludzku
-    when: <rzecz>.<zdarzenie>
-    if: <warunek>          # opcjonalnie
+    when: <obiekt>.<zdarzenie>
+    if: <warunek>
     do:
-      - <akcja>: <cel>
-        <opcja>: <wartość>
+      - <obiekt>.<metoda>
+      - <obiekt>.<metoda>: { argumenty }
 ```
 
-### `when`
+`when`: zdarzenie z tabeli wyżej, np. `booking.ended`, `liga.started`, `pogoda.received`, `furtka.failed`. Do tego czas względem rezerwacji (`2h before booking`, `15m after booking`) i harmonogram (`every day 06:30`).
 
-Zawsze `<rzecz>.<zdarzenie>`, poza harmonogramem i przyciskiem.
+### Kroki w `do`
 
-| Zapis | Kiedy |
+| Krok | Zapis |
 | --- | --- |
-| `booking.requested` | zanim rezerwacja powstanie; można ją odrzucić (`reject`) |
-| `booking.pricing` | przy liczeniu ceny; można ją zmienić (`set: { price: … }`) |
-| `booking.confirmed`, `booking.started`, `booking.ended`, `booking.cancelled`, `booking.no_show` | zdarzenia rezerwacji |
-| `2h before booking`, `15m after booking` | czas względem rezerwacji |
-| `schedules.<nazwa>.started`, `schedules.<nazwa>.ended` | początek i koniec wpisu w grafiku |
-| `devices.<nazwa>.failed`, `devices.<nazwa>.opened` | zdarzenia urządzenia |
-| `webhooks.<nazwa>.received` | przyszedł webhook |
-| `every day 06:30`, `every monday 08:00` | harmonogram |
-| `button: Zamknij na dziś` | przycisk w panelu obiektu |
+| metoda | `- furtka.open`, `- hala.block: { for: 30m, reason: Sprzątanie }` |
+| zmiana wartości | `- set: { price: price * 1.2 }`, `- set: { ticket.code: karta_miejska.qr }` |
+| warunek | `- if: … / do: [ … ] / else: [ … ]`, dowolnie zagnieżdżony |
+| wybór | `- choose: [ { if: …, do: [ … ] }, …, { else: [ … ] } ]`, pierwszy pasujący wygrywa |
+| czekanie | `- wait: 5m`, `- wait: { until: input.until }` |
 
-### Akcje
-
-| Akcja | Przykład |
-| --- | --- |
-| `block` | `- block: hala` + `for: 30m`, `reason: Sprzątanie` |
-| `close` | `- close: basen` + `until: tomorrow`, `reason: …`; odwołuje rezerwacje, oddaje pieniądze i powiadamia klientów |
-| `cancel` | `- cancel: booking` + `refund: 100%` |
-| `reject` | `- reject: Komunikat dla klienta` (tylko w `booking.requested`) |
-| `set` | `- set: { price: price * 0.8 }`; zmienia wartości (lista niżej) |
-| `open`, `lock`, `hold_open`, `turn_on`, `turn_off` | `- open: furtka` |
-| `notify` | `- notify: customer` + `message: nazwa` albo `text: …` |
-| `alert` | `- alert: dispatcher` + `text: …` |
-| `wait` | `- wait: 5m` |
-| `send` | `- send: sprzatanie`; odpowiedź potem jako `webhooks.sprzatanie.<pole>` |
-
-### `set`
-
-Jedna akcja do zmiany każdej wartości. Można zmienić kilka naraz:
+`set` zmienia tylko: `price` (w `booking.pricing`), `ticket.code`, `ticket.valid_from`, `ticket.valid_to` (w `booking.requested` i `booking.confirmed`, bilet wychodzi po tych regułach) oraz `booking.note`.
 
 ```yaml
-- set: { price: price * 1.2 }
-- set:
-    ticket.code: webhooks.karta_miejska.qr
-    ticket.valid_from: booking.start - 15m
+- name: Weekend drożej, last minute taniej
+  when: booking.pricing
+  do:
+    - choose:
+        - if: booking.starts_in < 3h
+          do:
+            - set: { price: price * 0.7 }
+        - if: booking.weekday in [sat, sun]
+          do:
+            - set: { price: price * 1.2 }
 ```
 
-| Wartość | Gdzie |
-| --- | --- |
-| `price` | `booking.pricing` |
-| `ticket.code`, `ticket.valid_from`, `ticket.valid_to` | `booking.requested`, `booking.confirmed` (bilet wychodzi po tych regułach) |
-| `booking.note` | każda reguła z rezerwacją; notatka widoczna w panelu |
-
-Plan nie może ustawić niczego spoza tej listy. Prawą stroną zawsze jest wyrażenie.
-
-### Warunki w `do`
-
-Te same słowa co w regule: `if`, `do`, `else`. Można je zagnieżdżać.
-
-```yaml
-do:
-  - if: customer.group == clubs
-    do:
-      - set: { price: price * 0.9 }
-    else:
-      - if: booking.weekday in [sat, sun]
-        do:
-          - set: { price: price * 1.2 }
-```
-
-Wybór jednej z kilku gałęzi: `choose`. Pierwszy pasujący `if` wygrywa.
-
-```yaml
-do:
-  - choose:
-      - if: booking.starts_in < 3h
-        do:
-          - set: { price: price * 0.7 }
-      - if: booking.weekday in [sat, sun]
-        do:
-          - set: { price: price * 1.2 }
-      - else:
-          - set: { price: price + 5zł }
-```
-
-## 4. Wyrażenia
-
-Warunki i wartości to proste wyrażenia: `== != < <= > >=`, `and or not`, `in`, `+ - * / %`, czasy `30m 2h 7d`, kwoty `20zł`. Pętli nie ma. Zamiast liczyć coś po liście, korzysta się z gotowych liczników.
-
-| Zmienna | Co to |
-| --- | --- |
-| `booking.start`, `booking.end`, `booking.weekday`, `booking.starts_in`, `booking.part`, `booking.price`, `booking.recurring`, `booking.answers.<pole>` | bieżąca rezerwacja |
-| `reason` | powód z `close`, `cancel` albo blokady szkoły (w wiadomości `cancelled`) |
-| `customer.name`, `customer.group`, `customer.bookings_today`, `customer.bookings_this_week`, `customer.no_shows` | klient |
-| `spaces.<nazwa>.bookings_today`, `spaces.<nazwa>.next_booking_in`, `spaces.<nazwa>.is_booked`; w regule rezerwacji skrót `space.…` | przestrzeń |
-| `schedules.<nazwa>.active`, `.covers_booking`, `.next_start` | grafiki |
-| `fields.<nazwa>` | pola z `extra_fields` |
-| `webhooks.<nazwa>.<pole>` | odpowiedź wysłanego webhooka |
-| `event.<pole>` | dane zdarzenia, np. pola przychodzącego webhooka |
-| `price` | cena z cennika (w `booking.pricing`) |
-| `ticket.code`, `ticket.valid_from`, `ticket.valid_to` | bilet |
-| `links.manage`, `links.open`, `links.cancel`, `links.rebook` | linki generowane przez system |
-| `secrets.<nazwa>` | klucze z CMS-u; tylko w webhookach |
-| `now`, `today`, `sunset` | czas |
-| `facility.name`, `facility.address` | karta obiektu z CMS-u (tylko odczyt) |
+Wyrażenia: `== != < <= > >=`, `and or not`, `in`, `+ - * / %`. Pętli nie ma.
 
 ## 5. Wiadomości
 
-Domyślne wiadomości istnieją zawsze: `ticket`, `reminder`, `cancelled`. W `messages` można je nadpisać albo dodać własne i wysyłać przez `- notify: customer` + `message: nazwa`.
+Domyślne wiadomości istnieją zawsze: `ticket`, `reminder`, `cancelled`. W `messages` można je nadpisać albo dodać własne (`- customer.notify: { message: nazwa }`).
 
 ```yaml
 messages:
@@ -292,45 +262,54 @@ messages:
     body: |
       Cześć {{ customer.name }}!
 
-      {{ @code(ticket.code) }}
-      {{ @button("Otwórz furtkę", links.open) }}
+      {{ @button("Wejdź do hali", wejscie) }}
+      {{ @button("Otwórz tylko furtkę", furtka.open) }}
+      Kod do drzwi: {{ @code(ticket.code) }}
 
-      Wejście od strony boiska:
-      {{ @photo(wejscie) }}
+      {{ @photo(wejscie_od_boiska) }}
       {{ @map }}
-
-      {% if booking.part %}Masz {{ booking.part }}.{% endif %}
       {{ @calendar }}
+
+      {{ @button("Przedłuż o 30 minut", booking.extend(by = 30m)) }}
+      {{ @button("Odwołaj rezerwację", booking.cancel) }}
 ```
 
-### Wstawianie wartości
-
-`{{ wyrażenie }}` z filtrami: `| date`, `| time`, `| money`, `| upper`, `| default("…")`. Warunki: `{% if %} … {% else %} … {% endif %}`. Bez pętli.
+`{{ wyrażenie | filtr }}` (filtry `date`, `time`, `money`, `upper`, `default("…")`) i `{% if %} … {% else %} … {% endif %}`. Bez pętli.
 
 ### Wstawki (`@`)
 
-Wstawka z `@` to gotowy element wiadomości. Wszystkie mają tę samą składnię: `{{ @nazwa(argumenty) }}`.
-
 | Wstawka | Co wstawia |
 | --- | --- |
-| `@qr(wartość)` | obraz kodu QR, np. `@qr(ticket.code)` albo `@qr(webhooks.karta_miejska.qr)` |
+| `@link(metoda)` | adres, który po kliknięciu wykonuje metodę albo akcję, np. `@link(furtka.open)` |
+| `@button("tekst", metoda)` | to samo jako przycisk |
+| `@qr(wartość \| metoda)` | kod QR z wartości (`@qr(ticket.code)`) albo z linku do metody (`@qr(furtka.open)`) |
+| `@code(wartość)` | duży, czytelny PIN |
 | `@barcode(wartość)` | kod kreskowy |
-| `@code(wartość)` | duży, czytelny kod PIN |
-| `@button("tekst", link)` | przycisk z linkiem, np. `@button("Odwołaj", links.cancel)` |
-| `@photo(nazwa)` | zdjęcie z galerii obiektu w CMS-ie albo z pola typu `photo` |
-| `@map` | mapka z zaznaczonym wejściem do obiektu |
-| `@calendar` | przycisk „Dodaj do kalendarza” i plik `.ics` |
-| `@wallet` | bilet do Apple Wallet i Google Wallet |
-| `@dates` | lista terminów serii cyklicznej |
-| `@divider` | linia oddzielająca |
+| `@photo(nazwa)` | zdjęcie z galerii obiektu albo z pola typu `photo` |
+| `@map` | mapka z wejściem |
+| `@calendar` | „Dodaj do kalendarza” i plik `.ics` |
+| `@wallet` | bilet do Apple i Google Wallet |
+| `@dates` | terminy serii cyklicznej |
+| `@divider` | linia |
 
-W SMS-ie wstawki zamieniają się na tekst albo link (QR i zdjęcie jako link do obrazka, przycisk jako sam link). Przy publikacji system sprawdza, czy każda wstawka i każda zmienna istnieje w danej wiadomości.
+Jeśli metoda w linku ma argumenty, można je podać (`booking.extend(by = 30m)`). Jeśli ich brakuje, link otwiera krótki formularz, np. `@button("Zmień termin", booking.move)` pokazuje wybór nowego terminu.
+
+W SMS-ie przyciski, zdjęcia i QR zamieniają się na linki.
+
+### Bezpieczeństwo linków
+
+Link z `@link`, `@button` i `@qr(metoda)` jest podpisany i przypięty do rezerwacji z wiadomości. Działa tylko w jej granicach:
+
+- urządzenia: tylko te z przestrzeni rezerwacji i tylko w oknie ważności biletu;
+- `booking.*`: tylko ta rezerwacja, a zwrot liczy się według polityki (np. `cancel` po starcie już nie działa);
+- akcja `who: customer`: każdy jej krok podlega tym samym ograniczeniom;
+- metod `who: admin` i `bookings.where(…)` nie da się dać klientowi. Walidator odrzuca taki plan.
 
 ## 6. Czego plan nie może
 
-- Zmienić godzin szkoły, godzin otwarcia, cen ani limitów platformy. Te są w CMS-ie albo ustawieniach platformy.
-- Zmienić wbudowanych grafików (może je tylko czytać).
+- Zmienić godzin szkoły, godzin otwarcia, cen ani limitów platformy.
+- Zmienić wbudowanych grafików.
 - Nadać sobie ID ani nazwy. Obiekt w CMS-ie ma przypięty plan.
-- Usunąć blokady szkoły.
-- Otworzyć urządzenia innego obiektu.
+- Usunąć blokady szkoły (`unblock` działa tylko na blokady z planu).
+- Wywołać metody urządzenia innego obiektu.
 - Zwrócić więcej, niż klient zapłacił.

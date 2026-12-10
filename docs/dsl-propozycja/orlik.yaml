@@ -12,7 +12,7 @@ spaces:
       organizers: { slot: 4h, approval: true }
 
 devices:
-  brama:      { type: lock,  driver: ttlock,     open: code }
+  brama:      { type: lock,  driver: ttlock,     accepts: pin }
   reflektory: { type: light, driver: relay-http, only: dark }
 
 payment: przelewy24
@@ -30,37 +30,56 @@ webhooks:
       from: datetime
       to: datetime
 
+actions:
+  festyn:
+    label: Otwórz boisko na festyn
+    who: admin
+    ask:
+      until: { type: datetime, label: Do kiedy }
+    do:
+      - boisko.block: { from: now, until: input.until, reason: Festyn szkolny }
+      - brama.hold_open
+      - reflektory.on
+      - wait: { until: input.until }
+      - brama.lock
+      - reflektory.off
+
 rules:
   - name: Limit darmowego grania
     when: booking.requested
-    if: customer.group == residents and customer.bookings_this_week >= fields.weekly_limit
+    if: customer.group == residents and bookings.where(customer = customer, week = booking.week).count >= weekly_limit
     do:
-      - reject: "Wykorzystałeś limit {{ fields.weekly_limit }} darmowych rezerwacji w tym tygodniu."
+      - booking.reject: { reason: "Wykorzystałeś limit {{ weekly_limit }} darmowych rezerwacji w tym tygodniu." }
 
-  - name: Brama otwarta na mecz ligi
-    when: schedules.liga.started
+  - name: Brama i światło na mecz ligi
+    when: liga.started
     do:
-      - hold_open: brama
-      - turn_on: reflektory
+      - brama.hold_open
+      - reflektory.on
 
-  - name: Brama zamknięta po meczu
-    when: schedules.liga.ended
+  - name: Koniec meczu
+    when: liga.ended
     do:
-      - lock: brama
+      - brama.lock
 
   - name: Burza
-    when: webhooks.pogoda.received
-    if: event.level >= 2
+    when: pogoda.received
+    if: pogoda.level >= 2
     do:
-      - close: boisko
-        from: event.from
-        until: event.to
-        reason: Ostrzeżenie przed burzą.
+      - bookings.where(space = boisko, from = pogoda.from, to = pogoda.to).cancel: { refund: 100%, reason: Ostrzeżenie przed burzą. }
+      - boisko.block: { from: pogoda.from, until: pogoda.to, reason: Burza }
 
 messages:
+  ticket:
+    subject: "Orlik {{ booking.start | date }}, {{ booking.start | time }}"
+    body: |
+      Kod do bramy: {{ @code(ticket.code) }}
+      {{ @button("Przedłuż o godzinę", booking.extend(by = 1h)) }}
+      {{ @button("Nie przyjdę", booking.cancel) }}
+
   cancelled:
     subject: "Odwołane: {{ facility.name }}, {{ booking.start | date }}"
     body: |
-      {{ reason }}
+      {{ booking.cancel_reason }}
       {% if booking.price > 0 %}{{ booking.price | money }} wróci na Twoje konto.{% endif %}
-      {{ @button("Wybierz inny termin", links.rebook) }}
+      {{ @button("Wybierz inny termin", booking.move) }}
