@@ -826,15 +826,15 @@ Zegar biznesowy z przyciskami +15 min, +1 h, „ustaw na …”, przycisk reset 
 
 ### Daty demo
 
-Zegar biznesowy po resecie: **poniedziałek 14.12.2026, 12:00** czasu polskiego.
+Zegar biznesowy po resecie: **wtorek 15.12.2026, 17:00** czasu polskiego (zgodnie z makietami, szczegóły w `docs/plan-pracy.md` sekcja 1). Slugi obiektów jak w `lib/mock/facilities.ts`.
 
 | Scenariusz | Dane w seedzie |
 | --- | --- |
-| S1 | Orlik Husarska wolny we wtorek 15.12 19:00–20:00. Inne godziny tego wieczoru częściowo zajęte, żeby kalendarz nie był pusty |
+| S1 | `orlik-husarska` wolny we wtorek 15.12 19:00–20:00. Inne godziny tego wieczoru częściowo zajęte, żeby kalendarz nie był pusty |
 | S2 | Ta sama ścieżka co S1, bez płatności, a potem +15 min |
-| S3 | Sala #1: potwierdzona rezerwacja w sobotę 19.12 10:00–11:30. Dyrektor dodaje dzień otwarty 9:00–14:00 |
-| S4 | Sala #2: wt i czw 18:00–19:30 od 15.12 do 29.01.2027. Szkoła ma blokady 17.12 (jasełka) i 14.01 (zawody), więc podgląd pokaże 2 terminy zajęte. Przerwa świąteczna 23.12–31.12 jako `dni_wolne_od_szkoly` |
-| S6–S8 | Kłódka bramy Orlika #2 z baterią 18% (alert od razu po starcie), rezerwacja Orlika #2 we wtorek 20:00–21:00 do pokazania światła o 21:05 |
+| S3 | `sala-husarska`: potwierdzona rezerwacja w sobotę 19.12 10:00–11:30. Dyrektor dodaje dzień otwarty 9:00–14:00 |
+| S4 | `sala-husarska`: wt i czw 18:00–19:30 od 15.12 do 28.01.2027, 14 terminów. Blokady szkoły 17.12 (jasełka) i 14.01 (zawody), przerwy operatora 24.12 (Wigilia) i 31.12 (Sylwester), więc podgląd pokaże 10 wolnych i 4 z powodem. Przerwa świąteczna 23.12–31.12 jako `dni_wolne_od_szkoly` |
+| S6–S8 | `orlik-krasnicka`: kłódka bramy z baterią 18% (alert od razu po starcie), potwierdzona rezerwacja we wtorek 20:00–21:00 do pokazania światła o 21:05 |
 | S9 (opcja) | Historia listopada: generator z ustalonym ziarnem (mulberry32, seed 42), wstawiane bezpośrednio jako `completed`, plus stałe „przed pilotażem” do porównania |
 
 - 5 obiektów z briefu: basen (bez sprzedaży w MVP, oznaczony „wkrótce”), 2 Orliki, 2 sale. 2 szkoły, 1 operator MOSiR, 2 dyrektorów.
@@ -850,10 +850,10 @@ Zegar biznesowy po resecie: **poniedziałek 14.12.2026, 12:00** czasu polskiego.
 | Przycisk | Co robi |
 | --- | --- |
 | S1: „wtorek 18:55” | Przewija zegar do 15.12 18:55, otwiera symulator bramy Orlika Husarska |
-| S1: „wtorek 21:00” | Przewija do 21:00, żeby pokazać, że PIN już nie działa |
+| S1: „wtorek 20:10” | Przewija do 20:10, żeby pokazać, że PIN już nie działa (okno kończy się o 20:05) |
 | S2: „+15 min” | Przewija o 15 min |
-| S3: „dyrektor” | Loguje jako dyrektor szkoły sali #1 i otwiera ustawienia blokad |
-| S6: „5 złych PIN-ów” | Wpisuje 5 losowych PIN-ów na bramie Orlika #2 |
+| S3: „dyrektor” | Loguje jako dyrektor SP 31 i otwiera ustawienia blokad `sala-husarska` |
+| S6: „5 złych PIN-ów” | Wpisuje 5 losowych PIN-ów na bramie `orlik-krasnicka` |
 | S8: „wtorek 21:04 → 21:06” | Pokazuje światło przed i po |
 
 ## 18. Testy, CI, jakość
