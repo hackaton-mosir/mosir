@@ -1,5 +1,6 @@
 export type WeekRule = { days: number[]; from: string; to: string };
 import type { SettingDeclaration } from "@/src/modules/settings";
+import type { DslModel } from "@/src/modules/dsl";
 export type { SettingDeclaration, SettingLimits, SettingOwner, SettingType } from "@/src/modules/settings";
 
 /** Compiled, JSON-serializable plan. Durations are numeric, all setting bindings are bare keys. */
@@ -46,13 +47,21 @@ export type FacilityModel = {
   };
   lighting?: { device: string };
   settings: Record<string, SettingDeclaration>;
+  /** Rules, actions, links, webhooks and messages of the plan (absent in plans published before the DSL). */
+  dsl?: DslModel;
 };
 
-export type PlanErrorCode =
-  | "yaml_syntax" | "unknown_section" | "unknown_field" | "invalid_value"
-  | "not_aligned" | "not_allowed_dst_window" | "unknown_setting_type"
-  | "missing_setting" | "ambiguous_binding" | "unknown_reference"
-  | "unknown_driver" | "no_credential_strategy" | "unknown_template";
+export type PlanErrorCode = "dsl" | "warning";
 export type PlanError = { code: PlanErrorCode; line: number; column: number; message: string; file?: string };
-export type LoadPlanResult = { ok: true; model: FacilityModel } | { ok: false; errors: PlanError[] };
-export type LoadPlanOptions = { templates: Record<string, string>; settingKeys?: readonly string[] };
+export type LoadPlanResult = { ok: true; model: FacilityModel; warnings: PlanError[] } | { ok: false; errors: PlanError[]; warnings: PlanError[] };
+/** Facility data owned by the CMS, never by the plan. */
+export type FacilityCard = Pick<FacilityModel,
+  "slug" | "urlSlug" | "name" | "type" | "school" | "address" | "description" | "amenities" | "disciplines" | "photoHue">;
+
+/** CMS data that is not part of the plan: device telemetry and service notes, initial setting values. */
+export type FacilitySeed = {
+  devices?: Record<string, { battery?: number; bring?: string }>;
+  settings?: Record<string, unknown>;
+};
+
+export type LoadPlanOptions = { card: FacilityCard; seed?: FacilitySeed };

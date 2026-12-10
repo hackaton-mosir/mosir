@@ -1,27 +1,29 @@
 /**
  * Sprawdza plan obiektu tak jak edytor w panelu: `npx tsx scripts/check-plan.ts plans/demo/orlik-husarska.yaml`.
- * Kod wyjścia 1, gdy plan ma błędy. Szablony z `plans/templates` (albo PLANS_DIR).
+ * Kod wyjścia 1, gdy plan ma błędy. Dane obiektu (nazwa, adres) normalnie daje CMS; tu są przykładowe.
  */
 import { readFileSync } from "node:fs";
-import { loadPlan, readPlanTemplates, summarizePlan, templateOf } from "@/src/modules/plans";
+import { loadPlan, summarizePlan, type FacilityCard } from "@/src/modules/plans";
 
 const file = process.argv[2];
 if (!file) {
   process.stderr.write("Użycie: npx tsx scripts/check-plan.ts <plan.yaml>\n");
   process.exit(2);
 }
-const yaml = readFileSync(file, "utf8");
-const result = loadPlan(yaml, { templates: readPlanTemplates() });
+const card: FacilityCard = { slug: "obiekt", urlSlug: "obiekt", name: "Obiekt", type: "sala", school: "szkola", address: "", description: "", amenities: [], disciplines: [], photoHue: 0 };
+const result = loadPlan(readFileSync(file, "utf8"), { card });
+for (const w of result.warnings) process.stdout.write(`${file}:${w.line}:${w.column} uwaga: ${w.message}\n`);
 if (!result.ok) {
-  for (const error of result.errors) process.stdout.write(`${error.file ?? file}:${error.line}:${error.column} ${error.code} ${error.message}\n`);
+  for (const error of result.errors) process.stdout.write(`${file}:${error.line}:${error.column} ${error.message}\n`);
   process.exit(1);
 }
-const summary = summarizePlan(result.model, templateOf(yaml));
-const b = summary.booking;
+const s = summarizePlan(result.model);
+const b = s.booking;
 process.stdout.write([
-  `OK ${summary.slug} (${summary.type})${summary.template ? `, extends ${summary.template}` : ""}`,
-  `rezerwacje: ${b.types.join(", ") || "wyłączone"}; slot ${b.slotMinutes} min, maks. ${b.maxSlots} pod rząd; wyprzedzenie ${b.leadMinutes} min; horyzont ${b.horizonDays} dni; płatność ${b.holdMinutes} min`,
-  `szkoła: ${summary.schoolWeekly.map((rule) => `[${rule.days.join(",")}] ${rule.from}-${rule.to}`).join("; ") || "brak stałego grafiku"} + ${summary.schoolSettingKeys.join(", ")}`,
-  `wejście (${summary.activePath}): ${summary.paths.find((path) => path.name === summary.activePath)?.points.map((point) => `${point.name}/${point.device}`).join(" -> ")}`,
-  `ustawienia: ${summary.settings.map((setting) => `${setting.key}(${setting.owner})`).join(", ")}`,
+  `OK: ${s.resources.map((r) => r.capacityLabel).join(", ")}`,
+  `rezerwacje: ${b.types.join(", ") || "wyłączone"}; slot ${b.slotMinutes} min, maks. ${b.maxSlots} pod rząd`,
+  `wejście: ${s.paths[0]?.points.map((p) => p.name).join(" -> ") || "brak zamków"}`,
+  `reguły: ${s.rules.map((r) => `${r.name} (${r.when})`).join("; ") || "brak"}`,
+  `akcje: ${s.actions.map((a) => `${a.name} [${a.who}]`).join(", ") || "brak"}`,
+  `webhooki: ${s.webhooks.map((w) => `${w.name} (${w.dir === "in" ? "przychodzący" : "wychodzący"})`).join(", ") || "brak"}`,
 ].join("\n") + "\n");

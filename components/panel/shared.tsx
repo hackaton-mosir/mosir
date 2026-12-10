@@ -170,7 +170,7 @@ export function FacilityNav({
   active,
 }: {
   id: string;
-  active: "ustawienia" | "rezerwacje" | "zdarzenia" | "kalendarz" | "plan";
+  active: "ustawienia" | "rezerwacje" | "zdarzenia" | "grafiki" | "plan";
 }) {
   return (
     <nav
@@ -180,7 +180,7 @@ export function FacilityNav({
       {(
         [
           ["ustawienia", "Ustawienia"],
-          ["kalendarz", "Kalendarz"],
+          ["grafiki", "Grafiki i dane"],
           ["rezerwacje", "Rezerwacje"],
           ["zdarzenia", "Dziennik zdarzeń"],
           ["plan", "Plan obiektu (DSL)"],

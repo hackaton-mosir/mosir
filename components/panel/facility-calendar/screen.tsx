@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * Staff calendar on /panel/obiekty/[id]/kalendarz. The school director marks
+ * Staff calendar on /panel/obiekty/[id]/grafiki. The school director marks
  * school time and days off, the MOSiR operator marks maintenance; both see
  * the whole picture. Main view: school year; `?tydzien=<monday>` opens a week.
  * Saving writes the changed facility settings with optimistic versions; the
@@ -84,7 +84,7 @@ export function FacilityCalendarScreen({ id }: { id: string }) {
       <FacilityHeading id={id} title="Kalendarz obiektu">
         <p className="text-muted-foreground">Kiedy obiekt jest wolny dla mieszkańców, a kiedy zajmuje go szkoła lub serwis.</p>
       </FacilityHeading>
-      <FacilityNav id={id} active="kalendarz" />
+      <FacilityNav id={id} active="grafiki" />
       {settings.error !== undefined && <ErrorState error={settings.error} retry={settings.refresh} />}
       {settings.data ? <CalendarData id={id} settings={settings.data} refreshSettings={settings.refresh} /> : !settings.error && <LoadingState />}
     </>

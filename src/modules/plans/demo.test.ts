@@ -52,7 +52,7 @@ describe("demo plans", () => {
     expect(occurrences).toHaveLength(14);
     expect(blockedDates).toEqual(["2026-12-17", "2026-12-24", "2026-12-31", "2027-01-14"]);
     expect(occurrences.length - blockedDates.length).toBe(10);
-    expect(model.access.devices.find((device) => device.name === "side_entrance_lock")?.kind).toBe("lock");
+    expect(model.access.devices.find((device) => device.name === "wejscie_boczne")?.kind).toBe("lock");
     const hours = model.settings.godziny_operatora;
     if (hours.type !== "weekly_schedule") throw new Error("Expected hours");
     const minutes = (time: string) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3));
@@ -63,10 +63,10 @@ describe("demo plans", () => {
   });
   it("S6–S8 has battery 18%, technician supplies, light switch and intercom", () => {
     const { devices } = plans["orlik-krasnicka"].access;
-    expect(devices.find((device) => device.name === "gate_lock")).toMatchObject({ battery: 18, kind: "lock" });
-    expect(devices.find((device) => device.name === "gate_lock")?.bring).toContain("baterie");
-    expect(devices.find((device) => device.name === "lights")?.kind).toBe("switch");
-    expect(devices.find((device) => device.name === "intercom")?.kind).toBe("intercom");
+    expect(devices.find((device) => device.name === "brama")).toMatchObject({ battery: 18, kind: "lock" });
+    expect(devices.find((device) => device.name === "brama")?.bring).toContain("baterie");
+    expect(devices.find((device) => device.name === "swiatlo")?.kind).toBe("switch");
+    expect(devices.find((device) => device.name === "domofon")?.kind).toBe("intercom");
   });
   it("keeps pool sales disabled", () => {
     expect(plans["basen-rury"].booking.types).toEqual([]);

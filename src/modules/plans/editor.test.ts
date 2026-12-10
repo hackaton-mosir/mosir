@@ -2,26 +2,31 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { loadDemoPlans } from "./demo";
-import { changedSections, checkPlanDraft, planDictionary, summarizePlan, templateOf } from "./editor";
-import { readPlanTemplates } from "./templates";
+import { cardOf, changedSections, checkPlanDraft, planDictionary, summarizePlan } from "./editor";
 
-const templates = readPlanTemplates();
 const current = loadDemoPlans()["orlik-husarska"];
 const yaml = readFileSync(resolve(process.cwd(), "plans/demo/orlik-husarska.yaml"), "utf8");
 const lineOf = (source: string, text: string) => source.split("\n").findIndex((line) => line.includes(text)) + 1;
 
 describe("plan editor", () => {
   it("accepts the published plan unchanged and reports no changed sections", () => {
-    const result = checkPlanDraft(yaml, { templates, current });
-    expect(result).toMatchObject({ ok: true, errors: [], changedSections: [] });
+    expect(checkPlanDraft(yaml, { current })).toMatchObject({ ok: true, errors: [], changedSections: [] });
   });
 
-  it("lists the DSL sections whose meaning changed", () => {
-    const draft = `${yaml.trimEnd()}\nbooking:\n  slot: 90m\n  types: [single, recurring]\n`;
-    const result = checkPlanDraft(draft, { templates, current });
+  it("lists the parts of the plan whose meaning changed", () => {
+    const draft = yaml.replace("slot: 60m", "slot: 90m").replace("residents: {}", "residents: {}\n      clubs: { recurring: true }");
+    const result = checkPlanDraft(draft, { current });
     expect(result.ok).toBe(true);
-    expect(result.changedSections).toEqual(["booking"]);
-    if (result.ok) expect(summarizePlan(result.model, templateOf(draft)).booking).toMatchObject({ slotMinutes: 90, types: ["single", "recurring"] });
+    expect(result.changedSections).toEqual(["spaces"]);
+    if (result.ok) expect(summarizePlan(result.model).booking).toMatchObject({ slotMinutes: 90, types: ["single", "recurring"] });
+  });
+
+  it("reports added rules and actions as their own sections", () => {
+    const draft = `${yaml.trimEnd()}\nactions:\n  wejdz:\n    label: Wejdź\n    who: customer\n    do:\n      - brama.open\nrules:\n  - name: Alert po awarii\n    when: brama.failed\n    do:\n      - dispatcher.alert: { text: Brama nie działa }\n`;
+    const result = checkPlanDraft(draft, { current });
+    expect(result.errors).toEqual([]);
+    expect(result.changedSections).toEqual(["actions", "rules"]);
+    if (result.ok) expect(summarizePlan(result.model)).toMatchObject({ actions: [{ name: "wejdz", who: "customer" }], rules: [{ name: "Alert po awarii", when: "brama.failed" }] });
   });
 
   it("compares meaning, not key order: a model read back from jsonb still counts as unchanged", () => {
@@ -29,46 +34,33 @@ describe("plan editor", () => {
       : value && typeof value === "object" ? Object.fromEntries(Object.entries(value).reverse().map(([k, v]) => [k, reorder(v)])) : value;
     const fromDb = reorder(current) as typeof current;
     expect(JSON.stringify(fromDb)).not.toBe(JSON.stringify(current));
-    expect(checkPlanDraft(yaml, { templates, current: fromDb }).changedSections).toEqual([]);
-    expect(changedSections(fromDb, { ...current, booking: { ...current.booking, slotMinutes: 90 } })).toEqual(["booking"]);
+    expect(checkPlanDraft(yaml, { current: fromDb }).changedSections).toEqual([]);
+    expect(changedSections(fromDb, { ...current, booking: { ...current.booking, slotMinutes: 90 } })).toEqual(["spaces"]);
   });
 
   it("ignores comments: same meaning, no changed sections", () => {
-    expect(checkPlanDraft(`# komentarz operatora\n${yaml}`, { templates, current }).changedSections).toEqual([]);
+    expect(checkPlanDraft(`# komentarz operatora\n${yaml}`, { current }).changedSections).toEqual([]);
   });
 
-  it("refuses a slug change and points at the slug line", () => {
-    const draft = yaml.replace("slug: orlik-husarska", "slug: orlik-nowy");
-    const result = checkPlanDraft(draft, { templates, current });
+  it("keeps the facility card from the CMS: the plan cannot rename or move the facility", () => {
+    const result = checkPlanDraft(`facility:\n  name: Inna nazwa\n${yaml}`, { current });
     expect(result.ok).toBe(false);
-    expect(result.errors).toEqual([expect.objectContaining({ code: "invalid_value", line: lineOf(draft, "slug: orlik-nowy") })]);
+    expect(result.errors[0]).toMatchObject({ line: 1, message: expect.stringContaining("CMS") });
+    const ok = checkPlanDraft(yaml, { current });
+    if (ok.ok) expect(cardOf(ok.model)).toEqual(cardOf(current));
   });
 
-  it("refuses moving the facility to another school", () => {
-    const result = checkPlanDraft(yaml.replace("school: sp-31", "school: lo-9"), { templates, current });
-    expect(result.errors[0]?.message).toContain("sp-31");
+  it("marks an unknown option on the line of its key", () => {
+    const draft = yaml.replace("    slot: 60m", "    slot: 60m\n    max_slot: 3");
+    const result = checkPlanDraft(draft, { current });
+    expect(result.errors).toEqual([expect.objectContaining({ code: "dsl", line: lineOf(draft, "max_slot"), column: 5 })]);
   });
 
-  it("marks an unknown field on the line of its key", () => {
-    const draft = `${yaml.trimEnd()}\nbooking:\n  max_slot: 3\n`;
-    const result = checkPlanDraft(draft, { templates, current });
-    expect(result.errors).toEqual([expect.objectContaining({ code: "unknown_field", line: lineOf(draft, "max_slot"), column: 3 })]);
-  });
-
-  it("names the template a plan extends, even when the YAML is broken", () => {
-    expect(templateOf(yaml)).toBe("orlik-samoobslugowy");
-    expect(templateOf("extends: sala-z-obsluga\nfacility: [")).toBe("sala-z-obsluga");
-    expect(templateOf("facility: {}")).toBeNull();
-  });
-
-  it("builds the DSL dictionary from the registered sections", () => {
+  it("builds the DSL dictionary from the catalog the validator uses", () => {
     const dictionary = planDictionary();
-    expect(dictionary.map((section) => section.name)).toEqual(expect.arrayContaining(["booking", "calendar", "devices", "paths", "settings"]));
-    const booking = dictionary.find((section) => section.name === "booking")!;
-    expect(booking.fields).toEqual(expect.arrayContaining([
-      { name: "slot", type: "liczba | czas (30m, 2h, 7d)", required: true },
-      expect.objectContaining({ name: "hold", type: expect.stringContaining("settings.<klucz>") }),
-    ]));
+    expect(dictionary.map((section) => section.name)).toEqual(expect.arrayContaining(["spaces", "devices", "webhooks", "actions", "rules", "messages", "urządzenie: lock", "booking"]));
+    const lock = dictionary.find((section) => section.name === "urządzenie: lock")!;
+    expect(lock.fields.map((field) => field.name)).toEqual(["open", "lock", "hold_open"]);
     expect(dictionary.find((section) => section.name === "devices")!.fields.map((field) => field.name)).toContain("<nazwa>.driver");
   });
 });

@@ -1,4 +1,4 @@
-# DSL obiektu (propozycja)
+# DSL obiektu
 
 Plan opisuje, jak ludzie (klient, administrator, zewnętrzny system) i zdarzenia wpływają na obiekt: na rezerwacje, urządzenia i wiadomości. Wszystko, co powtarza się w każdym obiekcie, system robi sam.
 
@@ -71,8 +71,12 @@ Opcje przestrzeni. Każdą można nadpisać dla jednej grupy w `sell`.
 | `open_during` | rezerwacja możliwa tylko w czasie tych grafików (np. `[ratownicy]`) |
 | `closed_during` | te grafiki blokują rezerwacje jak lekcje (np. `[liga]`) |
 | `ask` | dodatkowe pytania w formularzu rezerwacji |
+| `label` | nazwa przestrzeni dla klienta (np. `Boisko ze sztuczną trawą`) |
+| `max_slots` | ile slotów z rzędu można zarezerwować naraz |
 
-Grupy klientów (`residents`, `clubs`, `organizers`, …) są zdefiniowane w CMS-ie.
+Grupy klientów (`residents`, `clubs`, `organizers`, …) są zdefiniowane w CMS-ie. Bez `sell` przestrzeń sprzedaje się wszystkim na tych samych zasadach.
+
+Na razie jeden obiekt ma jedną przestrzeń (`spaces` z jednym wpisem). Części (`parts`) pokrywają tory i sektory.
 
 ### `devices`
 
@@ -97,7 +101,7 @@ payment: przelewy24          # albo payu, mock, invoice
 
 ### `extra_schedules`
 
-Każdy obiekt ma wbudowane grafiki, które dyrektor wypełnia w CMS-ie: `lessons`, `school_events`, `days_off`, `opening_hours`. Plan może dodać własne. Każdy pojawia się w CMS-ie jako osobny kalendarz.
+Każdy obiekt ma wbudowane grafiki, które dyrektor wypełnia w CMS-ie: `lessons`, `school_events`, `days_off`, `opening_hours`. Plan może dodać własne. Każdy pojawia się w CMS-ie jako osobny kalendarz w zakładce „Grafiki i dane”.
 
 ```yaml
 extra_schedules:
@@ -116,7 +120,7 @@ extra_fields:
   weekly_limit: { type: number, default: 2, label: Darmowe rezerwacje na tydzień }
 ```
 
-Typy: `number`, `money`, `percent`, `duration`, `toggle`, `text`, `select`, `photo`. W wyrażeniach: `weekly_limit`.
+Typy: `number`, `money`, `percent`, `duration`. W wyrażeniach: `weekly_limit`. Pole pojawia się w CMS-ie w zakładce „Grafiki i dane”.
 
 ### `webhooks`
 
@@ -315,3 +319,15 @@ Link z `@link`, `@button` i `@qr(metoda)` jest podpisany i przypięty do rezerwa
 - Usunąć blokady szkoły (`unblock` działa tylko na blokady z planu).
 - Wywołać metody urządzenia innego obiektu.
 - Zwrócić więcej, niż klient zapłacił.
+
+## 7. Stan wdrożenia
+
+| Część | Stan |
+| --- | --- |
+| Walidator (`npx tsx scripts/check-plan.ts`, edytor planu w panelu) | działa: wszystkie sekcje, wyrażenia, szablony, wstawki, uprawnienia linków |
+| `spaces`, `devices`, `payment` → rezerwacje, kalendarz, wejście, światło | działa (most do modelu obiektu, `src/modules/plans/bridge.ts`) |
+| `extra_schedules`, `extra_fields` → dane w CMS-ie | działa (zakładka „Grafiki i dane”) |
+| `closed_during` | działa (blokuje jak blokady szkoły) |
+| `rules`, `actions`, `messages`, `webhooks`, linki `@link`/`@button` | sprawdzane przez walidator, wykonanie w silniku w trakcie wdrażania |
+| sterowniki inne niż `sim` | w demo każde urządzenie działa przez symulator |
+

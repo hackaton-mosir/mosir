@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { AlertTriangle, BookOpen, Bot, CheckCircle2, Download, FileCode2, History, Loader2, LockKeyhole, RotateCcw, Rocket, ScanSearch, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -13,145 +13,15 @@ import {
   PlanPublishResponseSchema,
   PlanResponseSchema,
   type PlanCheckResponse,
-  type PlanDictionary,
   type PlanError,
   type PlanResponse,
-  type PlanSummary,
 } from "@/src/contracts/api";
 import { api, facilityPath, PanelApiError } from "./api";
 import { useResource } from "./use-resource";
 import { ErrorState, FacilityHeading, FacilityNav, LoadingState } from "./shared";
-import { PlanEditor, YamlView, type PlanEditorHandle } from "./plan-editor";
+import { PlanEditor, type PlanEditorHandle } from "./plan-editor";
 
-const SECTION_LABELS: Record<string, string> = {
-  facility: "Obiekt", resources: "Zasoby", calendar: "Kalendarz", booking: "Rezerwacje",
-  pricing: "Cennik", settings: "Ustawienia", access: "Wejście i urządzenia",
-};
-const DAY_NAMES = ["pon.", "wt.", "śr.", "czw.", "pt.", "sob.", "niedz."];
-function days(list: number[]): string {
-  const sorted = [...list].sort((a, b) => a - b);
-  const contiguous = sorted.every((day, i) => i === 0 || day === sorted[i - 1] + 1);
-  if (sorted.length > 2 && contiguous) return `${DAY_NAMES[sorted[0] - 1]}–${DAY_NAMES[sorted.at(-1)! - 1]}`;
-  return sorted.map((day) => DAY_NAMES[day - 1]).join(", ");
-}
-const minutes = (value: number) => value % 1440 === 0 && value ? `${value / 1440} d` : value % 60 === 0 && value ? `${value / 60} h` : `${value} min`;
-const settingRef = (key?: string) => key ? <code className="rounded bg-amber-100 px-1.5 py-0.5 text-xs text-amber-900">settings.{key}</code> : null;
-const OWNER = { school: "Szkoła", operator: "MOSiR" } as const;
-const KIND = { lock: "zamek", switch: "przełącznik", intercom: "domofon" } as Record<string, string>;
-
-function Row({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <div className="grid grid-cols-[minmax(0,11rem)_1fr] gap-3 border-b py-2 text-sm last:border-0">
-      <dt className="text-muted-foreground">{label}</dt>
-      <dd className="min-w-0">{children}</dd>
-    </div>
-  );
-}
-
-function Section({ title, changed, children }: { title: string; changed?: boolean; children: ReactNode }) {
-  return (
-    <section className={`rounded-xl border p-4 transition-colors ${changed ? "border-amber-400 bg-amber-50/60" : ""}`}>
-      <h3 className="mb-2 flex items-center gap-2 text-sm font-semibold">
-        {title}
-        {changed && <span className="rounded-full bg-amber-400 px-2 py-0.5 text-[11px] font-semibold text-amber-950">zmiana</span>}
-      </h3>
-      <dl>{children}</dl>
-    </section>
-  );
-}
-
-function Summary({ summary, changed }: { summary: PlanSummary; changed: string[] }) {
-  const b = summary.booking;
-  return (
-    <div className="space-y-3">
-      <Section title="Rezerwacje" changed={changed.includes("booking")}>
-        <Row label="Rodzaje">{b.types.map((type) => type === "single" ? "jednorazowa" : "cykliczna").join(" + ")}</Row>
-        <Row label="Slot">{minutes(b.slotMinutes)}, maks. {b.maxSlots} pod rząd (siatka {b.granularityMinutes} min)</Row>
-        <Row label="Wyprzedzenie">co najmniej {minutes(b.leadMinutes)} przed startem</Row>
-        <Row label="Horyzont">{b.horizonDays} dni{b.types.includes("recurring") && `, serie do ${b.recurring.horizonDays} dni (min. ${b.recurring.minOccurrences} terminy)`}</Row>
-        <Row label="Czas na płatność">{b.holdSettingKey ? <>{settingRef(b.holdSettingKey)} (teraz {b.holdMinutes} min)</> : `${b.holdMinutes} min`}</Row>
-        <Row label="Odwołanie">do {b.cancelUntilHours} h przed terminem</Row>
-        <Row label="Limit">{b.maxActiveHoldsPerEmail} nieopłacone rezerwacje na e-mail</Row>
-      </Section>
-      <Section title="Kalendarz" changed={changed.includes("calendar")}>
-        <Row label="Stały grafik szkoły">
-          {summary.schoolWeekly.length ? summary.schoolWeekly.map((rule, i) => <div key={i}>{days(rule.days)} {rule.from}–{rule.to}</div>) : "brak"}
-        </Row>
-        <Row label="Blokady szkoły">{summary.schoolSettingKeys.length ? <span className="flex flex-wrap gap-1">{summary.schoolSettingKeys.map((key) => <span key={key}>{settingRef(key)}</span>)}</span> : "brak"}</Row>
-        <Row label="Godziny dla mieszkańców">{settingRef(summary.operatorHoursSettingKey)}</Row>
-        <Row label="Cennik">{settingRef(summary.pricingSettingKey)}</Row>
-      </Section>
-      <Section title="Wejście" changed={changed.includes("access")}>
-        {summary.paths.map((path) => (
-          <Row key={path.name} label={`Ścieżka ${path.name}${path.name === summary.activePath ? " ✓" : ""}`}>
-            <div className="flex flex-wrap items-center gap-1">
-              {path.points.map((point, i) => (
-                <span key={point.name} className="flex items-center gap-1">
-                  {i > 0 && <span className="text-muted-foreground">→</span>}
-                  <span className="rounded-md border bg-background px-2 py-0.5">{point.name} <span className="text-xs text-muted-foreground">({point.device})</span></span>
-                </span>
-              ))}
-            </div>
-            {path.label.length > 0 && <ol className="mt-2 list-decimal space-y-0.5 pl-5 text-xs text-muted-foreground">{path.label.map((line, i) => <li key={i}>{line}</li>)}</ol>}
-          </Row>
-        ))}
-        <Row label="Ważność kodu">od {summary.valid.beforeMinutes} min przed do {summary.valid.afterMinutes} min po terminie</Row>
-        <Row label="Urządzenia">
-          <ul className="space-y-0.5">
-            {summary.devices.map((device) => (
-              <li key={device.name}><code className="text-xs">{device.name}</code> · {KIND[device.kind] ?? device.kind} · sterownik <code className="text-xs">{device.driver}</code>{device.battery !== undefined && ` · bateria ${device.battery}%`}</li>
-            ))}
-          </ul>
-        </Row>
-      </Section>
-      <Section title="Ustawienia w panelu" changed={changed.includes("settings")}>
-        {summary.settings.map((setting) => (
-          <Row key={setting.key} label={setting.label}>
-            <span className="flex flex-wrap items-center gap-2">
-              {settingRef(setting.key)}
-              <span className="text-xs text-muted-foreground">{setting.type}</span>
-              <span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${setting.owner === "school" ? "bg-sky-100 text-sky-900" : "bg-zinc-200 text-zinc-800"}`}>{OWNER[setting.owner]}</span>
-            </span>
-          </Row>
-        ))}
-      </Section>
-    </div>
-  );
-}
-
-function Dictionary({ dictionary }: { dictionary: PlanDictionary }) {
-  return (
-    <div className="space-y-2">
-      <p className="text-sm text-muted-foreground">
-        Słownik jest generowany ze schematów sekcji, które rejestrują moduły. Nowy moduł dopisuje swoją sekcję i pojawia się tutaj bez zmian w edytorze.
-      </p>
-      {dictionary.map((section) => (
-        <details key={section.name} className="group rounded-xl border p-3 open:bg-muted/30">
-          <summary className="flex cursor-pointer list-none items-center justify-between gap-2">
-            <span className="flex items-center gap-2">
-              <code className="text-sm font-semibold text-sky-700">{section.name}</code>
-              {section.required && <span className="rounded-full bg-zinc-900 px-2 py-0.5 text-[10px] font-semibold text-white">wymagana</span>}
-            </span>
-            <span className="text-xs text-muted-foreground">{section.fields.length ? `${section.fields.length} pól` : ""}</span>
-          </summary>
-          <p className="mt-2 text-sm text-muted-foreground">{section.description}</p>
-          {section.fields.length > 0 && (
-            <table className="mt-2 w-full text-left text-xs">
-              <tbody>
-                {section.fields.map((field) => (
-                  <tr key={field.name} className="border-t">
-                    <td className="py-1.5 pr-3 font-mono">{field.name}{field.required && <span className="text-red-600">*</span>}</td>
-                    <td className="py-1.5 text-muted-foreground">{field.type}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          )}
-        </details>
-      ))}
-    </div>
-  );
-}
+import { Dictionary, SECTION_LABELS, Summary } from "./plan-summary";
 
 function ErrorList({ errors, goTo }: { errors: PlanError[]; goTo: (error: PlanError) => void }) {
   return (
@@ -164,7 +34,7 @@ function ErrorList({ errors, goTo }: { errors: PlanError[]; goTo: (error: PlanEr
             </span>
             <span className="min-w-0">
               <span className="block text-red-900">{error.message}</span>
-              <span className="font-mono text-[11px] text-red-700/70">{error.code}{error.file && " · w szablonie"}</span>
+              <span className="font-mono text-[11px] text-red-700/70">{error.code === "warning" ? "uwaga" : "błąd"}</span>
             </span>
           </button>
         </li>
@@ -225,7 +95,7 @@ function PlanWorkspace({ id, data, refresh }: { id: string; data: PlanResponse; 
       setPublishError(error);
       if (error instanceof PanelApiError && error.code === "plan_invalid") {
         const parsed = PlanErrorSchema.array().safeParse((error.details as { errors?: unknown } | undefined)?.errors);
-        if (parsed.success) setCheck({ ok: false, errors: parsed.data, summary: null, changedSections: [], serverNow: new Date().toISOString(), yaml: draft });
+        if (parsed.success) setCheck({ ok: false, errors: parsed.data, warnings: [], summary: null, changedSections: [], serverNow: new Date().toISOString(), yaml: draft });
       }
     } finally {
       setPublishing(false);
@@ -233,6 +103,7 @@ function PlanWorkspace({ id, data, refresh }: { id: string; data: PlanResponse; 
   }
 
   const errors = fresh?.errors ?? [];
+  const warnings = fresh?.warnings ?? [];
   const summary = fresh?.summary ?? (dirty ? null : data.summary);
   const changed = dirty ? fresh?.changedSections ?? [] : [];
   const status = !dirty ? "clean" : checking || !fresh ? "checking" : fresh.ok ? "ok" : "errors";
@@ -246,11 +117,6 @@ function PlanWorkspace({ id, data, refresh }: { id: string; data: PlanResponse; 
               <FileCode2 className="size-4" aria-hidden /> wersja {data.current.number}
               {data.current.publishedAt && <span className="text-muted-foreground">· {new Date(data.current.publishedAt).toLocaleString("pl-PL", { timeZone: "Europe/Warsaw", dateStyle: "short", timeStyle: "short" })}</span>}
             </span>
-            {data.template && (
-              <button type="button" onClick={() => setTab("szablon")} className="inline-flex items-center gap-1.5 rounded-full border border-sky-200 bg-sky-50 px-3 py-1 text-sky-900 hover:bg-sky-100">
-                extends: <code>{data.template.name}</code>
-              </button>
-            )}
             <StatusPill status={status} count={errors.length} />
           </div>
           <div className="flex flex-wrap gap-2">
@@ -280,7 +146,21 @@ function PlanWorkspace({ id, data, refresh }: { id: string; data: PlanResponse; 
         {errors.length > 0 && (
           <div className="space-y-2">
             <h2 className="flex items-center gap-2 text-sm font-semibold text-red-800"><AlertTriangle className="size-4" aria-hidden /> Błędy planu ({errors.length})</h2>
-            <ErrorList errors={errors} goTo={(error) => error.file ? setTab("szablon") : editor.current?.goTo(error.line, error.column)} />
+            <ErrorList errors={errors} goTo={(error) => editor.current?.goTo(error.line, error.column)} />
+          </div>
+        )}
+        {warnings.length > 0 && (
+          <div className="space-y-2">
+            <h2 className="flex items-center gap-2 text-sm font-semibold text-amber-800"><AlertTriangle className="size-4" aria-hidden /> Uwagi ({warnings.length})</h2>
+            <ul className="space-y-1">
+              {warnings.map((warning, i) => (
+                <li key={i}>
+                  <button type="button" onClick={() => editor.current?.goTo(warning.line, warning.column)} className="w-full rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-left text-sm text-amber-950 hover:bg-amber-100">
+                    <span className="font-mono text-xs">L{warning.line}</span> {warning.message}
+                  </button>
+                </li>
+              ))}
+            </ul>
           </div>
         )}
         {dirty && fresh?.ok && (
@@ -296,7 +176,6 @@ function PlanWorkspace({ id, data, refresh }: { id: string; data: PlanResponse; 
         <Tabs value={tab} onValueChange={setTab}>
           <TabsList className="w-full">
             <TabsTrigger value="podglad"><Sparkles className="size-4" aria-hidden /> Co mówi plan</TabsTrigger>
-            <TabsTrigger value="szablon"><FileCode2 className="size-4" aria-hidden /> Szablon</TabsTrigger>
             <TabsTrigger value="historia"><History className="size-4" aria-hidden /> Historia</TabsTrigger>
             <TabsTrigger value="slownik"><BookOpen className="size-4" aria-hidden /> Słownik</TabsTrigger>
           </TabsList>
@@ -306,16 +185,6 @@ function PlanWorkspace({ id, data, refresh }: { id: string; data: PlanResponse; 
                 {status === "errors" ? "Popraw błędy, a pokażemy, jak obiekt będzie działał." : "Sprawdzamy plan…"}
               </p>
             )}
-          </TabsContent>
-          <TabsContent value="szablon" className="mt-4 space-y-3">
-            {data.template ? (
-              <>
-                <p className="text-sm text-muted-foreground">
-                  Plan dziedziczy po <code>{data.template.name}</code>. Mapy scalają się rekurencyjnie, a listy i wartości z planu obiektu zastępują te z szablonu.
-                </p>
-                <YamlView value={data.template.yaml} className="max-h-[60vh]" />
-              </>
-            ) : <p className="text-sm text-muted-foreground">Ten plan nie korzysta z szablonu.</p>}
           </TabsContent>
           <TabsContent value="historia" className="mt-4">
             <ol className="space-y-2">
@@ -405,7 +274,7 @@ export function PlanScreen({ id }: { id: string }) {
       <FacilityHeading id={id} title="Plan obiektu">
         <div className="flex flex-wrap items-end justify-between gap-4">
           <p className="max-w-3xl text-muted-foreground">
-            Plan w DSL opisuje, jak obiekt działa: sloty, warstwy kalendarza, urządzenia i ścieżkę wejścia. Dane zmieniane co tydzień (blokady, cennik, godziny) są w ustawieniach.
+            Plan w DSL opisuje, jak obiekt działa: co się wynajmuje, urządzenia, wejście, reguły, akcje i wiadomości. Nazwa, godziny, cennik i grafiki są w CMS-ie (zakładki Ustawienia oraz Grafiki i dane).
           </p>
           <PlanDownloads />
         </div>

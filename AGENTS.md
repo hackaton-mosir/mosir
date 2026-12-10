@@ -12,7 +12,7 @@ Domenowe (czytaj przed pracą nad funkcją):
 - `mosir-payments-mock` — mock PayU/P24, webhooki, cennik
 - `mosir-devices-simulator` — kody dostępu, symulator zamków/światła/domofonu, alerty, panel dyspozytora
 - `hackathon-delivery` — zakres, README, seed, demo, pytania jury, speech
-- `mosir-plan-dsl` — pisanie i poprawianie planów obiektów w DSL (YAML); pełna dokumentacja w `docs/dsl-planu.md`, sprawdzanie: `npx tsx scripts/check-plan.ts <plan.yaml>`
+- `mosir-plan-dsl` — pisanie i poprawianie planów obiektów w DSL (YAML); pełna dokumentacja w `docs/dsl/` (jezyk, jak-pisac, jak-dziala, wtyczki), sprawdzanie: `npx tsx scripts/check-plan.ts <plan.yaml>`
 
 Ogólne: `frontend-design`, `frontend-patterns`, `backend-patterns`, `api-design`, `e2e-testing`, `security-review`, `verification-loop`, `frontend-slides`.
 

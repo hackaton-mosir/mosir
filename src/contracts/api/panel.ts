@@ -94,6 +94,11 @@ export const PlanSummarySchema = z.object({
   devices: z.array(z.object({ name: z.string(), driver: z.string(), kind: z.string(), battery: z.number().optional() })),
   paths: z.array(z.object({ name: z.string(), points: z.array(z.object({ name: z.string(), device: z.string() })), label: z.array(z.string()) })),
   activePath: z.string(), valid: z.object({ beforeMinutes: z.number(), afterMinutes: z.number() }),
+  rules: z.array(z.object({ name: z.string(), when: z.string() })),
+  actions: z.array(z.object({ name: z.string(), label: z.string(), who: z.enum(["customer", "admin", "staff"]) })),
+  webhooks: z.array(z.object({ name: z.string(), dir: z.enum(["in", "out"]) })),
+  extraSchedules: z.array(z.object({ name: z.string(), label: z.string() })),
+  messages: z.array(z.string()),
 });
 export const PlanVersionItemSchema = z.object({
   number: z.number().int().positive(), status: z.enum(["draft", "published", "archived"]),
@@ -111,7 +116,7 @@ export const PlanResponseSchema = z.object({
 });
 export const PlanCheckRequestSchema = z.object({ yaml: z.string().max(100_000) }).strict();
 export const PlanCheckResponseSchema = z.object({
-  ...ServerTimeShape, ok: z.boolean(), errors: z.array(PlanErrorSchema),
+  ...ServerTimeShape, ok: z.boolean(), errors: z.array(PlanErrorSchema), warnings: z.array(PlanErrorSchema),
   summary: PlanSummarySchema.nullable(), changedSections: z.array(z.string()),
 });
 export const PlanPublishRequestSchema = z.object({
