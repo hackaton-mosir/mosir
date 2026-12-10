@@ -1,0 +1,32 @@
+import { z } from "zod";
+
+const secret = z.string().min(32);
+const envSchema = z.object({
+  DATABASE_URL: z.url().refine((value) => /^postgres(ql)?:/.test(value), "Expected a Postgres URL"),
+  APP_URL: z.url(),
+  DEV_MODULES: z.enum(["0", "1"]).default("0"),
+  SESSION_SECRET: secret,
+  PIN_SECRET_V1: secret,
+  PIN_LOOKUP_SECRET: secret,
+  TOKEN_PEPPER: secret,
+  MOCK_GATEWAY_SECRET: secret,
+});
+export type Env = z.infer<typeof envSchema>;
+const secretKeys = ["SESSION_SECRET", "PIN_SECRET_V1", "PIN_LOOKUP_SECRET", "TOKEN_PEPPER", "MOCK_GATEWAY_SECRET"] as const;
+
+/** No fallback credentials or secrets unless the demo flag is explicitly enabled. */
+export function parseEnv(source: Record<string, string | undefined> = process.env): Env {
+  const values = { ...source };
+  if (values.DEV_MODULES === "1") {
+    values.DATABASE_URL ??= "postgres://mosir:mosir@localhost:5433/mosir_core";
+    values.APP_URL ??= "http://localhost:3000";
+    for (const key of secretKeys) values[key] ??= `demo-only-${key.toLowerCase()}-change-before-deploy-0000`;
+  }
+  return envSchema.parse(values);
+}
+
+export function getEnv(): Env { return parseEnv(); }
+/** Lazy to permit build-time imports without connecting to a runtime database. */
+export const env = new Proxy({} as Env, {
+  get: (_target, key: keyof Env) => getEnv()[key],
+});
