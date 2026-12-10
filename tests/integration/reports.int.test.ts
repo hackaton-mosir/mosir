@@ -3,26 +3,39 @@ import { and, eq, sql } from "drizzle-orm";
 import { runSeed } from "@/src/db/seed";
 import { eventLog, occurrence, payment, reservation, settingValue } from "@/src/db/schema";
 import { monthlyReport } from "@/src/modules/reports";
+import { listFacilities } from "@/src/modules/plans";
 import { setupTestDb, truncateAll } from "./helpers/db";
 import { demoId } from "./helpers/demo";
 
 const db = setupTestDb();
 beforeEach(async () => { await truncateAll(db); await runSeed(db); });
 
-test("S9 November history has stable totals across all five facilities and repeated seeds", async () => {
+test("facilities with sales disabled have no history and do not enter pilot totals or baseline", async () => {
+  const disabled = (await listFacilities(db)).filter(record => !record.model.booking.types.length);
+  expect(disabled).toHaveLength(1);
+  const report = await monthlyReport(db, "2026-11", {});
+  for (const record of disabled) {
+    expect(await db.select().from(reservation).where(eq(reservation.facilityId, record.id))).toEqual([]);
+    expect(report.facilities.map(row => row.id)).not.toContain(record.id);
+  }
+  expect(report.totals.sellableHours).toBe(1062);
+  expect(report.baseline).toMatchObject({ bookedHours: 247, sellableHours: 1062, revenueGrosze: 2493000, incidentCount: 25 });
+});
+
+test("S9 November history has stable totals across four sellable facilities and repeated seeds", async () => {
   const report = await monthlyReport(db, "2026-11", {});
   expect(report.facilities.map(row => [row.slug, row.bookedHours, row.sellableHours, row.revenueGrosze, row.incidentCount])).toEqual([
-    ["basen-rury", 132, 279, 1848000, 6], ["orlik-husarska", 122, 252, 1216000, 6],
-    ["orlik-krasnicka", 135, 252, 1407000, 5], ["sala-husarska", 150, 279, 1650000, 8],
-    ["sala-rury", 172.5, 279, 1638750, 6],
+    ["orlik-husarska", 125, 252, 1256000, 5],
+    ["orlik-krasnicka", 127, 252, 1338000, 7], ["sala-husarska", 136.5, 279, 1501500, 6],
+    ["sala-rury", 163.5, 279, 1553250, 4],
   ]);
-  expect(report.totals).toMatchObject({ bookedHours: 711.5, sellableHours: 1341, revenueGrosze: 7759750,
-    incidents: { BRUTE_FORCE: 10, LOW_BATTERY: 8, OFFLINE: 13 }, incidentCount: 31 });
-  expect(report.totals.utilisationPct).toBeCloseTo(53.05741984);
-  expect(report.baseline).toMatchObject({ bookedHours: 287, revenueGrosze: 3053000, incidentCount: 28 });
-  expect(report.utilisationChangePp).toBeCloseTo(31.65548098);
-  expect(report.bookedHoursChangePct).toBeCloseTo(147.90940767);
-  expect(await db.select().from(reservation).where(eq(reservation.status, "completed"))).toHaveLength(604);
+  expect(report.totals).toMatchObject({ bookedHours: 552, sellableHours: 1062, revenueGrosze: 5648750,
+    incidents: { BRUTE_FORCE: 7, LOW_BATTERY: 8, OFFLINE: 7 }, incidentCount: 22 });
+  expect(report.totals.utilisationPct).toBeCloseTo(51.97740113);
+  expect(report.baseline).toMatchObject({ bookedHours: 247, revenueGrosze: 2493000, incidentCount: 25 });
+  expect(report.utilisationChangePp).toBeCloseTo(28.71939736);
+  expect(report.bookedHoursChangePct).toBeCloseTo(123.48178138);
+  expect(await db.select().from(reservation).where(eq(reservation.status, "completed"))).toHaveLength(452);
   await runSeed(db);
   expect(await monthlyReport(db, "2026-11", {})).toEqual(report);
   await truncateAll(db);
@@ -51,7 +64,7 @@ test("projection requires completion evidence and a settled payment; duplicate e
 test("school scope covers totals, baselines and incidents and a month without history stays empty", async () => {
   const report = await monthlyReport(db, "2026-11", { schoolId: demoId(1) });
   expect(report.facilities.map(row => row.slug)).toEqual(["orlik-husarska", "sala-husarska"]);
-  expect(report.totals).toMatchObject({ bookedHours: 272, revenueGrosze: 2866000, incidentCount: 14, sellableHours: 531 });
+  expect(report.totals).toMatchObject({ bookedHours: 261.5, revenueGrosze: 2757500, incidentCount: 11, sellableHours: 531 });
   expect(report.baseline?.bookedHours).toBe(130);
   expect((await monthlyReport(db, "2026-10", {})).totals).toMatchObject({ bookedHours: 0, revenueGrosze: 0, incidentCount: 0 });
 });

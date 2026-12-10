@@ -21,7 +21,7 @@ try {
   await login("00000000-0000-4000-8000-000000000010");
   await page.goto(`${base}/panel/raport`);
   await page.getByRole("heading", { name: "Wyniki według obiektu" }).waitFor();
-  assert.equal(await page.getByRole("img").count(), 5, "operator sees five facility charts");
+  assert.equal(await page.getByRole("img").count(), 4, "operator sees four sellable facility charts");
   await noOverflow();
   const [download] = await Promise.all([
     page.waitForEvent("download"), page.getByRole("link", { name: "Pobierz CSV" }).click(),
@@ -30,7 +30,7 @@ try {
   assert.equal(await download.failure(), null);
   const csv = await page.request.get(`${base}/api/v1/panel/reports?month=2026-11&format=csv`);
   assert.equal(csv.status(), 200);
-  assert.ok((await csv.text()).includes('"77597,50"'), "CSV revenue agrees with seeded history");
+  assert.ok((await csv.text()).includes('"56487,50"'), "CSV revenue agrees with seeded history");
 
   await page.getByLabel("Miesiąc raportu").fill("2026-10");
   await page.getByRole("button", { name: "Pokaż raport" }).click();
