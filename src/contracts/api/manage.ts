@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { PIN_PATTERN } from "../access";
 import { Amount, Iso, Period, Slug, WithServerNow } from "./common";
 
 export const ReservationStatus = z.enum(["held", "confirmed", "expired", "cancelled", "completed"]);
@@ -49,10 +50,10 @@ export const ManageView = WithServerNow.extend({
     }),
   ),
   payment: z.object({ status: PaymentStatus, refundedAmount: Amount }),
-  /** Tylko dla `confirmed`. PIN liczony na bieżąco, nigdy nie leży w bazie. */
+  /** Tylko dla `confirmed`. PIN liczony na bieżąco, nigdy nie leży w bazie. Długość ustawia operator. */
   ticket: z
     .object({
-      pin: z.string().regex(/^\d{6}$/),
+      pin: z.string().regex(PIN_PATTERN),
       windows: z.array(z.object({ from: Iso, to: Iso })),
       entryPath: z.array(z.string()),
     })

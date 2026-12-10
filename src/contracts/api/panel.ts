@@ -7,6 +7,8 @@ export const SettingType = z.enum([
   "date_list",
   "price_table",
   "duration",
+  /** Liczba z limitami, np. `dlugosc_pinu` (4–8 cyfr). */
+  "number",
 ]);
 export type SettingType = z.infer<typeof SettingType>;
 

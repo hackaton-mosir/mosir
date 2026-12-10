@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { PIN_PATTERN } from "../access";
 import { Iso, Slug } from "./common";
 
 // Endpointy /api/v1/dev/* działają tylko przy DEV_MODULES=1 (inaczej 404).
@@ -48,7 +49,7 @@ export const SimDevicesResponse = z.object({ serverNow: Iso, devices: z.array(Si
 export type SimDevicesResponse = z.infer<typeof SimDevicesResponse>;
 
 // POST /api/v1/dev/sim/devices/[id]/keypad { pin }
-export const KeypadRequest = z.strictObject({ pin: z.string().regex(/^\d{4,8}$/) });
+export const KeypadRequest = z.strictObject({ pin: z.string().regex(PIN_PATTERN) });
 export type KeypadRequest = z.infer<typeof KeypadRequest>;
 
 export const KeypadResponse = z.object({

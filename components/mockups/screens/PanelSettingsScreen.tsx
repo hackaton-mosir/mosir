@@ -2,6 +2,7 @@ import { Card } from "@/components/ui/card";
 import { PanelShell } from "../panel/PanelShell";
 import { DateBlocksForm } from "../settings-forms/DateBlocksForm";
 import { HoldDurationForm } from "../settings-forms/HoldDurationForm";
+import { PinLengthForm } from "../settings-forms/PinLengthForm";
 import { PriceTableForm } from "../settings-forms/PriceTableForm";
 import { WeeklyScheduleForm } from "../settings-forms/WeeklyScheduleForm";
 import type { ScreenProps } from "../variant";
@@ -11,6 +12,7 @@ const SETTINGS = [
   { id: "blokady", title: "Blokady szkoły", Component: DateBlocksForm },
   { id: "cennik", title: "Cennik", Component: PriceTableForm },
   { id: "platnosc", title: "Płatność", Component: HoldDurationForm },
+  { id: "dostep", title: "Kody dostępu", Component: PinLengthForm },
 ] as const;
 
 export function PanelSettingsScreen({ variant }: ScreenProps) {

@@ -110,9 +110,9 @@ describe("portal reservation seam", () => {
     expect(portal.quote("sala-gimnastyczna-sp31", "2026-12-17T15:30:00Z", 2)).toMatchObject({ error: "school_time" });
   });
 
-  it("rejects unaligned, closed, past and pre-existing taken slots", () => {
+  it("rejects unaligned, maintenance, too soon and pre-existing taken slots", () => {
     expect(portal.quote(INPUT.slug, "2026-12-16T17:30:00Z", 1)).toMatchObject({ error: "not_aligned" });
-    expect(portal.quote(INPUT.slug, "2026-12-19T17:00:00Z", 1)).toMatchObject({ error: "outside_operator_hours" });
+    expect(portal.quote(INPUT.slug, "2026-12-19T17:00:00Z", 1)).toMatchObject({ error: "maintenance" });
     expect(portal.quote(INPUT.slug, "2026-12-15T16:00:00Z", 1)).toMatchObject({ error: "too_soon" });
     expect(portal.quote(INPUT.slug, "2026-12-16T18:00:00Z", 1)).toMatchObject({ error: "slot_taken" });
     expect(portal.quote(INPUT.slug, "2026-12-16T20:00:00Z", 2)).toMatchObject({ error: "outside_operator_hours" });
@@ -122,7 +122,22 @@ describe("portal reservation seam", () => {
     now = Date.parse("2026-12-10T12:00:00Z");
     expect(portal.quote(INPUT.slug, "2026-12-15T16:00:00Z", 1)).toHaveProperty("priceGrosze");
     now = Date.parse(START);
-    expect(state()).toBe("past");
+    expect(state()).toBe("too_soon");
+  });
+
+  it("closes booking 30 minutes before the start", () => {
+    now = Date.parse(START) - 30 * 60_000;
+    expect(state()).toBe("free");
+    now += 1;
+    expect(state()).toBe("too_soon");
+    expect(portal.quote(INPUT.slug, START, 1)).toMatchObject({ error: "too_soon" });
+  });
+
+  it("issues a PIN as long as the facility operator configured", () => {
+    const orlik = value(portal.createReservation(INPUT)).token;
+    expect(value(portal.payReservation(orlik)).pin).toMatch(/^\d{4}$/);
+    const sala = value(portal.createReservation({ ...INPUT, slug: "sala-ix-lo", start: "2026-12-16T14:00:00.000Z" })).token;
+    expect(value(portal.payReservation(sala)).pin).toMatch(/^\d{6}$/);
   });
 
   it("normalizes equivalent timezone inputs to UTC and prices every adjacent slot", () => {

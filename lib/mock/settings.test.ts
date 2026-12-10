@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { toMinutes, validateHoldMinutes, validateOperatorHours, validatePrice, validateTimeRange } from "./settings";
+import { toMinutes, validateHoldMinutes, validateOperatorHours, validatePinLength, validatePrice, validateTimeRange } from "./settings";
 
 describe("validateTimeRange", () => {
   it("accepts a valid half-open range", () => {
@@ -37,4 +37,9 @@ describe("validateHoldMinutes", () => {
 
 describe("toMinutes", () => {
   it("throws on invalid", () => expect(() => toMinutes("x")).toThrow());
+});
+
+describe("validatePinLength", () => {
+  it.each([4, 6, 8])("accepts %i", (n) => expect(validatePinLength(n)).toBeNull());
+  it.each([3, 9, 5.5])("rejects %s", (n) => expect(validatePinLength(n)).toBe("Od 4 do 8 cyfr"));
 });

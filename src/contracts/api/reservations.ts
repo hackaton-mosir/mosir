@@ -6,16 +6,16 @@ export const IDEMPOTENCY_HEADER = "idempotency-key";
 
 const SingleReservationRequest = z.strictObject({
   type: z.literal("single"),
-  facilitySlug: Slug,
+  slug: Slug,
   start: Iso,
   slots: z.int().min(1),
   email: Email,
-  termsAccepted: z.literal(true),
+  consent: z.literal(true),
 });
 
 const RecurringReservationRequest = z.strictObject({
   type: z.literal("recurring"),
-  facilitySlug: Slug,
+  slug: Slug,
   weekdays: z.array(Weekday).min(1).max(7),
   timeFrom: LocalTime,
   slots: z.int().min(1),
@@ -24,7 +24,7 @@ const RecurringReservationRequest = z.strictObject({
   /** Wolne terminy z podglądu, które klient zatwierdził. Inny stan serwera daje `series_changed`. */
   expectedStarts: z.array(Iso).min(1),
   email: Email,
-  termsAccepted: z.literal(true),
+  consent: z.literal(true),
 });
 
 export const CreateReservationRequest = z.discriminatedUnion("type", [

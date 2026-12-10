@@ -1,4 +1,4 @@
-import { randomBytes, randomInt } from "node:crypto";
+import { randomBytes } from "node:crypto";
 
 import { warsawParts } from "../format";
 import { addMinutes } from "../mock/clock";
@@ -7,9 +7,12 @@ import { LISTINGS } from "../mock/listings";
 import { EXPIRED_RESERVATION, HELD_RESERVATION, S1_RESERVATION, S3_RESERVATION } from "../mock/reservations";
 import { findListings } from "../mock/search";
 import { getWeekAvailability, WEEK_START } from "../mock/slots";
+import { generatePin } from "./pin";
 import type { CreateReservationInput, DayAvailability, Listing, PortalError, PortalErrorCode, Quote, Reservation, Result, SearchFilters, SearchResult, Slot } from "./types";
 
 export const PAYMENT_HOLD_MINUTES = 15;
+/** Rezerwacja najpóźniej tyle minut przed startem (plan: booking.lead_time). */
+export const LEAD_MINUTES = 30;
 export const DEMO_WEEK_START = WEEK_START;
 export type Clock = () => number;
 export type PortalStore = Map<string, Reservation>;
@@ -22,8 +25,9 @@ const MESSAGES: Record<PortalErrorCode, string> = {
   too_many_slots: "Wybierz dozwoloną liczbę sąsiednich slotów.",
   not_aligned: "Wybierz godzinę rozpoczęcia z kalendarza.",
   school_time: "Ten termin jest zarezerwowany dla szkoły.",
+  maintenance: "Obiekt jest w tym terminie zamknięty przez operatora.",
   outside_operator_hours: "Obiekt jest w tym terminie zamknięty.",
-  too_soon: "Jest już za późno na rezerwację tego terminu.",
+  too_soon: `Na ten termin jest już za późno. Rezerwacja najpóźniej ${LEAD_MINUTES} min przed startem.`,
   hold_expired: "Czas na płatność minął. Termin wrócił do puli.",
   wrong_status: "Ta rezerwacja nie oczekuje na płatność.",
 };
@@ -89,9 +93,9 @@ export function createPortal({ now = Date.now, store = createPortalStore(now()) 
         const slot = { ...original, priceGrosze: Math.round(original.price * 100) };
         // The mock has a frozen clock. Only temporal states are recomputed here;
         // school, closed and pre-existing taken slots retain their authority.
-        const state = slot.state === "past" ? "free" : slot.state;
-        if (state === "school" || state === "closed") return { ...slot, state };
-        if (Date.parse(slot.start) <= now()) return { ...slot, state: "past" };
+        const state = slot.state === "too_soon" ? "free" : slot.state;
+        if (state === "school" || state === "maintenance" || state === "closed") return { ...slot, state };
+        if (Date.parse(slot.start) < now() + LEAD_MINUTES * 60_000) return { ...slot, state: "too_soon" };
         return { ...slot, state: state === "taken" || bookings.some((r) => overlaps(r, slot)) ? "taken" : "free" };
       }),
     }));
@@ -143,8 +147,9 @@ export function createPortal({ now = Date.now, store = createPortalStore(now()) 
     const selected = day.slots.slice(index, index + slots);
     if (selected.length !== slots || selected.some((s, i) => i > 0 && s.start !== selected[i - 1].end)) return error("outside_operator_hours", "start");
     if (selected.some((s) => s.state === "school")) return error("school_time", "start");
+    if (selected.some((s) => s.state === "maintenance")) return error("maintenance", "start");
     if (selected.some((s) => s.state === "closed")) return error("outside_operator_hours", "start");
-    if (selected.some((s) => s.state === "past")) return error("too_soon", "start");
+    if (selected.some((s) => s.state === "too_soon")) return error("too_soon", "start");
     if (selected.some((s) => s.state === "taken")) return error("slot_taken", "start");
     return { slug, start: iso, end: selected[selected.length - 1].end, slots, priceGrosze: selected.reduce((sum, s) => sum + s.priceGrosze, 0) };
   }
@@ -178,8 +183,9 @@ export function createPortal({ now = Date.now, store = createPortalStore(now()) 
     if (r.status === "expired") return error("hold_expired");
     if (r.status === "confirmed") return r; // Retries keep the same PIN.
     if (r.status !== "held") return error("wrong_status");
+    const pinLength = FACILITIES.find((f) => f.id === r.facilityId)!.pinLength;
     const next: Reservation = paid ? {
-      ...r, status: "confirmed", paymentStatus: "paid", pin: String(randomInt(1000, 10_000)),
+      ...r, status: "confirmed", paymentStatus: "paid", pin: generatePin(pinLength),
       validFrom: addMinutes(r.start, -10), validTo: addMinutes(r.end, 5),
     } : { ...r, paymentStatus: "failed" };
     store.set(token, next);

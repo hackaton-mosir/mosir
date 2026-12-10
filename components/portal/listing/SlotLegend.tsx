@@ -3,7 +3,7 @@ const ITEMS = [
   { label: "Wybrane", className: "bg-primary" },
   { label: "Zajęte", className: "bg-slot-taken" },
   { label: "Szkoła", className: "border border-slot-school/50 bg-slot-school/20" },
-  { label: "Zamknięte", className: "bg-muted" },
+  { label: "Zamknięte lub przerwa", className: "bg-muted" },
   { label: "Za późno", className: "border border-dashed border-border" },
 ] as const;
 

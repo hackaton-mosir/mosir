@@ -29,8 +29,8 @@ Makiety mają własne typy w `lib/mock/types.ts`. API przyjmuje ich kształt tam
 | Zegar demo | `MOCK_NOW = 2026-12-15T17:40` | Reset ustawia **wt 15.12.2026, 17:00**. Pierwszy termin serii o 18:00 mieści się wtedy w `lead_time` 30 min | Nic |
 | Identyfikatory obiektów | `orlik-husarska`, `orlik-krasnicka`, `sala-husarska`, `sala-rury`, `basen-rury`; szkoły `sp-31`, `lo-9` | Te same slugi w seedzie. W URL-ach zawsze slug, a uuid tylko w bazie | Nic |
 | Kwoty | `price: 120` (zł) | API zwraca `amount` w **groszach** (`12000`) | `formatAmount(grosze)` w `lib/format.ts` obok `formatPrice` |
-| PIN | 4 cyfry | **6 cyfr**. Przy limicie 5 prób na 10 minut daje to 1 000 000 kombinacji zamiast 10 000 | `PinDisplay` na 6 cyfr |
-| Stany slotów | `free`, `taken`, `school`, `closed`, `past` | `free`, `taken`, `school`, `maintenance`, `closed`, `too_soon` (zamiast `past`) | Legenda w `SlotLegend` plus `maintenance` („zamknięte: …” z opisem) |
+| PIN | 4 cyfry | **Długość ustawia operator obiektu**: ustawienie `dlugosc_pinu` (typ `number`, 4–8 cyfr, domyślnie 6, `src/contracts/access.ts`). Panel pokazuje liczbę kombinacji. Zmiana dotyczy nowych rezerwacji. W seedzie obiekty SP 31 mają 4 cyfry (jak w makietach), obiekty IX LO 6 | `PinDisplay` przyjmuje dowolną długość; formularz `PinLengthForm` w ustawieniach |
+| Stany slotów | `free`, `taken`, `school`, `closed`, `past` | `free`, `taken`, `school`, `maintenance`, `closed`, `too_soon` (zamiast `past`; obejmuje też 30 min wyprzedzenia). Blokady mają `note` | Zrobione: `SlotGrid` pokazuje opis blokady („wymiana siatek”, „jasełka”) |
 | Dni tygodnia serii | `["wt", "czw"]` | Numery ISO `1–7` (poniedziałek = 1) | Mapowanie etykiet w `SeriesForm` |
 | Rezerwacja | Płaska, jeden termin | `ManageView` z listą `occurrences` | Adapter: rezerwacja jednorazowa to `occurrences[0]` |
 | Kod rezerwacji | `k7Q2-4821` | `shortCode`: 6 znaków base32 ze skrótu id rezerwacji, tylko do wyświetlania | Nic |
@@ -84,7 +84,7 @@ Zamrażamy je w pierwszej godzinie. Później zmiana wymaga ogłoszenia na czaci
 | `type_not_allowed` | 422 | Ten obiekt nie przyjmuje rezerwacji cyklicznych. |
 | `no_price` | 422 | Ten termin nie ma ceny w cenniku. |
 | `invalid_email` | 422 | Wpisz poprawny adres e-mail. |
-| `terms_required` | 422 | Zaakceptuj regulamin. |
+| `consent_required` | 422 | Zaakceptuj regulamin rezerwacji. |
 | `too_many_holds` | 422 | Masz już {n} nieopłacone rezerwacje. Opłać albo poczekaj, aż wygasną. |
 | `amount_mismatch` | 422 | (webhook) |
 | `facility_not_ready` | 422 | Obiekt nie jest gotowy do sprzedaży. (`details`: braki) |
@@ -137,9 +137,9 @@ type SeriesPreviewResponse = {
 
 // POST /api/v1/reservations     nagłówek Idempotency-Key: <uuid>
 type CreateReservationRequest =
-  | { type: 'single'; facilitySlug: string; start: string; slots: number; email: string; termsAccepted: true }
-  | { type: 'recurring'; facilitySlug: string; weekdays: number[]; timeFrom: string; slots: number;
-      dateFrom: string; dateTo: string; expectedStarts: string[]; email: string; termsAccepted: true };
+  | { type: 'single'; slug: string; start: string; slots: number; email: string; consent: true }
+  | { type: 'recurring'; slug: string; weekdays: number[]; timeFrom: string; slots: number;
+      dateFrom: string; dateTo: string; expectedStarts: string[]; email: string; consent: true };
 type CreateReservationResponse = {
   serverNow: string; reservationId: string; shortCode: string; status: 'held';
   holdExpiresAt: string; amount: number;
@@ -187,7 +187,7 @@ Panel:
 ```ts
 // GET /api/v1/panel/facilities/[id]/settings
 type SettingItem = {
-  key: string; type: 'weekly_schedule' | 'date_blocks' | 'date_list' | 'price_table' | 'duration';
+  key: string; type: 'weekly_schedule' | 'date_blocks' | 'date_list' | 'price_table' | 'duration' | 'number';
   label: string; help?: string; owner: 'school' | 'operator'; editable: boolean;
   value: unknown; version: number; limits?: { min?: number; max?: number };
 };
@@ -403,7 +403,7 @@ Tory: **A** rdzeń, kalendarz, rezerwacje · **B** płatności, dostęp, symulat
 | C2 | C | `/`: lista kart z `nextFree` (komponent serwerowy w `<Suspense>`) | T06, C1 | ręcznie | 1 h |
 | C3 | C | `/o/[slug]`: `DayStrip`, `SlotGrid`, zaznaczanie do `max_slots`, odświeżanie co 60 s | C2 | ręcznie | 1,5 h |
 | C4 | C | `/o/[slug]/rezerwuj`: e-mail, regulamin, `Idempotency-Key`, obsługa `slot_taken` | C3 | ręcznie | 1 h |
-| C5 | C | `/r/[token]`: `held` z licznikiem, `confirmed` z biletem (PIN 6 cyfr, okna, ścieżka), `expired` z propozycjami | C4 | ręcznie, potem E2E | 1,5 h |
+| C5 | C | `/r/[token]`: `held` z licznikiem, `confirmed` z biletem (PIN o długości z ustawień obiektu, okna, ścieżka), `expired` z propozycjami | C4 | ręcznie, potem E2E | 1,5 h |
 | D1 | D | Ładowarka planu: YAML, scalenie z szablonem, zod ze składanych sekcji, linie błędów, walidacja semantyczna | T05 | U-L1–U-L6 | 2 h |
 | D2 | D | Typy ustawień, zapis z `expectedVersion`, `owner`, nadawanie `id` blokadom | D1 | U-L7, I-U1 | 1 h |
 | D3 | D | Plany YAML 5 obiektów (2 szablony), seed struktury: szkoły, użytkownicy, obiekty, zasoby, urządzenia, ustawienia | D1, D2 | ręcznie | 1,5 h |
@@ -468,7 +468,7 @@ Nazwy plików: `*.test.ts` obok kodu (unit), `tests/integration/*.int.test.ts` (
 | U-R1 | booking | Seria wt i czw 15.12–28.01 ma 14 terminów |
 | U-R2 | booking | Seria przez 28.03.2027 ma start 18:00 lokalnie przed i po zmianie czasu |
 | U-R3 | booking | Maszyna stanów odrzuca `expired → confirmed` i `cancelled → active` |
-| U-A1 | access | PIN deterministyczny dla tego samego grantu i wersji, 6 cyfr |
+| U-A1 | access | PIN deterministyczny dla tego samego grantu i wersji, długość z `dlugosc_pinu` (4, 6 i 8 cyfr) |
 | U-A2 | access | `123456` i `111111` zwiększają `pin_version` |
 | U-A3 | access | Okno grantu to `[start − 10 min, end + 5 min]` |
 | U-A4 | access | Zmiana `key_version` zmienia PIN tylko dla nowych grantów |

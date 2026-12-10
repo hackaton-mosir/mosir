@@ -1,4 +1,5 @@
 /** Public portal contracts. Dates are UTC ISO strings; monetary API fields use grosze. */
+import type { ErrorCode } from "@/src/contracts/errors";
 import type { Facility, School, Slot as MockSlot } from "../mock/types";
 
 export type { Discipline, Facility, FacilityType, School, SlotState } from "../mock/types";
@@ -75,10 +76,13 @@ export interface Reservation extends Quote {
   readonly paymentStatus: "pending" | "paid" | "failed" | "expired" | "refunded";
 }
 
-export type PortalErrorCode =
+/** Podzbiór kodów z src/contracts/errors.ts: portal i API mówią tym samym językiem. */
+export type PortalErrorCode = Extract<
+  ErrorCode,
   | "not_found" | "slot_taken" | "invalid_email" | "consent_required"
-  | "too_many_slots" | "not_aligned" | "school_time" | "outside_operator_hours"
-  | "too_soon" | "hold_expired" | "wrong_status";
+  | "too_many_slots" | "not_aligned" | "school_time" | "maintenance" | "outside_operator_hours"
+  | "too_soon" | "hold_expired" | "wrong_status"
+>;
 
 export interface PortalError {
   readonly error: PortalErrorCode;
