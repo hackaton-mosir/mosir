@@ -5,10 +5,10 @@ const moduleGraph = {
   settings: [],
   plans: ["settings"],
   booking: ["pricing", "calendar", "settings", "plans"],
-  payments: [],
-  access: [],
-  notify: ["booking", "payments", "access"],
-  dispatch: ["booking", "access"],
+  payments: ["plans"],
+  access: ["plans"],
+  notify: ["booking", "payments", "access", "plans"],
+  dispatch: ["booking", "access", "plans"],
 };
 
 module.exports = {
