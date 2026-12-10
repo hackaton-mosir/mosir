@@ -317,8 +317,18 @@
 .facility-marker-host:has([data-selected]) { z-index: 3; }
 .facility-marker-host:hover { z-index: 2; }
 .facility-marker:focus-visible .facility-marker-body > span:first-child {
-  outline: 2px solid var(--ring);
-  outline-offset: 3px;
+  background-color: #1d4ed8;
+  color: white;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.facility-marker:focus-visible .facility-marker-body > span:last-child {
+  background-color: #1d4ed8;
+}
+@media (forced-colors: active) {
+  .facility-marker:focus-visible .facility-marker-body > span:first-child {
+    outline: 2px solid Highlight;
+  }
 }
 .facility-map .maplibregl-ctrl-top-right { top: 7.25rem; }
 .facility-map .maplibregl-ctrl-bottom-right { bottom: 9.75rem; }

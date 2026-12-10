@@ -20,8 +20,8 @@ export function MapListingCard({ listing, active, distance, onFocus }: MapListin
   const next = listing.nextFree[0];
   return (
     <article onFocusCapture={onFocus} data-active={active || undefined}
-      className={cn("map-card flex overflow-hidden rounded-2xl bg-background shadow-[0_12px_32px_-14px_oklch(0_0_0/0.45)] ring-2 transition-[box-shadow] duration-200",
-        active ? "ring-primary" : "ring-transparent")}>
+      className={cn("map-card flex overflow-hidden rounded-2xl shadow-[0_12px_32px_-14px_oklch(0_0_0/0.45)] transition-colors duration-200",
+        active ? "bg-secondary" : "bg-background")}>
       <Link href={`/o/${listing.slug}`} className="w-24 shrink-0 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring" tabIndex={-1} aria-hidden>
         <FacilityPhoto facility={facility} width={96} height={128} className="h-full" />
       </Link>

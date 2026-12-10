@@ -86,17 +86,17 @@ export function MapExplorer({ listings, filterLinks, listHref, summary, compact 
   const typeOf = (place: Place) => listings.find((l) => l.slug === place.slugs[0])?.facility.type ?? "orlik";
   const renderMarker = (place: Place, selected: boolean) => compact ? (
     <span className="facility-marker-body flex flex-col items-center">
-      <span className="relative flex size-8 items-center justify-center rounded-full border-2 border-background bg-primary text-primary-foreground shadow-[0_4px_10px_-4px_oklch(0_0_0/0.5)]">
+      <span className="relative flex size-8 items-center justify-center rounded-full bg-primary text-primary-foreground">
         <FacilityTypeIcon type={typeOf(place)} className="size-4" />
         {place.freeToday && <span className="absolute -top-0.5 -right-0.5 size-3 rounded-full border-2 border-background bg-slot-free" />}
       </span>
-      <span className="-mt-1 size-2.5 rotate-45 rounded-[1px] border-r-2 border-b-2 border-background bg-primary" aria-hidden />
+      <span className="-mt-1 size-2.5 rotate-45 rounded-[1px] bg-primary" aria-hidden />
     </span>
   ) : (
     <span className="facility-marker-body flex flex-col items-center">
       <span className={cn(
-        "relative flex h-10 items-center gap-1.5 rounded-full border-2 pr-3 pl-1.5 text-sm font-bold whitespace-nowrap shadow-[0_6px_16px_-6px_oklch(0_0_0/0.45)] transition-colors",
-        selected ? "border-primary bg-primary text-primary-foreground" : "border-background bg-background text-foreground group-hover:border-foreground",
+        "relative flex h-10 items-center gap-1.5 rounded-full pr-3 pl-1.5 text-sm font-bold whitespace-nowrap transition-colors",
+        selected ? "bg-primary text-primary-foreground" : "bg-background text-foreground group-hover:bg-secondary",
       )}>
         <span className={cn("flex size-7 items-center justify-center rounded-full", selected ? "bg-primary-foreground/15" : "bg-secondary")}>
           <FacilityTypeIcon type={typeOf(place)} className="size-4" />
@@ -105,7 +105,7 @@ export function MapExplorer({ listings, filterLinks, listHref, summary, compact 
         {place.slugs.length > 1 && <span className={cn("rounded-full px-1.5 text-xs", selected ? "bg-primary-foreground text-primary" : "bg-foreground text-background")}>{place.slugs.length}</span>}
         {place.freeToday && <span className="absolute -top-1 -right-1 size-3.5 rounded-full border-2 border-background bg-slot-free" title="Wolne dziś" />}
       </span>
-      <span className={cn("-mt-1 size-3 rotate-45 rounded-[2px] border-r-2 border-b-2", selected ? "border-primary bg-primary" : "border-background bg-background")} aria-hidden />
+      <span className={cn("-mt-1 size-3 rotate-45 rounded-[2px]", selected ? "bg-primary" : "bg-background group-hover:bg-secondary")} aria-hidden />
     </span>
   );
 

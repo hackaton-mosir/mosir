@@ -77,7 +77,7 @@ export function FacilityMap({ places, selectedKey, user, renderMarker, onSelect,
           setStatus("ready");
         });
         // Tile hiccups are tolerated; only a style that never loads is fatal (shown in the UI).
-        map.on("error", () => { if (!map?.isStyleLoaded() && !cancelled) setStatus("failed"); });
+        map.on("error", () => { if (!map?.isStyleLoaded() && !cancelled) setStatus((current) => current === "ready" ? current : "failed"); });
         mapRef.current = map;
       } catch {
         // No WebGL or blocked chunk: the rail below still lists every facility.
