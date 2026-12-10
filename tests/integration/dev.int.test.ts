@@ -57,7 +57,10 @@ it("reset clears old records and returns Tuesday 17:00 Warsaw in under three sec
   expect(response.status).toBe(200);
   expect(ResetResponseSchema.parse(await response.json()).now).toBe(DEMO_NOW);
   expect(wallNowMs() - start).toBeLessThan(3000);
-  expect(await db.select().from(devMailbox)).toHaveLength(0);
+  const seededMail = await db.select().from(devMailbox);
+  expect(seededMail).toHaveLength(6);
+  expect(seededMail.every((mail) => mail.to.endsWith("@example.com"))).toBe(true);
+  expect(seededMail.some((mail) => mail.subject === "old")).toBe(false);
   expect((await now(db)).getTime() - new Date(DEMO_NOW).getTime()).toBeLessThan(1000);
 });
 it("state lists pending job metadata and live holds without tokens, email, payloads or PINs", async () => {
