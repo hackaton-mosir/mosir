@@ -25,12 +25,17 @@ function install(definition: ModuleRegistration): () => void {
   return () => { for (const dispose of disposers.reverse()) dispose(); };
 }
 
-/** Registration order is handler order for events handled by several modules. */
+/**
+ * Registration order is handler order for events handled by several modules.
+ * Registering a module name again replaces its handlers: `next dev` re-evaluates a changed
+ * module and composition.ts while this registry survives, so a duplicate name means a reload.
+ */
 export function registerModule(definition: ModuleRegistration): () => void {
   const existing = modules.get(definition.name);
   if (existing) {
     if (existing.definition === definition) return () => {};
-    throw new Error(`Module already registered: ${definition.name}`);
+    existing.dispose?.();
+    modules.delete(definition.name);
   }
   const record = { definition, dispose: installed ? install(definition) : undefined };
   modules.set(definition.name, record);
