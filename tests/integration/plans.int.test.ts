@@ -1,0 +1,24 @@
+import { expect, test } from "vitest";
+import { eq } from "drizzle-orm";
+import { setupTestDb } from "./helpers/db";
+import { seedDemoStructure } from "./helpers/demo";
+import { withCtx } from "@/src/core/ctx";
+import { getFacilityBySlug, publishPlan } from "@/src/modules/plans";
+import { accessPoint, device, planVersion, resource, settingValue } from "@/src/db/schema";
+const db = setupTestDb();
+test("publishes demo structures with canonical slugs, defaults and stable identities", async () => {
+  await seedDemoStructure(db);
+  const record = (await getFacilityBySlug(db, "sala-husarska"))!;
+  expect(record.model.type).toBe("sala");
+  const resources = await db.select().from(resource).where(eq(resource.facilityId, record.id));
+  const devices = await db.select().from(device).where(eq(device.facilityId, record.id));
+  const points = await db.select().from(accessPoint).where(eq(accessPoint.facilityId, record.id));
+  const settings = await db.select().from(settingValue).where(eq(settingValue.facilityId, record.id));
+  expect(settings).toHaveLength(Object.keys(record.model.settings).length);
+  expect(settings.every((row) => row.version === 1)).toBe(true);
+  await withCtx({ db, now: new Date("2026-12-15T16:00:00Z") }, (ctx) => publishPlan(ctx, { schoolId: record.schoolId, facilityId: record.id, model: record.model, yaml: "republished" }));
+  expect((await db.select().from(resource).where(eq(resource.facilityId, record.id))).map((r) => r.id)).toEqual(resources.map((r) => r.id));
+  expect((await db.select().from(device).where(eq(device.facilityId, record.id))).map((r) => r.id)).toEqual(devices.map((r) => r.id));
+  expect((await db.select().from(accessPoint).where(eq(accessPoint.facilityId, record.id))).map((r) => r.id)).toEqual(points.map((r) => r.id));
+  expect((await db.select().from(planVersion).where(eq(planVersion.facilityId, record.id))).map((r) => r.status).sort()).toEqual(["archived", "published"]);
+});

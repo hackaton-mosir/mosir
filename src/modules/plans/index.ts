@@ -5,3 +5,5 @@ export type { FacilityModel, LoadPlanOptions, LoadPlanResult, PlanError, PlanErr
 export { loadDemoPlans, DemoPlanError } from "./demo";
 export { getFacilityById, getFacilityBySlug, listFacilities } from "./repo";
 export type { FacilityRecord } from "./repo";
+export { publishPlan } from "./publish";
+export type { PublishPlanInput } from "./publish";
