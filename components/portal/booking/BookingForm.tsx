@@ -19,7 +19,7 @@ import type { Listing, PortalError, Quote } from "@/lib/portal/types";
 import { BookingSummaryCard } from "./BookingSummaryCard";
 import { BookingUnavailable } from "./BookingUnavailable";
 
-export function BookingForm({ listing, quote }: { readonly listing: Listing; readonly quote: Quote }) {
+export function BookingForm({ listing, quote, idempotencyKey }: { readonly listing: Listing; readonly quote: Quote; readonly idempotencyKey: string }) {
   const router = useRouter();
   const id = useId();
   const formRef = useRef<HTMLFormElement>(null);
@@ -47,12 +47,12 @@ export function BookingForm({ listing, quote }: { readonly listing: Listing; rea
     setNetworkError("");
     startTransition(async () => {
       try {
-        const result = await createReservationAction({ slug: listing.slug, start: quote.start, slots: quote.slots, email, consent });
+        const result = await createReservationAction({ slug: listing.slug, start: quote.start, slots: quote.slots, email, consent, idempotencyKey });
         if ("error" in result) {
           setError(result);
           if (result.error === "slot_taken") router.refresh();
         } else {
-          router.push(`/bramka/${encodeURIComponent(result.token)}`);
+          router.push(result.paymentUrl);
         }
       } catch {
         setNetworkError("Nie udało się połączyć. Spróbuj ponownie — zachowaliśmy wpisane dane.");
@@ -64,7 +64,7 @@ export function BookingForm({ listing, quote }: { readonly listing: Listing; rea
 
   return (
     <PortalShell header={<AppBar title="Podsumowanie" backHref={listingHref} />} footer={
-      <StickyCta className={emailFocused ? "static" : undefined} hint="Termin trzymamy 15 minut od przejścia do płatności.">
+      <StickyCta className={emailFocused ? "static" : undefined} hint={`Termin trzymamy ${listing.holdMinutes} minut od przejścia do płatności.`}>
         <Button type="submit" form={`${id}-form`} disabled={pending} className={CTA_CLASS}>
           {pending ? "Rezerwujemy…" : `Rezerwuj i zapłać · ${formatPrice(quote.priceGrosze / 100)}`}
         </Button>
@@ -72,6 +72,7 @@ export function BookingForm({ listing, quote }: { readonly listing: Listing; rea
     }>
       <BookingSummaryCard listing={listing} quote={quote} />
       <form ref={formRef} id={`${id}-form`} noValidate onSubmit={submit} aria-label="Dane do rezerwacji" aria-busy={pending} className="flex flex-col gap-5">
+        <input type="hidden" name="idempotencyKey" value={idempotencyKey} />
         {(networkError || (error && !emailError && !consentError)) && (
           <div role="alert" className="rounded-xl border border-state-conflict/40 bg-state-conflict/10 p-4 text-sm">
             <p>{networkError || error?.message}</p>

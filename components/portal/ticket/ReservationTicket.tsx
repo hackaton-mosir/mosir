@@ -22,7 +22,7 @@ export function ReservationTicket({ reservation: r, listing }: { readonly reserv
           <div role="img" aria-label={`PIN: ${r.pin.split("").join(" ")}`} className="grid w-full gap-1.5" style={{ gridTemplateColumns: `repeat(${r.pin.length}, minmax(0, 1fr))`, maxWidth: r.pin.length * 60 + (r.pin.length - 1) * 6 }}>
             {r.pin.split("").map((digit, index) => <span key={index} aria-hidden className="flex h-18 min-w-0 items-center justify-center rounded-xl border-2 border-primary bg-background font-mono text-4xl font-bold">{digit}</span>)}
           </div>
-          <span className="text-center text-sm font-medium">Działa {formatTimeRange(r.validFrom, r.validTo)}</span>
+          {r.windows.length === 1 ? <span className="text-center text-sm font-medium">Działa {formatTimeRange(r.validFrom, r.validTo)}</span> : <div className="flex flex-col gap-2 text-sm"><p className="font-semibold">PIN działa tylko w tych oknach:</p>{r.windows.map(w => <p key={w.from}>{formatDateRange(w.from, w.to)}</p>)}</div>}
         </div>
       </div>
       <p className="flex justify-between gap-3 px-4 pb-4 text-sm"><span className="text-muted-foreground">Zapłacono</span><strong>{formatPrice(r.priceGrosze / 100)}</strong></p>

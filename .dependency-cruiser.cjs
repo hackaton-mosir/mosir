@@ -35,8 +35,13 @@ module.exports = {
     },
     {
       name: "browser-code-cannot-import-server", severity: "error",
-      from: { path: "^(components|lib)/" },
+      from: { path: "^(components|lib)/", pathNot: "^lib/portal/(index|actions)\\.ts$" },
       to: { path: "^src/", pathNot: "^src/contracts/" },
+    },
+    {
+      name: "portal-server-entrypoints-only-use-portal-adapter", severity: "error",
+      from: { path: "^lib/portal/(index|actions)\\.ts$" },
+      to: { path: "^src/", pathNot: "^(src/contracts/|src/server/portal\\.ts$)" },
     },
     {
       name: "routes-use-module-public-api", severity: "error",

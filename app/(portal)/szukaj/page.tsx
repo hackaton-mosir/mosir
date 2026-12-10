@@ -10,7 +10,7 @@ import { SearchToolbar } from "@/components/portal/search/SearchToolbar";
 import { readSearchFilters, searchSummary } from "@/components/portal/search/query";
 import { CTA_SECONDARY_CLASS } from "@/components/portal/ui";
 import { formatDateRange, formatPrice } from "@/lib/format";
-import { DEMO_WEEK_START, searchListings } from "@/lib/portal";
+import { searchListings } from "@/lib/portal";
 import type { Listing } from "@/lib/portal/types";
 import SearchLoading from "./loading";
 
@@ -20,7 +20,7 @@ export default function SearchPage(props: PageProps<"/szukaj">) {
 
 async function SearchContent({ searchParams }: PageProps<"/szukaj">) {
   const filters = readSearchFilters(await searchParams);
-  const { listings, total } = await searchListings(filters);
+  const { listings, total, today } = await searchListings(filters);
   const alternative = total === 0 ? (await searchListings({ sort: "earliest" })).listings[0] : undefined;
   const summary = searchSummary(filters);
   return (
@@ -30,7 +30,7 @@ async function SearchContent({ searchParams }: PageProps<"/szukaj">) {
         <p className="flex min-h-12 items-center gap-2 rounded-xl bg-secondary px-4 py-3 text-sm font-medium wrap-anywhere">
           <CalendarClock className="size-5 shrink-0" aria-hidden /> {summary}
         </p>
-        <SearchToolbar filters={filters} weekStart={DEMO_WEEK_START} />
+        <SearchToolbar filters={filters} weekStart={today} />
         <p className="text-sm text-muted-foreground" aria-live="polite"><strong className="text-foreground">{total}</strong> · wyniki z wolnym terminem</p>
       </div>
       {listings.length > 0 ? (

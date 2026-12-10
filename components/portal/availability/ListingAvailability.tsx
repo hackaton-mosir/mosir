@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { startTransition, useEffect, useState, type ReactNode } from "react";
 
+import { SeriesBooking } from "@/components/portal/booking/SeriesBooking";
 import { AppBar } from "@/components/portal/app-bar/AppBar";
 import { DayStrip } from "@/components/portal/day-strip/DayStrip";
 import { SlotLegend } from "@/components/portal/listing/SlotLegend";
@@ -21,10 +22,12 @@ interface Props {
   readonly days: readonly DayAvailability[];
   readonly introduction: ReactNode;
   readonly children: ReactNode;
+  readonly idempotencyKey: string;
 }
 
-export function ListingAvailability({ listing, days, introduction, children }: Props) {
+export function ListingAvailability({ listing, days, introduction, children, idempotencyKey }: Props) {
   const router = useRouter();
+  const [mode, setMode] = useState<"single" | "recurring">("single");
   const [date, setDate] = useState(days[0]?.date ?? "");
   const [selected, setSelected] = useState<readonly string[]>([]);
   const day = days.find((item) => item.date === date) ?? days[0];
@@ -52,16 +55,20 @@ export function ListingAvailability({ listing, days, introduction, children }: P
 
   return (
     <PortalShell header={<AppBar title="Obiekt" backHref="/szukaj" />} footer={
-      <StickyCta hint={<span aria-live="polite">{chosen.length ? formatDateRange(chosen[0].start, chosen[chosen.length - 1].end) : "Zaznacz godzinę, możesz dobrać sąsiednią"}</span>}>
+      mode === "single" ? <StickyCta hint={<span aria-live="polite">{chosen.length ? formatDateRange(chosen[0].start, chosen[chosen.length - 1].end) : "Zaznacz godzinę, możesz dobrać sąsiednią"}</span>}>
         {chosen.length ? (
           <Button asChild className={CTA_CLASS}>
             <Link prefetch={false} href={`/o/${encodeURIComponent(listing.slug)}/rezerwuj?${new URLSearchParams({ start: chosen[0].start, slots: String(chosen.length) })}`}>Rezerwuj · {formatPrice(total)}</Link>
           </Button>
         ) : <Button disabled className={CTA_CLASS}>Rezerwuj</Button>}
-      </StickyCta>
+      </StickyCta> : undefined
     }>
       {introduction}
-      <section aria-labelledby="dostepnosc" className="flex min-w-0 flex-col gap-3">
+      {listing.bookingTypes.includes("recurring") && <div role="group" aria-label="Rodzaj rezerwacji" className="flex gap-2">
+        <Button type="button" variant={mode === "single" ? "default" : "outline"} aria-pressed={mode === "single"} onClick={() => setMode("single")} className="min-h-12 flex-1">Jeden termin</Button>
+        <Button type="button" variant={mode === "recurring" ? "default" : "outline"} aria-pressed={mode === "recurring"} onClick={() => setMode("recurring")} className="min-h-12 flex-1">Co tydzień</Button>
+      </div>}
+      {mode === "recurring" ? <SeriesBooking listing={listing} idempotencyKey={idempotencyKey} /> : <section aria-labelledby="dostepnosc" className="flex min-w-0 flex-col gap-3">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <h2 id="dostepnosc" className="mk-heading text-xl">Wybierz termin</h2>
           <span className="text-sm text-muted-foreground">maks. {facility.maxSlots * facility.slotMinutes} min</span>
@@ -76,7 +83,7 @@ export function ListingAvailability({ listing, days, introduction, children }: P
           {selected.length > 0 && chosen.length === 0 && <p role="status" className="text-sm text-state-conflict">Wybrany termin nie jest już dostępny. Wybierz ponownie wolną godzinę.</p>}
           <SlotLegend />
         </> : <p>Nie ma jeszcze dostępnych terminów dla tego obiektu.</p>}
-      </section>
+      </section>}
       {children}
     </PortalShell>
   );

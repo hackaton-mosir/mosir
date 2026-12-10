@@ -29,7 +29,7 @@ export function ListingCard({ listing, href = `/o/${listing.slug}`, className }:
           <p className="text-sm text-muted-foreground">{school.name}</p>
           <p className="flex flex-wrap items-center gap-1 text-sm">
             <MapPin className="size-4 text-muted-foreground" aria-hidden />
-            {formatDistance(facility.distanceKm)} · <span className="font-semibold">od {formatPrice(hourlyPrice)}/h</span>
+            {facility.distanceKm > 0 ? `${formatDistance(facility.distanceKm)} · ` : `${facility.district} · `} <span className="font-semibold">od {formatPrice(hourlyPrice)}/h</span>
           </p>
         </div>
       </Link>

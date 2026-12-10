@@ -1,42 +1,25 @@
 "use server";
-
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { createReservation, payReservation, rejectPayment } from "./index";
+import * as portal from "@/src/server/portal";
+import type { SeriesPreviewRequest } from "@/src/contracts/api/facilities";
 import type { CreateReservationInput } from "./types";
-
-/** Return typed errors to useActionState/client forms without losing entered values. */
 export async function createReservationAction(input: CreateReservationInput) {
-  const result = await createReservation(input);
-  if (!("error" in result)) {
-    revalidatePath(`/o/${input.slug}`);
-    revalidatePath("/szukaj");
-    revalidatePath("/");
-  }
+  const result = await portal.createReservation(input);
+  if (!("error" in result)) { revalidatePath(`/o/${input.slug}`); revalidatePath("/szukaj"); revalidatePath("/"); }
   return result;
 }
-
-export async function payReservationAction(token: string) {
-  const result = await payReservation(token);
-  revalidatePath(`/r/${token}`);
-  revalidatePath(`/bramka/${token}`);
-  return result;
-}
-
-export async function rejectPaymentAction(token: string) {
-  const result = await rejectPayment(token);
-  revalidatePath(`/r/${token}`);
-  revalidatePath(`/bramka/${token}`);
-  return result;
-}
-
-/** Convenience adapters for native server-rendered gateway <form action={...}>. */
+export async function previewSeriesAction(slug: string, request: SeriesPreviewRequest) { return portal.previewSeries(slug, request); }
 export async function payAndReturnAction(token: string) {
-  await payReservationAction(token);
-  redirect(`/r/${encodeURIComponent(token)}`);
+  const result = await portal.payReservation(token);
+  redirect("error" in result ? `/r/${token}?error=${result.error}` : result.paymentUrl);
 }
-
-export async function rejectAndReturnAction(token: string) {
-  await rejectPaymentAction(token);
-  redirect(`/r/${encodeURIComponent(token)}`);
+export async function manageReservationAction(token: string, data: FormData) {
+  const action = data.get("operation");
+  const id = String(data.get("occurrenceId") ?? "");
+  const result = action === "cancel" ? await portal.cancelReservation(token)
+    : action === "rebook" ? await portal.rebookReservation(token, id, String(data.get("start") ?? ""))
+    : action === "refund" ? await portal.refundReservationOccurrence(token, id) : { error: "validation_failed" };
+  revalidatePath(`/r/${token}`); revalidatePath("/szukaj");
+  redirect(`/r/${token}${"error" in result ? `?error=${result.error}` : ""}`);
 }
