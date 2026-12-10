@@ -16,7 +16,7 @@ export interface ListingCardProps {
 
 export function ListingCard({ listing, href = `/o/${listing.slug}`, className }: ListingCardProps) {
   const { facility, school } = listing;
-  const unit = facility.slotMinutes === 60 ? "/h" : ` / ${facility.slotMinutes} min`;
+  const hourlyPrice = listing.priceFromGrosze / 100 * 60 / facility.slotMinutes;
   return (
     <Card className={cn("mk-surface gap-0 overflow-hidden p-0", className)}>
       <Link href={href} className="group block rounded-[var(--radius)] focus-visible:outline-2 focus-visible:outline-ring">
@@ -29,7 +29,7 @@ export function ListingCard({ listing, href = `/o/${listing.slug}`, className }:
           <p className="text-sm text-muted-foreground">{school.name}</p>
           <p className="flex flex-wrap items-center gap-1 text-sm">
             <MapPin className="size-4 text-muted-foreground" aria-hidden />
-            {formatDistance(facility.distanceKm)} · <span className="font-semibold">od {formatPrice(listing.priceFromGrosze / 100)}{unit}</span>
+            {formatDistance(facility.distanceKm)} · <span className="font-semibold">od {formatPrice(hourlyPrice)}/h</span>
           </p>
         </div>
       </Link>
