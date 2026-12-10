@@ -12,6 +12,7 @@ import { hold } from "@/src/modules/booking";
 import { ensureSimDevices, simDevices, simSetBattery, simSetConnectivity } from "@/src/modules/access";
 import { createMockProvider, createPaymentSession, gatewayPay, processWebhook } from "@/src/modules/payments";
 import { demoId, demoNow, seedDemoStructure } from "./structure";
+import { seedNovemberHistory } from "./history";
 
 // Times are Warsaw local times; ISO instants below are UTC (one hour earlier).
 export const demoBookings = [
@@ -30,7 +31,12 @@ export async function runSeed(database: Db = db): Promise<void> {
   const [existing] = await database.select({ total: count() }).from(school);
   if (existing.total) {
     const [seeded] = await database.select({ total: count() }).from(reservation).where(inArray(reservation.idempotencyKey, seedKeys));
-    if (seeded.total === demoBookings.length) return; // docker compose up on an existing demo volume
+    if (seeded.total === demoBookings.length) {
+      const [history] = await database.select({ total: count() }).from(reservation)
+        .where(inArray(reservation.idempotencyKey, [`s9-history:${demoId(5000)}`]));
+      if (!history.total) await seedNovemberHistory(database);
+      return; // docker compose up on an existing demo volume
+    }
     throw new Error("Demo database is partially populated; run npm run db:reset (DEV_MODULES=1).");
   }
   // The payment adapter reads the database clock, so establish it before the first hold.
@@ -39,6 +45,7 @@ export async function runSeed(database: Db = db): Promise<void> {
   await database.transaction(async (tx) => {
     for (const id of Object.values(structure.facilities)) await ensureSimDevices(tx, id);
   });
+  await seedNovemberHistory(database);
   const provider = createMockProvider(database);
   for (const [i, input] of demoBookings.entries()) {
     const held = await withCtx({ db: database, now: demoNow }, (ctx) => hold(ctx, {

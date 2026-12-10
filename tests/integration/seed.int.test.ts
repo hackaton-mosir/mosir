@@ -1,5 +1,5 @@
 import { beforeEach, expect, test } from "vitest";
-import { eq } from "drizzle-orm";
+import { and, eq, gte } from "drizzle-orm";
 import { withCtx } from "@/src/core/ctx";
 import { now } from "@/src/core/clock";
 import { runSeed, demoBookings } from "@/src/db/seed";
@@ -20,7 +20,7 @@ test("seed on an empty database builds five pilot facilities and six paid ticket
   expect(await db.select().from(facility)).toHaveLength(5);
   expect(await db.select().from(planVersion).where(eq(planVersion.status, "published"))).toHaveLength(5);
   expect(await db.select().from(reservation).where(eq(reservation.status, "confirmed"))).toHaveLength(demoBookings.length);
-  expect(await db.select().from(payment).where(eq(payment.status, "paid"))).toHaveLength(demoBookings.length);
+  expect(await db.select().from(payment).where(and(eq(payment.status, "paid"), gte(payment.paidAt, demoNow)))).toHaveLength(demoBookings.length);
   expect(await db.select().from(accessGrant).where(eq(accessGrant.status, "active"))).toHaveLength(demoBookings.length);
   expect(await db.select().from(credentialAssignment).where(eq(credentialAssignment.status, "installed"))).toHaveLength(13);
   expect(await db.select().from(simCode)).toHaveLength(13);
@@ -76,10 +76,12 @@ test("truncate then seed preserves public IDs; repeating a completed seed does n
     users: await db.select({ id: staffUser.id, name: staffUser.name }).from(staffUser).orderBy(staffUser.id),
   });
   const before = await identities();
+  const bookingCount = (await db.select().from(reservation)).length;
+  const occurrenceCount = (await db.select().from(occurrence)).length;
   await truncateAll(db);
   await runSeed(db);
   expect(await identities()).toEqual(before);
   await runSeed(db);
-  expect(await db.select().from(reservation)).toHaveLength(demoBookings.length);
-  expect(await db.select().from(occurrence)).toHaveLength(demoBookings.length);
+  expect(await db.select().from(reservation)).toHaveLength(bookingCount);
+  expect(await db.select().from(occurrence)).toHaveLength(occurrenceCount);
 });
