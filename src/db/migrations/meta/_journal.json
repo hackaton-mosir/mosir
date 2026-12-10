@@ -59,6 +59,13 @@
       "breakpoints": true
     },
     {
+      "idx": 8,
+      "version": "7",
+      "when": 1796945598438,
+      "tag": "0008_staff_auth",
+      "breakpoints": true
+    },
+    {
       "idx": 9,
       "version": "7",
       "when": 1796945603995,

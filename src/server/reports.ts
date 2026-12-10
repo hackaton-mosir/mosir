@@ -1,14 +1,13 @@
 import type { Ctx } from "@/src/core/ctx";
-import { DomainError } from "@/src/core/errors";
 import type { MonthlyReport } from "@/src/contracts/api/panel";
 import { monthlyReport } from "@/src/modules/reports";
 import { staffActor } from "./panel";
 import type { Session } from "./session";
+import { facilityScope } from "./authz";
 
 export async function panelReport(ctx: Ctx, month: string, session: Session | null) {
   const actor = staffActor(session);
-  if (actor.role === "school_admin" && !actor.schoolId) throw new DomainError("forbidden");
-  return monthlyReport(ctx.tx, month, actor.role === "school_admin" ? { schoolId: actor.schoolId! } : {});
+  return monthlyReport(ctx.tx, month, facilityScope(actor));
 }
 
 /** Semicolon separated UTF-8 for Polish spreadsheets. Neutralise formulas in text cells. */

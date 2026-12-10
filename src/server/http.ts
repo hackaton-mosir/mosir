@@ -6,9 +6,10 @@ import { DomainError, mapPgError } from "@/src/core/errors";
 import { newId } from "@/src/core/ids";
 import { logger } from "@/src/core/logger";
 import { ERROR_STATUS, formatErrorMessage } from "@/src/contracts/errors";
-import { readSession, requireStaff, type Session } from "./session";
+import { readSession, requireStaff, resolveStaffSession, type Session } from "./session";
+import { can, type Permission } from "./authz";
 
-export type Auth = "public" | "manage-token" | "staff" | "operator" | "dev";
+export type Auth = "public" | "manage-token" | "staff" | "operator" | "dev" | { permission: Permission };
 export type RouteParams = Record<string, string>;
 export type RequestEnv<Q = unknown> = {
   request: Request; req: Request; params: RouteParams; query: Q;
@@ -48,7 +49,7 @@ function correlation(req: Request): string {
 }
 export async function withRequestCtx<T>(req: Request, fn: (ctx: Ctx) => Promise<T>): Promise<T> {
   bootstrap();
-  const session = readSession(req);
+  const session = readSession(req) ? await requireStaff(req) : null;
   return withCtx({ actor: session ? { kind: "staff", id: session.userId } : { kind: "customer" }, correlationId: correlation(req) }, fn);
 }
 function validate<T>(schema: z.ZodType<T>, value: unknown): T {
@@ -69,12 +70,14 @@ export function route<B = undefined, Q = undefined, T extends boolean = true, R 
     try {
       if (options.auth === "dev" && process.env.DEV_MODULES !== "1") throw new DomainError("not_found");
       bootstrap();
-      const session = options.auth === "operator" ? requireStaff(req, ["operator"])
-        : options.auth === "staff" ? requireStaff(req) : readSession(req);
+      const session = options.auth === "operator" ? await requireStaff(req, ["operator"])
+        : options.auth === "staff" || typeof options.auth === "object" ? await requireStaff(req)
+          : await resolveStaffSession(readSession(req));
+      if (typeof options.auth === "object" && session && !can({ id: session.userId, ...session }, options.auth.permission)) throw new DomainError("forbidden");
       // SameSite cookies plus an origin check protect cookie-authenticated mutations.
       if (session && !["GET", "HEAD", "OPTIONS"].includes(req.method)) {
         const origin = req.headers.get("origin");
-        if (origin && origin !== new URL(req.url).origin) throw new DomainError("forbidden");
+        if ((!origin && process.env.NODE_ENV !== "test") || (origin && origin !== new URL(req.url).origin)) throw new DomainError("forbidden");
       }
       rateLimit(`${new URL(req.url).pathname}:${clientIp(req)}`, 120, 60_000);
       const pathParams = await next?.params ?? {};

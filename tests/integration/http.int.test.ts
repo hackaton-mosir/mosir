@@ -3,13 +3,14 @@ import { z } from "zod";
 import { route, withRequestCtx } from "@/src/server/http";
 import { encodeSession } from "@/src/server/session";
 import { DomainError } from "@/src/core/errors";
-import { eventLog } from "@/src/db/schema/core";
+import { eventLog, staffUser } from "@/src/db/schema/core";
 import { setupTestDb, truncateAll } from "./helpers/db";
 
 const db = setupTestDb();
 beforeEach(() => truncateAll(db));
 it("creates a fixed request Ctx with staff/customer actors and correlation IDs", async () => {
-  const user = { userId: "00000000-0000-4000-8000-000000000001", role: "operator" as const, schoolId: null };
+  const user = { userId: "00000000-0000-4000-8000-000000000001", sv: 1 };
+  await db.insert(staffUser).values({ id: user.userId, email: "actor@test.example", name: "Actor", role: "operator" });
   const req = new Request("http://localhost/api", { headers: { cookie: `session=${encodeSession(user)}`, "x-correlation-id": "actor-test" } });
   await withRequestCtx(req, async (ctx) => {
     expect(ctx.actor).toEqual({ kind: "staff", id: user.userId });

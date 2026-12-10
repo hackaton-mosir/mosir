@@ -5,6 +5,7 @@ import { accessFixture, TEST_NOW } from "./helpers/access-fixtures";
 import { withCtx } from "@/src/core/ctx";
 import { newId } from "@/src/core/ids";
 import { runDueJobs } from "@/src/core/jobs";
+import { school, staffUser } from "@/src/db/schema/core";
 import { encodeSession } from "@/src/server/session";
 import { accessGrant, accessPoint, alert, eventLog } from "@/src/db/schema";
 import { simSetBattery } from "@/src/modules/access";
@@ -17,11 +18,18 @@ import { POST as resolve } from "@/app/api/v1/dispatch/alerts/[id]/resolve/route
 import { POST as serviceCode } from "@/app/api/v1/dispatch/facilities/[slug]/service-codes/route";
 
 const database = setupTestDb();
-beforeEach(() => truncateAll(database));
-const operatorId = newId();
+beforeEach(async () => {
+  await truncateAll(database);
+  await database.insert(school).values({ id: schoolAdminId, slug: schoolAdminId, name: "School", address: "Lublin" });
+  await database.insert(staffUser).values([
+    { id: operatorId, email: "operator@test.example", name: "Operator", role: "operator" },
+    { id: schoolAdminId, email: "school@test.example", name: "School", role: "school_admin", schoolId: schoolAdminId },
+  ]);
+});
+const operatorId = newId(), schoolAdminId = newId();
 function request(path: string, method = "GET", body?: unknown, role: "operator" | "school_admin" | null = "operator") {
   const headers: Record<string, string> = {};
-  if (role) headers.cookie = `session=${encodeSession({ userId: operatorId, role, schoolId: null })}`;
+  if (role) headers.cookie = `session=${encodeSession({ userId: role === "operator" ? operatorId : schoolAdminId, sv: 1 })}`;
   return new Request(`http://localhost:3000/api/v1/dispatch/${path}`, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
 }
 const params = (id: string) => ({ params: Promise.resolve({ id }) });

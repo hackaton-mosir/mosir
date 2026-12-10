@@ -30,7 +30,10 @@ function upload(token: string, id: string, bytes: Uint8Array = image, mime = "im
     method: "POST", headers: { "x-forwarded-for": newId() }, body,
   }), params({ token, id }));
 }
-const staffCookie = (role: "operator" | "school_admin", schoolId: string | null = null) => `session=${encodeSession({ userId: newId(), role, schoolId })}`;
+const staffCookie = (role: "operator" | "school_admin", schoolId: string | null = null) => {
+  const userId = role === "operator" ? h.seed.users.operator : schoolId === h.seed.schools["sp-31"] ? h.seed.users.sp31 : h.seed.users.lo9;
+  return `session=${encodeSession({ userId, sv: 1 })}`;
+};
 test("H-S5 report creates history, an own thumbnail and a staff-only photo; email is operator-only and disappears after anonymisation", async () => {
   const { previous, token, id } = await prepare();
   await setClock(new Date("2026-12-15T18:00:00Z"), h.db);

@@ -18,6 +18,9 @@ export const school = pgTable("school", {
 export const staffUser = pgTable("staff_user", {
   id: uuid("id").primaryKey(), email: text("email").notNull().unique(), name: text("name").notNull(),
   role: text("role", { enum: ["operator", "school_admin"] }).notNull(), schoolId: uuid("school_id").references(() => school.id), createdAt: createdAt(),
+  passwordHash: text("password_hash"), sessionVersion: integer("session_version").notNull().default(1),
+  disabledAt: instant("disabled_at"), failedLogins: integer("failed_logins").notNull().default(0),
+  lockedUntil: instant("locked_until"), lastLoginAt: instant("last_login_at"),
 }, (t) => [check("staff_role_check", sql`${t.role} IN ('operator','school_admin')`)]);
 export const facility = pgTable("facility", {
   id: uuid("id").primaryKey(), schoolId: uuid("school_id").notNull().references(() => school.id), slug: text("slug").notNull().unique(), name: text("name").notNull(),

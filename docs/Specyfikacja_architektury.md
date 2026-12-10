@@ -702,8 +702,14 @@ W MVP liczniki limitów są w pamięci procesu API. Przy więcej niż jednej ins
 
 ### Pracownicy i panel
 
-- Sesja w ciasteczku `httpOnly`, `Secure`, `SameSite=Lax`, ważna 12 godzin.
-- Każde żądanie panelu sprawdza rolę i to, czy obiekt należy do szkoły użytkownika.
+- Pracownik loguje się e-mailem i hasłem; hashe scrypt (`N=32768`, `r=8`, `p=1`, losowa sól 16 B) są w `staff_user.password_hash`. Brak hasła oznacza konto oczekujące na jego ustawienie.
+- `POST /api/v1/panel/login` zwraca jedną odpowiedź 401 dla złego hasła, nieznanego, wyłączonego, zaproszonego i zablokowanego konta. Nieznany e-mail uruchamia weryfikację dummy scrypt.
+- Pięć błędnych prób blokuje konto na 15 minut w Postgresie (`failed_logins`, `locked_until`), niezależnie od instancji API. Blokada i `last_login_at` używają zegara silnika. Dodatkowe limity IP i e-mail: 15 prób/minutę w pamięci procesu.
+- Sesja w ciasteczku `HttpOnly`, `Secure` poza localhost, `SameSite=Lax`, ważna 12 godzin zegara ściennego, zawiera wyłącznie `{ userId, sv, exp }` z podpisem HMAC. `SESSION_SECRET_PREVIOUS` opcjonalnie weryfikuje stare podpisy; tylko `SESSION_SECRET` podpisuje nowe.
+- Każde żądanie personelu i DAL odczytuje po PK rolę, szkołę, `session_version` i `disabled_at`. Brak konta, wyłączenie lub inna wersja unieważnia sesję od razu; rola i szkoła zawsze pochodzą z bazy. Obiekt musi należeć do szkoły użytkownika.
+- `DELETE /api/v1/panel/session` usuwa lokalną sesję; `POST /api/v1/panel/session/revoke-all` podbija wersję i wylogowuje wszystkie urządzenia. Mutacje z sesją wymagają zgodnego nagłówka Origin (poza testami).
+- Parametr `next` dopuszcza wyłącznie lokalne ścieżki panelu lub dyspozytora. Zdarzenia `staff.logged_in` i `staff.login_locked` zawierają identyfikator konta, bez e-maila i hasła.
+- W demo (`DEV_MODULES=1`) pozostaje wybór konta oraz formularz hasła. Seed ustawia hashe `DEMO_STAFF_PASSWORD` (domyślnie `sport-po-dzwonku-demo`).
 - Dyrektor i administrator obiektu to jedna rola: `school_admin`. Edytuje i publikuje plan oraz wszystkie ustawienia wyłącznie obiektów własnej szkoły: ceny, godziny dostępności, przerwy serwisowe, czas na płatność i długość PIN-u.
 - Operator MOSiR (`operator`) dopuszcza szkoły i obiekty oraz zakłada konta administratorów. Ustawienia i plany wszystkich obiektów ma tylko do odczytu; próba zapisu lub walidacji planu kończy się 403.
 - Pole `owner` w dodatkowych deklaracjach DSL zachowujemy dla zgodności ze starszymi planami. Nie przyznaje operatorowi prawa edycji; także dodatkowymi danymi zarządza administrator szkoły.
@@ -720,7 +726,7 @@ W MVP liczniki limitów są w pamięci procesu API. Przy więcej niż jednej ins
 - Logi w formacie JSON z `correlation_id` w każdym wpisie.
 - Błąd 5xx zwraca identyfikator do zgłoszenia, bez szczegółów technicznych.
 
-Poza MVP zostają kopie zapasowe, monitoring i prawdziwe logowanie pracowników.
+Poza tym etapem zostają kopie zapasowe, monitoring oraz zaproszenia i reset haseł pracowników.
 
 ## 13. Jakość kodu
 

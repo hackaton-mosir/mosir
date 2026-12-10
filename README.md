@@ -58,7 +58,9 @@ npm run db:migrate && npm run db:reset && npm run dev
 
 ## Konta testowe
 
-Otwórz [/panel/logowanie](http://localhost:3000/panel/logowanie) i kliknij nazwę konta. Nie wpisujesz hasła. Ten sposób logowania jest dostępny wyłącznie przy `DEV_MODULES=1`.
+Otwórz [/panel/logowanie](http://localhost:3000/panel/logowanie) i podaj e-mail oraz hasło. Wszystkie konta seeda mają domyślne hasło **`sport-po-dzwonku-demo`**; przed seedowaniem możesz je zmienić przez `DEMO_STAFF_PASSWORD` (minimum 12 znaków). Seed oblicza jeden hash scrypt i używa go dla kont demo. Ponowne `npm run db:seed` uzupełnia brakujące hashe kont demo w istniejącej bazie, zachowując wcześniej zmienione hasła. Przy `DEV_MODULES=1` nad formularzem dostępny jest także wybór konta bez hasła.
+
+Logowanie produkcyjne korzysta z hashy w `staff_user.password_hash`. Po pięciu nieudanych próbach konto jest blokowane na 15 minut; wszystkie błędy danych logowania mają tę samą odpowiedź. Sesja trwa 12 godzin, a serwer sprawdza aktualną rolę, szkołę, status konta i `session_version` w bazie przy każdym żądaniu. Przycisk „Wyloguj na wszystkich urządzeniach” unieważnia wszystkie sesje konta. Opcjonalny `SESSION_SECRET_PREVIOUS` służy wyłącznie do weryfikacji podpisów podczas rotacji; nowe sesje podpisuje `SESSION_SECRET`.
 
 | Konto | E-mail w seedzie | Uprawnienia |
 | --- | --- | --- |
@@ -399,7 +401,7 @@ Token zarządzania jest 32-bajtowym wynikiem HMAC zakodowanym base64url. Tabela 
 
 PIN nie jest zapisany jawnie w tabelach grantów, przydziałów, pamięci symulowanych zamków ani w dzienniku zdarzeń. `sim_code` przechowuje HMAC lookup (historyczna nazwa kolumny SQL: `pin`). Wyjątkiem dla biletów rezerwacji pozostaje `dev_mailbox`, który zawiera gotowy bilet z PIN-em i linkiem; kody serwisowe nie trafiają do poczty. API listy urządzeń zwraca referencje i okna kodów, bez PIN-ów. Skrzynka, reset, symulator i logowanie demo wymagają `DEV_MODULES=1` i służą wyłącznie demonstracji.
 
-Sesja personelu ma podpis, a serwer sprawdza rolę, szkołę, właściciela ustawienia i wersję przy zapisie. Żądania mają walidację Zod; operacje z sesją sprawdzają origin. Limity HTTP są lokalne dla procesu; odzyskiwanie linków ma dodatkowo trwały limit w Postgresie: 5 prób na e-mail i 20 na IP na godzinę zegara ściennego. `recovery_limit` zawiera wyłącznie hashe, a wygasłe liczniki są usuwane przy kolejnych próbach. `POST /api/v1/my-reservations` zwraca identyczne `202` dla znanego, nieznanego i limitowanego adresu; nadmiarowe próby nie wysyłają maila. Kolejka zawiera wyłącznie hash e-maila i identyfikator żądania. Limit aktywnych holdów na e-mail jest w regułach rezerwacji. Nie przechowujemy danych kart; poczta rezerwującego jest potrzebna do obsługi biletu.
+Sesja personelu ma podpis HMAC i zawiera tylko `userId`, `sv` oraz termin ważności. Serwer odczytuje rolę i szkołę z bazy oraz odrzuca wyłączone konto lub nieaktualną wersję sesji; przy zapisie sprawdza także właściciela ustawienia i jego wersję. Żądania mają walidację Zod; operacje z sesją sprawdzają origin. Limity HTTP są lokalne dla procesu; odzyskiwanie linków ma dodatkowo trwały limit w Postgresie: 5 prób na e-mail i 20 na IP na godzinę zegara ściennego. `recovery_limit` zawiera wyłącznie hashe, a wygasłe liczniki są usuwane przy kolejnych próbach. `POST /api/v1/my-reservations` zwraca identyczne `202` dla znanego, nieznanego i limitowanego adresu; nadmiarowe próby nie wysyłają maila. Kolejka zawiera wyłącznie hash e-maila i identyfikator żądania. Limit aktywnych holdów na e-mail jest w regułach rezerwacji. Nie przechowujemy danych kart; poczta rezerwującego jest potrzebna do obsługi biletu.
 
 Zadanie retencji usuwa e-mail, kopie wiadomości i linki w bramce mocka 30 dni po ostatnim zakończonym terminie (lub po wygaśnięciu/anulowaniu, jeśli żaden termin się nie odbył). Zachowuje hash e-maila oraz kwoty, terminy i statusy do raportów; działa także z zegarem demo. Zdjęcia i opisy szkód pozostają w historii — MVP nie usuwa ich ani nie oczyszcza metadanych zdjęcia.
 
@@ -465,7 +467,7 @@ W [rejestrze błędów AI](docs/ai-bledy.md) zapisaliśmy rzeczywiste pomyłki, 
 ## Następne kroki
 
 1. Integracja sandboxa PayU/P24, sterownika sprzętowego i transportu SMTP. Sprawdzenie ograniczeń TTLock dotyczących tego samego PIN-u w wielu oknach, limitu kodów i odwołania przy offline.
-2. Retencja zdjęć i opisów szkód oraz pełna rotacja sekretów. Produkcyjne logowanie personelu i odzyskiwanie linków mieszkańca.
+2. Retencja zdjęć i opisów szkód oraz pełna rotacja sekretów. Zaproszenia i reset haseł personelu oraz odzyskiwanie linków mieszkańca.
 3. Procedury obsługi szkód: przypisanie serwisanta i rozliczenie naprawy. Check-in, historia szkód, panel zadań serwisowych i wymiana baterii w symulatorze są dostępne.
 4. Pilotaż jednego obiektu, procedury dostępu awaryjnego i pomiary. Przy rozszerzeniu z 5 do 40 obiektów najpierw zmierzyć koszt liczenia dostępności; w razie potrzeby dodać cache unieważniany zdarzeniami. Nie wykonaliśmy testu obciążeniowego dla 40 obiektów. Limity w pamięci procesu wymagają wspólnego magazynu przy wielu instancjach WWW; broker może przejąć publikację zdarzeń z outboxa.
 

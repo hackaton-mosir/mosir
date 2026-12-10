@@ -1,28 +1,43 @@
 "use client";
 import { useState } from "react";
+import Link from "next/link";
 import { Button } from "@/components/ui/button";
-import { command } from "./api";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { sanitizeNext } from "@/lib/auth-next";
 import { PanelFrame } from "./shared";
 
-export function StaffLogin() {
+export function StaffLoginForm() {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  return <PanelFrame login><form className="mx-auto grid max-w-sm gap-5 py-12" onSubmit={async (event) => {
+  return <form className="mx-auto grid max-w-sm gap-5 py-8" onSubmit={async (event) => {
     event.preventDefault();
     const data = new FormData(event.currentTarget);
     setBusy(true);
+    setError("");
     try {
-      await command("/panel/login", "POST", { email: data.get("email"), password: data.get("password") });
-      window.location.replace("/panel");
+      const next = sanitizeNext(new URLSearchParams(window.location.search).get("next"));
+      const response = await fetch("/api/v1/panel/login", { method: "POST", headers: { "content-type": "application/json" },
+        body: JSON.stringify({ email: data.get("email"), password: data.get("password"), next }) });
+      if (!response.ok) {
+        setError(response.status === 401 ? "Nieprawidłowy e-mail lub hasło." : response.status === 429
+          ? "Zbyt wiele prób. Spróbuj ponownie za minutę." : "Logowanie nie powiodło się. Spróbuj ponownie.");
+        setBusy(false);
+        return;
+      }
+      // Reload discards the previous account's client cache after the server sets the cookie.
+      window.location.replace(next);
     } catch {
-      setError("Logowanie nie powiodło się. Sprawdź dane i spróbuj ponownie.");
+      setError("Nie udało się połączyć. Spróbuj ponownie.");
       setBusy(false);
     }
-  }}>
+  }} aria-busy={busy}>
     <h1 className="text-2xl font-bold">Logowanie pracownika</h1>
-    <label>E-mail<input className="block w-full rounded border p-2" name="email" type="email" autoComplete="username" required /></label>
-    <label>Hasło<input className="block w-full rounded border p-2" name="password" type="password" autoComplete="current-password" required /></label>
-    {error && <p role="alert">{error}</p>}
-    <Button disabled={busy}>Zaloguj się</Button>
-  </form></PanelFrame>;
+    <div className="grid gap-2"><Label htmlFor="staff-email">E-mail</Label><Input id="staff-email" name="email" type="email" autoComplete="username" maxLength={254} required disabled={busy} /></div>
+    <div className="grid gap-2"><Label htmlFor="staff-password">Hasło</Label><Input id="staff-password" name="password" type="password" autoComplete="current-password" maxLength={256} required disabled={busy} /></div>
+    {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+    <Button disabled={busy}>{busy ? "Logowanie…" : "Zaloguj się"}</Button>
+    <Link href="/panel/logowanie/reset" className="text-sm underline">Nie pamiętasz hasła?</Link>
+  </form>;
 }
+export function StaffLogin() { return <PanelFrame login><StaffLoginForm /></PanelFrame>; }
