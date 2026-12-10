@@ -1,0 +1,34 @@
+"use client";
+
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { Compass, Search, Ticket } from "lucide-react";
+
+import { cn } from "@/lib/utils";
+
+const ITEMS = [
+  { href: "/", label: "Odkrywaj", Icon: Compass },
+  { href: "/szukaj", label: "Szukaj", Icon: Search },
+  { href: "/moje-rezerwacje", label: "Rezerwacje", Icon: Ticket },
+] as const;
+
+/** In normal flow: reserves its full height, including the safe area. */
+export function BottomNav() {
+  const pathname = usePathname();
+  return (
+    <nav aria-label="Nawigacja główna" className="sticky bottom-0 z-20 mt-auto border-t border-border bg-background/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-md">
+      <div className="mx-auto grid w-full max-w-3xl grid-cols-3">
+        {ITEMS.map(({ href, label, Icon }) => {
+          const active = pathname === href || (href === "/moje-rezerwacje" && pathname.startsWith("/r/"));
+          return (
+            <Link key={href} href={href} aria-current={active ? "page" : undefined}
+              className={cn("flex h-14 flex-col items-center justify-center gap-0.5 text-xs font-medium focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-ring", active ? "text-foreground" : "text-muted-foreground hover:text-foreground")}>
+              <Icon className={cn("size-6", active && "stroke-[2.5]")} aria-hidden />
+              {label}
+            </Link>
+          );
+        })}
+      </div>
+    </nav>
+  );
+}

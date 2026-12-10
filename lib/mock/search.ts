@@ -40,7 +40,7 @@ export function searchHref(href: string, filters: SearchFilters) {
   return `${href}?${query}`;
 }
 
-export function findListings(filters: SearchFilters, order: string) {
+export function findListings(filters: SearchFilters, order: string, availability = getWeekAvailability) {
   const query = filters.query.trim().toLocaleLowerCase("pl");
   const rows = LISTINGS.flatMap((listing) => {
     const facility = getFacility(listing.facilityId);
@@ -52,17 +52,17 @@ export function findListings(filters: SearchFilters, order: string) {
     if (filters.discipline && !facility.disciplines.some((discipline) => discipline === filters.discipline)) return [];
     if (!filters.amenities.every((amenity) => facility.amenities.includes(amenity))) return [];
 
-    const availability = getWeekAvailability(facility.id)
+    const availableSlots = availability(facility.id)
       .filter((day) => filters.date === "weekend" ? day.date === SEARCH_DATES[4] || day.date === SEARCH_DATES[5] : !filters.date || day.date >= filters.date)
       .flatMap((day) => day.slots)
       .filter((slot) => slot.state === "free" && formatTime(slot.start) >= filters.time &&
         (!filters.price || slot.price * 60 / facility.slotMinutes <= Number(filters.price)));
-    if (!availability.length) return [];
+    if (!availableSlots.length) return [];
 
     return [{
-      listing: { ...listing, nextFree: availability.slice(0, 3).map((slot) => slot.start) },
+      listing: { ...listing, nextFree: availableSlots.slice(0, 3).map((slot) => slot.start) },
       distance: facility.distanceKm,
-      hourlyPrice: Math.min(...availability.map((slot) => slot.price)) * 60 / facility.slotMinutes,
+      hourlyPrice: Math.min(...availableSlots.map((slot) => slot.price)) * 60 / facility.slotMinutes,
     }];
   });
 
