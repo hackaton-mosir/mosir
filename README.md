@@ -100,6 +100,8 @@ Testy: `H-S2`, `I-R5`, `I-R6`.
 
 Testy: `H-S3`, `I-K3`–`I-K7`, `I-U1`. Ten scenariusz nie wymaga przesuwania zegara do soboty.
 
+Alternatywa personelu: w **Kalendarzu rezerwacji** operator lub dyrektor szkoły może kliknąć **„Anuluj termin”**, podać powód i zatwierdzić **„Anuluj i zwróć płatność”**. Dotyczy to także terminu z kolizją. Dyrektor widzi wyłącznie obiekty swojej szkoły, operator wszystkie. Wybrany termin znika z zajętości kalendarza (blokada szkoły nadal obowiązuje), dostęp jest unieważniany, a worker realizuje pełny zwrot za ten termin i powiadomienie. Pozostałe terminy serii pozostają aktywne. Powód i pracownik są zapisani w audycie, a dziennik i panel dyspozytora pokazują stały opis bez treści powodu. Testy: `staff-cancel.int.test.ts`, `panel.http.test.ts`.
+
 ### S4 — seria klubu, wtorki i czwartki
 
 Ten scenariusz uruchom **po resecie o 17:00**, przed przesunięciem zegara w S1. Wtedy pierwszy wtorkowy trening o 18:00 jest jeszcze do kupienia. Po S1/S2 pierwsza data jest już przeszła, więc wynik 10/14 nie obowiązuje.
@@ -311,7 +313,7 @@ Tabela aktualizuje założenia z [pierwotnej wizji](docs/Tab_1.md) do stanu impl
 - Sprzedaż wejść na basen („wkrótce”), karnety, faktury i podział płatności między graczy.
 - Procentowe zwroty zależne od czasu. Dostępny jest pełny zwrot za anulowany lub kolidujący termin; w serii może to stanowić część sumy całej płatności.
 - S5: check-in ze zdjęciem szkody; S9: miesięczny raport pilotażu i porównanie wykorzystania.
-- Anulowanie przez personel: endpoint pozostaje niedostępny i zwraca 404. Anulowanie przez klienta jest osobną, zaimplementowaną operacją.
+- Anulowanie nieopłaconych lub zakończonych rezerwacji przez personel. Panel anuluje opłacone aktywne lub kolidujące terminy z wymaganym powodem i pełnym zwrotem, także po terminie anulowania dostępnym klientowi. API `POST /api/v1/panel/reservations/:id/cancel` przyjmuje `{ reason, occurrenceIds? }`; brak listy oznacza wszystkie pozostałe aktywne lub kolidujące terminy.
 - Pełny edytor planów i maili, CEL, Monaco, broker i mikroserwisy. Backend waliduje i publikuje YAML, ale panel nie ma pełnego edytora planu.
 - Automatyczna anonimizacja po 30 dniach i produkcyjne odzyskiwanie linków — plan je opisuje, lecz brak wykonywanego zadania retencji i transportu produkcyjnego.
 

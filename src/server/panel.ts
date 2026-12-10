@@ -2,9 +2,10 @@ import { z } from "zod";
 import { and, desc, eq, gt, lte } from "drizzle-orm";
 import type { Ctx } from "@/src/core/ctx";
 import { DomainError } from "@/src/core/errors";
-import type { FeedEvent } from "@/src/contracts/api";
+import type { FeedEvent, StaffCancelRequest } from "@/src/contracts/api";
 import { eventLog, school } from "@/src/db/schema";
 import { getFacilityById, listFacilities } from "@/src/modules/plans";
+import { cancelByStaff, reservationFacilityId } from "@/src/modules/booking";
 import type { Session } from "./session";
 
 export function staffActor(session: Session | null) {
@@ -56,8 +57,13 @@ const descriptions: Record<string, [FeedEvent["severity"], string]> = {
   "light.off": ["info", "Oświetlenie wyłączone."],
 };
 
-export function unavailableStaffCancellation(): never {
-  throw new DomainError("not_found");
+export async function staffCancellation(ctx: Ctx, id: string, input: StaffCancelRequest, session: Session | null) {
+  staffActor(session);
+  if (!z.uuid().safeParse(id).success) throw new DomainError("not_found");
+  const facilityId = await reservationFacilityId(ctx.tx, id);
+  if (!facilityId) throw new DomainError("not_found");
+  await staffFacility(ctx, facilityId, session);
+  return cancelByStaff(ctx, id, input);
 }
 
 export async function panelEvents(ctx: Ctx, id: string, session: Session | null, since?: string) {

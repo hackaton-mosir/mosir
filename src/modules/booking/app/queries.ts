@@ -48,7 +48,8 @@ export async function weekView(ctx: Ctx, facilityId: string, from: string, to: s
     .where(and(eq(reservation.facilityId, facilityId), lt(occurrence.startsAt, end), gt(occurrence.endsAt, start))).orderBy(occurrence.startsAt);
   return { serverNow: ctx.now.toISOString(), blocks: blocks.map((row) => ({ start: row.startsAt.toISOString(), end: row.endsAt.toISOString(),
     kind: row.kind as "school" | "maintenance", ...(row.publicNote ? { note: row.publicNote } : {}) })),
-    occurrences: await Promise.all(rows.map(async ({ occurrence: item, reservation: row }) => ({ id: item.id, reservationShortCode: shortCode(row.id),
+    occurrences: await Promise.all(rows.map(async ({ occurrence: item, reservation: row }) => ({ id: item.id, reservationId: row.id, reservationShortCode: shortCode(row.id),
+      cancellable: row.status === "confirmed" && ["active", "conflicted"].includes(item.status),
       start: item.startsAt.toISOString(), end: item.endsAt.toISOString(), status: item.status,
       paymentStatus: (await paymentStatusProvider(ctx, row.id)).status, ...(row.holdExpiresAt ? { holdExpiresAt: row.holdExpiresAt.toISOString() } : {}) }))) };
 }

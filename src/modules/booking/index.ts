@@ -3,7 +3,7 @@ export { seriesPreview } from "./app/series";
 export { expireDue, onPaymentSucceeded, holdExpired, occurrenceEnded, onCalendarConflict } from "./app/lifecycle";
 export { manageView, weekView, currentAndNext, reservationContact, confirmedSchedule, reservationFacilityId } from "./app/queries";
 export { rebook, refundOccurrence, conflictDeadline } from "./app/conflicts";
-export { cancel } from "./app/cancel";
+export { cancel, cancelByStaff } from "./app/cancel";
 export { findByToken, manageTokenFor } from "./db";
 export { setConfirmationStep, setTicketProvider, setPaymentStatusProvider } from "./app/ports";
 export type { ConfirmationStep, TicketProvider, PaymentStatusProvider } from "./app/ports";

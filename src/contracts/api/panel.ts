@@ -20,13 +20,18 @@ export const UpdateSettingResponseSchema = z.object({
   conflicts: z.number().int().nonnegative(),
 });
 export const WeekViewQuerySchema = z.object({ from: LocalDateSchema, to: LocalDateSchema }).strict();
+export const StaffCancelRequestSchema = z.object({
+  reason: z.string().trim().min(1, "Podaj powód anulowania.").max(1000),
+  occurrenceIds: z.array(z.uuid()).min(1).optional(),
+}).strict();
+export type StaffCancelRequest = z.infer<typeof StaffCancelRequestSchema>;
 export const WeekViewSchema = z.object({
   ...ServerTimeShape,
   blocks: z.array(z.object({
     ...IntervalShape, kind: z.enum(["school", "maintenance"]), note: z.string().optional(),
   })),
   occurrences: z.array(z.object({
-    id: IdSchema, reservationShortCode: z.string(), ...IntervalShape,
+    id: IdSchema, reservationId: IdSchema, reservationShortCode: z.string(), cancellable: z.boolean(), ...IntervalShape,
     status: z.string(), paymentStatus: z.string(), holdExpiresAt: UtcInstantSchema.optional(),
   })),
 });

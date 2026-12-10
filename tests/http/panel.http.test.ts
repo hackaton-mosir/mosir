@@ -1,7 +1,9 @@
 import { expect, test } from "vitest";
+import { eq } from "drizzle-orm";
 import { advance, now } from "@/src/core/clock";
-import { eventLog } from "@/src/db/schema";
-import { DispatchFeedResponseSchema, FacilityDetailResponseSchema, SettingsResponseSchema, WeekViewSchema } from "@/src/contracts/api";
+import { runDueJobs } from "@/src/core/jobs";
+import { accessGrant, calendarEntry, credentialAssignment, devMailbox, eventLog, reservation } from "@/src/db/schema";
+import { CancelResponseSchema, DispatchFeedResponseSchema, FacilityDetailResponseSchema, SettingsResponseSchema, WeekViewSchema } from "@/src/contracts/api";
 import { PanelFacilitiesResponseSchema } from "@/components/panel/api";
 import { GET as facilities } from "@/app/api/v1/panel/facilities/route";
 import { GET as settings } from "@/app/api/v1/panel/facilities/[id]/settings/route";
@@ -10,7 +12,8 @@ import { GET as week } from "@/app/api/v1/panel/facilities/[id]/reservations/rou
 import { GET as events } from "@/app/api/v1/panel/facilities/[id]/events/route";
 import { POST as staffCancel } from "@/app/api/v1/panel/reservations/[id]/cancel/route";
 import { GET as detail } from "@/app/api/v1/facilities/[slug]/route";
-import { httpSetup, loginHttp, params, request, reserveHttp, responseBody } from "./helpers";
+import { GET as dispatchFeed } from "@/app/api/v1/dispatch/feed/route";
+import { httpSetup, loginHttp, manageHttp, params, payHttp, request, reserveHttp, responseBody, singleInput, tokenOf } from "./helpers";
 
 const fixture = httpSetup();
 const { db } = fixture;
@@ -55,7 +58,7 @@ test("week view serializes occurrences and contains no customer details", async 
   const cookie = await loginHttp(fixture.seed.users.sp31);
   const view = WeekViewSchema.parse(await responseBody(await week(request(`panel/facilities/${id}/reservations?from=2026-12-15&to=2026-12-22`, "GET", undefined, { cookie }), params({ id }))));
   expect(view.occurrences).toHaveLength(1);
-  expect(view.occurrences[0]).toMatchObject({ id: held.occurrences[0].id, paymentStatus: "pending", start: held.occurrences[0].start });
+  expect(view.occurrences[0]).toMatchObject({ id: held.occurrences[0].id, reservationId: held.reservationId, cancellable: false, paymentStatus: "pending", start: held.occurrences[0].start });
   expect(JSON.stringify(view)).not.toContain("resident@example.test");
   expect(await responseBody(await week(request(`panel/facilities/${id}/reservations?from=2026-12-22&to=2026-12-15`, "GET", undefined, { cookie }), params({ id })), 400)).toMatchObject({ error: "validation_failed" });
 });
@@ -79,10 +82,61 @@ test("event feed uses business time > since, is capped and ordered by business t
   expect(exact.events).toEqual([]);
 });
 
-test("staff cancellation requires operator and returns 404 while the booking API has no staff cancel use case", async () => {
-  const id = fixture.seed.facilities["orlik-husarska"];
-  const director = await loginHttp(fixture.seed.users.sp31);
+test("operator cancels a paid reservation with full refund, released slot, revoked access and private journal copy", async () => {
+  const held = await reserveHttp(singleInput({ facilitySlug: "sala-rury", start: "2026-12-15T17:00:00Z" }));
+  await payHttp(db, held.paymentUrl);
+  expect((await manageHttp(tokenOf(held))).actions.cancel.allowed).toBe(false);
+  const id = held.reservationId;
   const operator = await loginHttp(fixture.seed.users.operator);
-  expect(await responseBody(await staffCancel(request(`panel/reservations/${id}/cancel`, "POST", {}, { cookie: director }), params({ id })), 403)).toMatchObject({ error: "forbidden" });
-  expect(await responseBody(await staffCancel(request(`panel/reservations/${id}/cancel`, "POST", {}, { cookie: operator }), params({ id })), 404)).toMatchObject({ error: "not_found" });
+  const reason = "Awaria instalacji — prywatna notatka operatora";
+  const path = `panel/reservations/${id}/cancel`;
+  const result = CancelResponseSchema.parse(await responseBody(await staffCancel(request(path, "POST", { reason, occurrenceIds: [held.occurrences[0].id] }, { cookie: operator }), params({ id }))));
+  expect(result.refundAmount).toBe(held.amount);
+  await runDueJobs(await now(db), { db });
+  expect((await manageHttp(tokenOf(held))).payment).toEqual({ status: "refunded", refundedAmount: held.amount });
+  expect((await db.select().from(accessGrant))[0].status).toBe("revoked");
+  expect((await db.select().from(credentialAssignment)).every((item) => item.status === "removed")).toBe(true);
+  expect((await db.select().from(calendarEntry).where(eq(calendarEntry.layer, 1))).every((item) => !item.active)).toBe(true);
+  expect((await db.select().from(reservation))[0]).toMatchObject({ status: "cancelled", cancelReason: reason });
+  expect((await db.select().from(eventLog).where(eq(eventLog.type, "reservation.cancelled")))[0]).toMatchObject({ actor: { kind: "staff", id: fixture.seed.users.operator }, payload: { reason, by: "staff" } });
+  expect((await db.select().from(devMailbox)).some((item) => item.subject.includes("Rezerwacja anulowana"))).toBe(true);
+  const facilityId = fixture.seed.facilities["sala-rury"];
+  const journal = DispatchFeedResponseSchema.parse(await responseBody(await events(request(`panel/facilities/${facilityId}/events`, "GET", undefined, { cookie: operator }), params({ id: facilityId }))));
+  const feed = DispatchFeedResponseSchema.parse(await responseBody(await dispatchFeed(request("dispatch/feed", "GET", undefined, { cookie: operator }))));
+  for (const data of [journal, feed]) {
+    expect(data.events.some((item) => item.type === "reservation.cancelled")).toBe(true);
+    expect(JSON.stringify(data)).not.toContain(reason);
+  }
+  expect(await responseBody(await staffCancel(request(path, "POST", { reason }, { cookie: operator }), params({ id })), 409)).toMatchObject({ error: "wrong_status" });
+  const replacement = await reserveHttp(singleInput({ facilitySlug: "sala-rury", start: "2026-12-15T17:00:00Z" }));
+  expect(replacement.reservationId).not.toBe(id);
+});
+
+test("director may cancel only their own school's reservations", async () => {
+  const held = await reserveHttp();
+  await payHttp(db, held.paymentUrl);
+  const id = held.reservationId;
+  const path = `panel/reservations/${id}/cancel`;
+  const otherDirector = await loginHttp(fixture.seed.users.lo9);
+  expect(await responseBody(await staffCancel(request(path, "POST", { reason: "Awaria" }, { cookie: otherDirector }), params({ id })), 403)).toMatchObject({ error: "forbidden" });
+  expect((await manageHttp(tokenOf(held))).reservation.status).toBe("confirmed");
+  const director = await loginHttp(fixture.seed.users.sp31);
+  expect(await responseBody(await staffCancel(request(path, "POST", { reason: "Awaria" }, { cookie: director }), params({ id })))).toMatchObject({ refundAmount: held.amount });
+  expect((await db.select().from(eventLog).where(eq(eventLog.type, "reservation.cancelled")))[0].actor).toEqual({ kind: "staff", id: fixture.seed.users.sp31 });
+});
+
+test("staff cancellation requires authentication, reason, valid selection and same origin", async () => {
+  const held = await reserveHttp();
+  await payHttp(db, held.paymentUrl);
+  const id = held.reservationId;
+  const path = `panel/reservations/${id}/cancel`;
+  const operator = await loginHttp(fixture.seed.users.operator);
+  expect(await responseBody(await staffCancel(request(path, "POST", { reason: "Awaria" }), params({ id })), 401)).toMatchObject({ error: "unauthorized" });
+  for (const body of [{}, { reason: "" }, { reason: " \n " }, { reason: "x".repeat(1001) }, { reason: "Awaria", occurrenceIds: [] }, { reason: "Awaria", occurrenceIds: ["invalid"] }]) {
+    expect(await responseBody(await staffCancel(request(path, "POST", body, { cookie: operator }), params({ id })), 400)).toMatchObject({ error: "validation_failed" });
+  }
+  expect(await responseBody(await staffCancel(request(path, "POST", { reason: "Awaria" }, { cookie: operator, origin: "https://external.example" }), params({ id })), 403)).toMatchObject({ error: "forbidden" });
+  expect(await responseBody(await staffCancel(request(path, "POST", { reason: "Awaria" }, { cookie: operator }), params({ id: "invalid" })), 404)).toMatchObject({ error: "not_found" });
+  expect(await responseBody(await staffCancel(request(path, "POST", { reason: "Awaria", occurrenceIds: [fixture.seed.facilities["sala-rury"]] }, { cookie: operator }), params({ id })), 404)).toMatchObject({ error: "not_found" });
+  expect((await manageHttp(tokenOf(held))).reservation.status).toBe("confirmed");
 });
