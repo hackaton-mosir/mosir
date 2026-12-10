@@ -9,6 +9,7 @@ export default defineConfig({
   },
   test: {
     include: ["tests/integration/**/*.int.test.ts", "tests/http/**/*.http.test.ts"],
+    setupFiles: ["tests/setup/next-runtime.ts"],
     fileParallelism: false,
     testTimeout: 20_000,
     hookTimeout: 30_000,

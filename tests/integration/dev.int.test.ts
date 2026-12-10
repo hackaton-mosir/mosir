@@ -1,5 +1,6 @@
 import { beforeEach, afterEach, expect, it, vi } from "vitest";
 import { eq } from "drizzle-orm";
+import { revalidateTag } from "next/cache";
 import { GET as getClock, POST as setClock } from "@/app/api/v1/dev/clock/route";
 import { POST as advanceClock } from "@/app/api/v1/dev/clock/advance/route";
 import { POST as reset } from "@/app/api/v1/dev/reset/route";
@@ -52,9 +53,11 @@ it("reads/sets the business clock, runs jobs when advancing, emits changes and r
 it("reset clears old records and returns Tuesday 17:00 Warsaw in under three seconds", async () => {
   await db.insert(devMailbox).values({ id: newId(), to: "old@example.org", subject: "old", body: "old ticket", sentAt: new Date(DEMO_NOW) });
   await db.update(engineClock).set({ offsetMs: new Date("2027-01-01T00:00:00Z").getTime() - wallNowMs() });
+  vi.mocked(revalidateTag).mockClear();
   const start = wallNowMs();
   const response = await reset(request("reset", {}));
   expect(response.status).toBe(200);
+  expect(revalidateTag).toHaveBeenCalledExactlyOnceWith("facility-catalog", { expire: 0 });
   expect(ResetResponseSchema.parse(await response.json()).now).toBe(DEMO_NOW);
   expect(wallNowMs() - start).toBeLessThan(3000);
   const seededMail = await db.select().from(devMailbox);

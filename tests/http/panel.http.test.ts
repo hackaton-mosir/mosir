@@ -1,4 +1,5 @@
-import { expect, test } from "vitest";
+import { expect, test, vi } from "vitest";
+import { revalidateTag } from "next/cache";
 import { eq } from "drizzle-orm";
 import { advance, now } from "@/src/core/clock";
 import { runDueJobs } from "@/src/core/jobs";
@@ -46,8 +47,11 @@ test("settings enforce owner, expectedVersion, current price and editable flags"
   const price = result.items.find((item) => item.key === "cennik")!;
   const input = { value: [{ days: [1, 2, 3, 4, 5, 6, 7], from: "08:30", to: "22:30", price_per_hour: 12300 }], expectedVersion: price.version };
   const path = `panel/facilities/${id}/settings/cennik`;
+  vi.mocked(revalidateTag).mockClear();
   expect(await responseBody(await update(request(path, "PUT", input, { cookie: director }), params({ id, key: "cennik" })), 403)).toMatchObject({ error: "setting_forbidden" });
+  expect(revalidateTag).not.toHaveBeenCalled();
   expect(await responseBody(await update(request(path, "PUT", input, { cookie: operator }), params({ id, key: "cennik" })))).toMatchObject({ version: price.version + 1, conflicts: 0 });
+  expect(revalidateTag).toHaveBeenCalledExactlyOnceWith("facility-catalog", { expire: 0 });
   const publicView = FacilityDetailResponseSchema.parse(await responseBody(await detail(request("facilities/sala-husarska"), params({ slug: "sala-husarska" }))));
   expect(publicView.priceFromPerHour).toBe(12300);
   expect(await responseBody(await update(request(path, "PUT", input, { cookie: operator }), params({ id, key: "cennik" })), 409)).toMatchObject({ error: "setting_version_conflict" });
