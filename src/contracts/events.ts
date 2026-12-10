@@ -6,6 +6,8 @@ type CodeEvent = { deviceId: string; assignmentId: string; from: string; to: str
 type DeviceEvent = { deviceId: string };
 type AlertEvent = { alertId: string; type: string; deviceId: string | null };
 export interface EventMap {
+  "staff.login_locked": { staffUserId: string };
+  "staff.logged_in": { staffUserId: string };
   "incident.checked_in": { reservationId: string; occurrenceId: string };
   "incident.damage_reported": { reportId: string; reservationId: string; occurrenceId: string };
   "settings.changed": { key: string; version: number; owner: "school" | "operator" };

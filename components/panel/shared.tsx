@@ -26,10 +26,10 @@ export function PanelFrame({
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>();
-  async function logout() {
+  async function logout(everywhere = false) {
     setBusy(true);
     try {
-      await command("/panel/session", "DELETE");
+      await command(everywhere ? "/panel/session/revoke-all" : "/panel/session", everywhere ? "POST" : "DELETE");
       // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- Clear sensitive client state when the staff session ends.
       window.location.assign("/panel/logowanie");
     } catch (error) {
@@ -80,15 +80,25 @@ export function PanelFrame({
               Portal <ArrowUpRight className="size-4" aria-hidden />
             </Link>
             {!login && (
-              <Button
-                variant="outline"
-                className="h-11"
-                disabled={busy}
-                onClick={logout}
-              >
-                <LogOut className="size-4" aria-hidden />
-                {busy ? "Wylogowywanie…" : "Wyloguj"}
-              </Button>
+              <>
+                <Button
+                  variant="ghost"
+                  className="h-11"
+                  disabled={busy}
+                  onClick={() => logout(true)}
+                >
+                  Wyloguj na wszystkich urządzeniach
+                </Button>
+                <Button
+                  variant="outline"
+                  className="h-11"
+                  disabled={busy}
+                  onClick={() => logout()}
+                >
+                  <LogOut className="size-4" aria-hidden />
+                  {busy ? "Wylogowywanie…" : "Wyloguj"}
+                </Button>
+              </>
             )}
           </nav>
         </div>

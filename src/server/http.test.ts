@@ -6,6 +6,7 @@ import { logger } from "@/src/core/logger";
 import { encodeSession } from "./session";
 import * as clock from "@/src/core/clock";
 
+vi.mock("@/src/core/db", () => ({ db: { select: () => ({ from: () => ({ where: async () => [{ role: "school_admin", schoolId: null, sessionVersion: 1, disabledAt: null }] }) }) } }));
 vi.mock("@/src/core/clock", async (original) => ({
   ...await original<typeof import("@/src/core/clock")>(), now: vi.fn(async () => new Date("2026-12-15T16:00:00Z")),
 }));
@@ -58,7 +59,7 @@ it("checks staff/operator authorization and origin before executing mutations", 
   const handler = vi.fn(() => ({}));
   const get = route({ auth: "operator", transaction: false, handler });
   expect((await get(new Request("http://localhost/api"))).status).toBe(401);
-  const session = encodeSession({ userId: "00000000-0000-4000-8000-000000000001", role: "school_admin", schoolId: null });
+  const session = encodeSession({ userId: "00000000-0000-4000-8000-000000000001", sv: 1 });
   expect((await get(new Request("http://localhost/api", { headers: { cookie: `session=${session}` } }))).status).toBe(403);
   const post = route({ auth: "staff", transaction: false, handler });
   expect((await post(new Request("http://localhost/api", { method: "POST", headers: { cookie: `session=${session}`, origin: "https://evil.example" } }))).status).toBe(403);

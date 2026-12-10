@@ -1,5 +1,6 @@
 import { beforeEach, expect, test } from "vitest";
 import { and, eq, gte } from "drizzle-orm";
+import { hashPassword, verifyPassword } from "@/src/server/password";
 import { withCtx } from "@/src/core/ctx";
 import { now } from "@/src/core/clock";
 import { runSeed, demoBookings } from "@/src/db/seed";
@@ -16,7 +17,10 @@ beforeEach(async () => { await truncateAll(db); await runSeed(db); });
 
 test("seed on an empty database builds five pilot facilities and six paid tickets", async () => {
   expect(await db.select().from(school)).toHaveLength(2);
-  expect(await db.select().from(staffUser)).toHaveLength(3);
+  const accounts = await db.select().from(staffUser);
+  expect(accounts).toHaveLength(3);
+  for (const account of accounts) expect(account.passwordHash).toMatch(/^scrypt\$32768\$8\$1\$/);
+  expect(await verifyPassword(process.env.DEMO_STAFF_PASSWORD ?? "sport-po-dzwonku-demo", accounts[0].passwordHash!)).toBe(true);
   expect(await db.select().from(facility)).toHaveLength(5);
   expect(await db.select().from(planVersion).where(eq(planVersion.status, "published"))).toHaveLength(5);
   expect(await db.select().from(reservation).where(eq(reservation.status, "confirmed"))).toHaveLength(demoBookings.length);
@@ -97,4 +101,16 @@ test("truncate then seed preserves public IDs; repeating a completed seed does n
   await runSeed(db);
   expect(await db.select().from(reservation)).toHaveLength(bookingCount);
   expect(await db.select().from(occurrence)).toHaveLength(occurrenceCount);
+});
+
+
+test("repeating the seed upgrades missing demo hashes without replacing a changed password", async () => {
+  const changedHash = await hashPassword("indywidualne-haslo-po-zmianie");
+  await db.update(staffUser).set({ passwordHash: null }).where(eq(staffUser.id, demoId(10)));
+  await db.update(staffUser).set({ passwordHash: changedHash }).where(eq(staffUser.id, demoId(11)));
+  await runSeed(db);
+  const [operator] = await db.select().from(staffUser).where(eq(staffUser.id, demoId(10)));
+  const [director] = await db.select().from(staffUser).where(eq(staffUser.id, demoId(11)));
+  expect(await verifyPassword(process.env.DEMO_STAFF_PASSWORD ?? "sport-po-dzwonku-demo", operator.passwordHash!)).toBe(true);
+  expect(director.passwordHash).toBe(changedHash);
 });

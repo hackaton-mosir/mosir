@@ -4,9 +4,10 @@ import type { Ctx } from "@/src/core/ctx";
 import { DomainError } from "@/src/core/errors";
 import type { FeedEvent, StaffCancelRequest } from "@/src/contracts/api";
 import { eventLog, school } from "@/src/db/schema";
-import { getFacilityById, getFacilityBySlug, listFacilities } from "@/src/modules/plans";
+import { listFacilities } from "@/src/modules/plans";
 import { cancelByStaff, reservationFacilityId } from "@/src/modules/booking";
 import type { Session } from "./session";
+import { facilityScope, requireFacility } from "./authz";
 
 export function staffActor(session: Session | null) {
   if (!session) throw new DomainError("unauthorized");
@@ -14,16 +15,13 @@ export function staffActor(session: Session | null) {
 }
 
 export async function staffFacility(ctx: Ctx, id: string, session: Session | null) {
-  const actor = staffActor(session);
-  const record = z.uuid().safeParse(id).success ? await getFacilityById(ctx.tx, id) : await getFacilityBySlug(ctx.tx, id);
-  if (!record) throw new DomainError("not_found");
-  if (actor.role === "school_admin" && record.schoolId !== actor.schoolId) throw new DomainError("forbidden");
-  return record;
+  return requireFacility(ctx, staffActor(session), id, "facility.read");
 }
 
 export async function panelFacilities(ctx: Ctx, session: Session | null) {
   const actor = staffActor(session);
-  const facilities = (await listFacilities(ctx.tx)).filter((item) => actor.role === "operator" || item.schoolId === actor.schoolId);
+  const scope = facilityScope(actor);
+  const facilities = (await listFacilities(ctx.tx)).filter((item) => !scope.schoolId || item.schoolId === scope.schoolId);
   const schools = await ctx.tx.select().from(school);
   return { items: facilities.map((item) => ({
     id: item.id, slug: item.slug, name: item.model.name, type: item.model.type,
