@@ -5,6 +5,7 @@ const now = "2026-12-15T16:00:00Z";
 const start = "2026-12-15T18:00:00Z";
 const end = "2026-12-15T19:00:00Z";
 const serverNow = now;
+const pointId = "00000000-0000-4000-8000-000000000001";
 const slot = { start, end, state: "free", amount: 12050 };
 const card = {
   slug: "orlik-husarska", name: "Orlik Husarska", type: "orlik",
@@ -79,6 +80,7 @@ describe("frozen API response contracts", () => {
   it("parses dispatcher overview and feed", () => {
     expect(api.DispatchOverviewSchema.parse({
       serverNow, facilities: [{ slug: card.slug, name: card.name, light: "off",
+        accessPoints: [{ id: pointId, deviceName: "Brama", online: true }],
         devices: [{ id: "dev-1", name: "Brama", online: true, batteryPct: 18 }] }],
       alerts: [{ id: "alert-1", type: "LOW_BATTERY", severity: "warning", facilitySlug: card.slug,
         deviceName: "Brama", openedAt: now, status: "open" }], intercomCalls: [],
@@ -119,6 +121,7 @@ const requestSamples = [
   ["week", api.WeekViewQuerySchema, { from: "2026-12-15", to: "2026-12-22" }],
   ["feed", api.DispatchFeedQuerySchema, { since: now }],
   ["unlock", api.UnlockRequestSchema, { reason: "Pomoc mieszkańcowi" }],
+  ["service code", api.ServiceCodeRequestSchema, { accessPointId: pointId, reason: "Wymiana baterii" }],
   ["clock", api.SetClockRequestSchema, { set: start }],
   ["advance", api.AdvanceClockRequestSchema, { minutes: 15 }],
   ["reset", api.ResetRequestSchema, {}], ["sim devices", api.SimDevicesQuerySchema, { facility: card.slug }],

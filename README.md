@@ -123,9 +123,11 @@ Testy: `I-D1`, `sim.int.test.ts`.
 
 1. W [/dyspozytor](http://localhost:3000/dyspozytor) po resecie jest już alert **`LOW_BATTERY`** dla kłódki bramy Orlika Kraśnicka. W [symulatorze](http://localhost:3000/dev/symulator?facility=orlik-krasnicka) karta bramy pokazuje **18%**. Ponowne wywołanie progu: zmień baterię na 30%, zapisz, następnie na 18% i zapisz.
 2. Przyjmij alert w panelu. Moduł tworzy też rekord `service_task` z opisem i wyposażeniem serwisu; osobnego ekranu obsługi tych zadań jeszcze nie ma.
-3. Na karcie obiektu wybierz zamek, wpisz **powód zdalnego otwarcia**, kliknij **„Otwórz zdalnie”**, a w oknie potwierdzenia **„Potwierdzam, otwórz”**. Worker wykona polecenie; sprawdź stan zamka i wpis z operatorem oraz powodem w dzienniku. Zdalne otwarcie wymaga urządzenia online. Kod serwisowy jest poza MVP.
+3. Na karcie obiektu wybierz zamek, wpisz **powód zdalnego otwarcia**, kliknij **„Otwórz zdalnie”**, a w oknie potwierdzenia **„Potwierdzam, otwórz”**. Worker wykona polecenie; sprawdź stan zamka i wpis z operatorem oraz powodem w dzienniku. Zdalne otwarcie wymaga urządzenia online.
+4. Kliknij **„Kod serwisowy”** na karcie obiektu, wybierz **„Kłódka bramy”**, wpisz powód, np. „Wymiana baterii przez serwis”, i potwierdź wydanie kodu. Zapisz jednorazowo pokazany PIN i godzinę ważności. Kod działa przez **30 minut zegara obiektów od wydania**, bez rezerwacji i tylko na wybranym punkcie.
+5. W symulatorze wpisz PIN na bramie: otworzy się. Ten sam PIN na zamku zaplecza zostanie odrzucony. Po upływie 30 minut PIN jest odrzucany także na bramie, a worker usuwa go z zamka. Do pokazania wygaśnięcia przesuń zegar `/dev` o 30 minut; przed powrotem do wspólnego skryptu wykonaj reset. Jeśli kod wydano przy zamku offline, instalacja poczeka na łączność, ale koniec ważności się nie przesunie.
 
-Testy: `I-D2`, `I-D5`, `routes-dispatch.int.test.ts`.
+Testy: `I-D2`, `I-D5`, `I-D6`, `service-codes.int.test.ts`, `routes-dispatch.int.test.ts`.
 
 ### S8 — domofon i światło o 21:05
 
@@ -287,6 +289,8 @@ Hold tworzy grant `pending`, ale nie instaluje PIN-u. Płatność aktywuje grant
 
 Każda para termin–punkt dostępu ma osobny `credential_assignment` z półotwartym oknem. W seedzie jest to **start − 10 min, koniec + 5 min**. Seria ma jeden PIN i wiele okien; symulator przyjmuje ten sam PIN w rozłącznych oknach. Zgodność takiej strategii z konkretnym zamkiem TTLock wymaga sprawdzenia przed integracją sprzętu.
 
+Operator może też wydać grant `service` bez rezerwacji na **jeden punkt dostępu**, z oknem **[teraz, teraz + 30 min)** według zegara biznesowego. Obowiązkowy powód i aktor trafiają do audytu; PIN wraca tylko w odpowiedzi `POST /api/v1/dispatch/facilities/:slug/service-codes` i znika z formularza po jego zamknięciu. Grant korzysta z tego samego HMAC, odrzucania słabych kodów, wykrywania kolizji i rekoncyliacji co dostęp rezerwacji. Feed dyspozytora zawiera wyłącznie opis zdarzenia, bez PIN-u i powodu.
+
 Anulowanie, konflikt i koniec okna zlecają usunięcie przydziałów. Reconciler porównuje stan pożądany ze stanem zamka i ponawia operacje; powrót online uruchamia go ponownie. Przy offline stary kod może pozostać lokalnie do odzyskania łączności, ale działa najwyżej w swoim pierwotnym oknie. `key_version` jest zapisane w grancie; implementacja obsługuje obecnie sekret V1, bez kompletnego procesu rotacji. [ADR 0004](docs/adr/0004-pin-z-hmac.md).
 
 ### Co się dzieje, gdy technologia zawodzi
@@ -301,13 +305,13 @@ Tabela aktualizuje założenia z [pierwotnej wizji](docs/Tab_1.md) do stanu impl
 | Webhook się spóźni lub przyjdzie drugi raz | Podpis, kwota i stan są sprawdzane. Powtórka nie potwierdza drugi raz; spóźniona lub nadmiarowa wpłata trafia do zwrotu. | W MVP zwrot realizuje mock. |
 | Wiadomość nie zostanie wysłana | Bilet jest dostępny na stronie. Zadanie wysyłki ma ponowienia i stan `failed` po wyczerpaniu prób. | Transport zapisuje pocztę do `/dev/poczta`; nie ma SMTP ani odzyskiwania linków po e-mailu. |
 | Bateria poniżej 20% | Alert `LOW_BATTERY` i rekord zadania serwisowego z opisem wyposażenia. | Wymiana baterii jest czynnością serwisu, panel zadań serwisowych nie powstał. |
-| Kod nie działa na miejscu | Domofon zgłasza wezwanie; operator może zlecić zdalne otwarcie z powodem. | Nie ma kodów serwisowych; przy zamku offline potrzebna jest obsługa na miejscu. |
+| Kod nie działa na miejscu | Domofon zgłasza wezwanie; operator może zlecić zdalne otwarcie albo wydać kod serwisowy na jeden punkt na 30 min, zawsze z powodem. | Nowy kod wymaga łączności do instalacji; przy offline poczeka na powrót zamka bez przedłużania ważności. |
 | Brak prądu lub uszkodzony zamek | Symulator nie realizuje fizycznego obejścia. | Proponowana procedura pilotażu: klucz awaryjny w kontrolowanym depozycie, weryfikacja rezerwacji przez dyspozytora i zapis interwencji. Nie jest to wdrożona funkcja. |
 
 ### Z czego świadomie zrezygnowaliśmy
 
 - OAuth i konta mieszkańców; demo personelu używa wyboru konta z seeda.
-- Prawdziwe PayU/P24, TTLock, ESOK, SMTP, kody serwisowe i fizyczne procedury awaryjne.
+- Prawdziwe PayU/P24, TTLock, ESOK, SMTP i fizyczne procedury awaryjne.
 - Sprzedaż wejść na basen („wkrótce”), karnety, faktury i podział płatności między graczy.
 - Procentowe zwroty zależne od czasu. Dostępny jest pełny zwrot za anulowany lub kolidujący termin; w serii może to stanowić część sumy całej płatności.
 - S5: check-in ze zdjęciem szkody; S9: miesięczny raport pilotażu i porównanie wykorzystania.
@@ -321,7 +325,7 @@ Webhook mocka podpisujemy HMAC-SHA256 z czasu i **surowego body**, przed parsowa
 
 Token zarządzania jest 32-bajtowym wynikiem HMAC zakodowanym base64url. Tabela `reservation` zawiera jego hash z pepperem i termin ważności. Token jest odtwarzany z identyfikatorów rezerwacji i sekretu, gdy potrzebuje go mail albo idempotentna odpowiedź, więc jawny token nie leży w żadnej tabeli, kolejce zadań ani dzienniku zdarzeń.
 
-PIN nie jest zapisany jawnie w tabelach grantów, przydziałów ani w dzienniku zdarzeń. Wyjątki są jawne: `sim_code` przechowuje pamięć symulowanego zamka, a `dev_mailbox` gotowy bilet z PIN-em i linkiem. API listy urządzeń zwraca referencje i okna kodów, bez PIN-ów. Skrzynka, reset, symulator i logowanie demo wymagają `DEV_MODULES=1` i służą wyłącznie demonstracji.
+PIN nie jest zapisany jawnie w tabelach grantów, przydziałów, pamięci symulowanych zamków ani w dzienniku zdarzeń. `sim_code` przechowuje HMAC lookup (historyczna nazwa kolumny SQL: `pin`). Wyjątkiem dla biletów rezerwacji pozostaje `dev_mailbox`, który zawiera gotowy bilet z PIN-em i linkiem; kody serwisowe nie trafiają do poczty. API listy urządzeń zwraca referencje i okna kodów, bez PIN-ów. Skrzynka, reset, symulator i logowanie demo wymagają `DEV_MODULES=1` i służą wyłącznie demonstracji.
 
 Sesja personelu ma podpis, a serwer sprawdza rolę, szkołę, właściciela ustawienia i wersję przy zapisie. Żądania mają walidację Zod; operacje z sesją sprawdzają origin. Limity HTTP są lokalne dla procesu; limit aktywnych holdów na e-mail jest w regułach rezerwacji. Nie przechowujemy danych kart; poczta rezerwującego jest potrzebna do obsługi biletu. Automatyczna retencja nie została wdrożona.
 
@@ -355,6 +359,7 @@ Konfiguracja sama uruchamia migracje testowej bazy, ustawia `DEV_MODULES=1` i `T
 | `I-A2`: PIN wyłącznie w półotwartym oknie; `I-A4`: unieważnienie przy offline | [access.int.test.ts](tests/integration/access.int.test.ts) |
 | `I-K3`–`I-K7`: konflikt, propozycje, zmiana i zwrot | [booking-conflicts.int.test.ts](tests/integration/booking-conflicts.int.test.ts) |
 | `I-D1`–`I-D5`: próby, bateria, offline, światło, zdalne otwarcie | [dispatch.int.test.ts](tests/integration/dispatch.int.test.ts) |
+| `I-D6`: kod serwisowy na jeden punkt, 30 min, usunięcie, offline i audyt; HTTP wyłącznie operatora | [service-codes.int.test.ts](tests/integration/service-codes.int.test.ts), [routes-dispatch.int.test.ts](tests/integration/routes-dispatch.int.test.ts) |
 | `I-J1`–`I-J3`: rollback zadania, kolejność i równolegli wykonawcy | [core-jobs.int.test.ts](tests/integration/core-jobs.int.test.ts) |
 | `H-S1`: przepływ wszystkich podpiętych modułów, mail i PIN | [flow-s1.int.test.ts](tests/integration/flow-s1.int.test.ts) |
 | `H-S1`, `H-S2`: rezerwacja przez HTTP, podpisana płatność i wygaśnięcie | [booking-flow.http.test.ts](tests/http/booking-flow.http.test.ts) |
@@ -377,7 +382,7 @@ W [rejestrze błędów AI](docs/ai-bledy.md) zapisaliśmy rzeczywiste pomyłki, 
 
 1. Integracja sandboxa PayU/P24, sterownika sprzętowego i transportu SMTP. Sprawdzenie ograniczeń TTLock dotyczących tego samego PIN-u w wielu oknach, limitu kodów i odwołania przy offline.
 2. Wykonywanie retencji danych i pełna rotacja sekretów. Produkcyjne logowanie personelu i odzyskiwanie linków mieszkańca.
-3. Zakończenie operacji personelu, kody serwisowe i obsługa zadań serwisu. Następnie check-in ze szkodą (S5) oraz raport dla gminy z dziennika zdarzeń (S9).
+3. Zakończenie operacji personelu i obsługa zadań serwisu. Następnie check-in ze szkodą (S5) oraz raport dla gminy z dziennika zdarzeń (S9).
 4. Pilotaż jednego obiektu, procedury dostępu awaryjnego i pomiary. Przy rozszerzeniu z 5 do 40 obiektów najpierw zmierzyć koszt liczenia dostępności; w razie potrzeby dodać cache unieważniany zdarzeniami. Nie wykonaliśmy testu obciążeniowego dla 40 obiektów. Limity w pamięci procesu wymagają wspólnego magazynu przy wielu instancjach WWW; broker może przejąć publikację zdarzeń z outboxa.
 
 ## Dokumenty

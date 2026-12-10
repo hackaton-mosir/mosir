@@ -24,6 +24,7 @@ export interface EventMap {
   "access.granted": GrantEvent;
   "access.activated": GrantEvent;
   "access.revoked": GrantEvent;
+  "access.service_code_issued": { grantId: string; accessPointId: string; deviceId: string; reason: string; operatorId: string; from: string; to: string };
   "access.code_installed": CodeEvent;
   "access.code_removed": CodeEvent;
   "credentials.accepted": { deviceId: string; grantId: string };

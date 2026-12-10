@@ -2,10 +2,12 @@ import { and, eq, gte, sql } from "drizzle-orm";
 import type { Ctx } from "@/src/core/ctx";
 import type { Tx } from "@/src/core/db";
 import { DomainError } from "@/src/core/errors";
-import { device, simDevice, simCode, credentialAssignment, eventLog, facility } from "@/src/db/schema";
+import { getEnv } from "@/src/core/env";
+import { device, simDevice, simCode, credentialAssignment, accessGrant, eventLog, facility } from "@/src/db/schema";
 import { getFacilityById } from "@/src/modules/plans";
 import type { SimDevice } from "@/src/contracts/api/dev";
 import { executor, type AccessDatabase } from "./queries";
+import { pinLookup } from "../domain";
 
 export async function ensureSimDevices(tx: Tx, facilityId: string) {
   const record = await getFacilityById(tx, facilityId);
@@ -24,8 +26,9 @@ async function hardware(ctx: Ctx, id: string) {
 export async function simDevices(database: AccessDatabase, facilitySlug?: string): Promise<SimDevice[]> {
   const tx = executor(database);
   const rows = await tx.select({ device, state: simDevice, slug: facility.slug }).from(device).innerJoin(simDevice, eq(simDevice.deviceId, device.id)).innerJoin(facility, eq(facility.id, device.facilityId)).where(facilitySlug ? eq(facility.slug, facilitySlug) : undefined).orderBy(facility.slug, device.name);
-  const codes = await tx.select({ deviceId: simCode.deviceId, ref: simCode.ref, from: simCode.validFrom, to: simCode.validTo }).from(simCode);
-  return rows.map(({ device: d, state, slug }) => ({ id: d.id, name: d.name, facilitySlug: slug, kind: (d.config.kind as SimDevice["kind"]) ?? "lock", online: state.online, locked: state.locked, batteryPct: state.batteryPct, switchOn: state.switchOn, ...(state.keypadLockedUntil ? { keypadLockedUntil: state.keypadLockedUntil.toISOString() } : {}), codes: codes.filter(c => c.deviceId === d.id).map(c => ({ ref: c.ref, from: c.from.toISOString(), to: c.to.toISOString(), label: "Kod rezerwacji" })) }));
+  const codes = await tx.select({ deviceId: simCode.deviceId, ref: simCode.ref, from: simCode.validFrom, to: simCode.validTo, kind: accessGrant.kind }).from(simCode)
+    .leftJoin(credentialAssignment, eq(credentialAssignment.deviceCodeRef, simCode.ref)).leftJoin(accessGrant, eq(accessGrant.id, credentialAssignment.grantId));
+  return rows.map(({ device: d, state, slug }) => ({ id: d.id, name: d.name, facilitySlug: slug, kind: (d.config.kind as SimDevice["kind"]) ?? "lock", online: state.online, locked: state.locked, batteryPct: state.batteryPct, switchOn: state.switchOn, ...(state.keypadLockedUntil ? { keypadLockedUntil: state.keypadLockedUntil.toISOString() } : {}), codes: codes.filter(c => c.deviceId === d.id).map(c => ({ ref: c.ref, from: c.from.toISOString(), to: c.to.toISOString(), label: c.kind === "service" ? "Kod serwisowy" : "Kod rezerwacji" })) }));
 }
 export async function simKeypad(ctx: Ctx, deviceId: string, pin: string): Promise<{ result: "opened" | "rejected"; reason?: "unknown_code" | "outside_window" | "keypad_locked" }> {
   const row = await hardware(ctx, deviceId);
@@ -33,7 +36,8 @@ export async function simKeypad(ctx: Ctx, deviceId: string, pin: string): Promis
   let reason: "unknown_code" | "outside_window" | "keypad_locked" = "unknown_code";
   if (row.state.keypadLockedUntil && row.state.keypadLockedUntil > ctx.now) reason = "keypad_locked";
   else {
-    const codes = await ctx.tx.select().from(simCode).where(and(eq(simCode.deviceId, deviceId), eq(simCode.pin, pin)));
+    const lookup = /^\d{6}$/.test(pin) ? pinLookup(getEnv().PIN_LOOKUP_SECRET, pin) : "";
+    const codes = await ctx.tx.select().from(simCode).where(and(eq(simCode.deviceId, deviceId), eq(simCode.pinLookup, lookup)));
     const valid = codes.find(c => c.validFrom <= ctx.now && ctx.now < c.validTo);
     if (valid) {
       const [assignment] = await ctx.tx.select().from(credentialAssignment).where(eq(credentialAssignment.deviceCodeRef, valid.ref));

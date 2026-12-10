@@ -8,9 +8,9 @@ import {
 import { calendarModule, setCalendarPricing } from "@/src/modules/calendar";
 import { quoteFor } from "@/src/modules/pricing";
 import { confirmationStep, paymentStatus, paymentsModule } from "@/src/modules/payments";
-import { accessModule, ticket } from "@/src/modules/access";
+import { accessModule, ticket, serviceAccessPoints } from "@/src/modules/access";
 import {
-  dispatchModule, setCurrentAndNextProvider, setReservationFacilityProvider, setScheduleProvider,
+  dispatchModule, setCurrentAndNextProvider, setReservationFacilityProvider, setScheduleProvider, setServiceAccessPointsProvider,
 } from "@/src/modules/dispatch";
 import {
   notifyModule, setManageTokenProvider, setReservationContactProvider, setTicketProvider as setNotifyTicketProvider,
@@ -56,6 +56,7 @@ setReservationContactProvider(async (db, reservationId) => {
 setScheduleProvider(confirmedSchedule);
 setReservationFacilityProvider(reservationFacilityId);
 setCurrentAndNextProvider((db, facilityId, now) => currentAndNext(db, facilityId, now));
+setServiceAccessPointsProvider(serviceAccessPoints);
 
 /** Wołane w adapterze HTTP i w workerze. Nie otwiera połączenia z bazą. */
 export function bootstrap(): void {

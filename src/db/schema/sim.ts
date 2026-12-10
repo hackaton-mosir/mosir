@@ -7,5 +7,6 @@ export const simDevice = pgTable("sim_device", {
   keypadLockedUntil: instant("keypad_locked_until"), switchOn: boolean("switch_on").notNull().default(false), createdAt: createdAt(),
 }, (t) => [check("sim_battery_range", sql`${t.batteryPct} BETWEEN 0 AND 100`)]);
 export const simCode = pgTable("sim_code", {
-  id: uuid("id").primaryKey(), deviceId: uuid("device_id").notNull().references(() => device.id), pin: text("pin").notNull(), validFrom: instant("valid_from").notNull(), validTo: instant("valid_to").notNull(), ref: text("ref").notNull().unique(), createdAt: createdAt(),
+  // Keep the legacy SQL column name; simulated hardware only stores a keyed lookup.
+  id: uuid("id").primaryKey(), deviceId: uuid("device_id").notNull().references(() => device.id), pinLookup: text("pin").notNull(), validFrom: instant("valid_from").notNull(), validTo: instant("valid_to").notNull(), ref: text("ref").notNull().unique(), createdAt: createdAt(),
 });

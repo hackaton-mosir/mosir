@@ -12,6 +12,7 @@ export const DispatchOverviewSchema = z.object({
     slug: IdSchema, name: z.string(), light: z.enum(["on", "off"]).nullable(),
     current: DispatchReservationSchema.optional(), next: DispatchReservationSchema.optional(),
     devices: z.array(z.object(DeviceStateShape)),
+    accessPoints: z.array(z.object({ id: z.uuid(), deviceName: z.string(), online: z.boolean() })),
   })),
   alerts: z.array(z.object({
     id: IdSchema, type: z.enum(["BRUTE_FORCE", "LOW_BATTERY", "OFFLINE"]),
@@ -29,6 +30,12 @@ export const DispatchFeedResponseSchema = z.object({
   ...ServerTimeShape, events: z.array(FeedEventSchema),
 });
 export const UnlockRequestSchema = z.object({ reason: z.string().trim().min(1) }).strict();
+export const ServiceCodeRequestSchema = z.object({ accessPointId: z.uuid(), reason: z.string().trim().min(1).max(1000) }).strict();
+export const ServiceCodeResponseSchema = z.object({
+  ...ServerTimeShape, grantId: z.uuid(), accessPointId: z.uuid(), pin: z.string().regex(/^\d{6}$/), expiresAt: UtcInstantSchema,
+});
+export type ServiceCodeRequest = z.infer<typeof ServiceCodeRequestSchema>;
+export type ServiceCodeResponse = z.infer<typeof ServiceCodeResponseSchema>;
 // Unlock returns HTTP 204 and therefore has no JSON response schema.
 export type DispatchOverview = z.infer<typeof DispatchOverviewSchema>;
 export type DispatchFeedQuery = z.infer<typeof DispatchFeedQuerySchema>;

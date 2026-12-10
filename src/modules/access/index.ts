@@ -2,6 +2,7 @@ import { onHeld, onConfirmed, onReservationClosed, onCancelled, onOccurrencesRem
 import { reconcileDevice, windowEnded, remoteUnlockJob } from "./app/jobs";
 export * from "./app/queries";
 export * from "./app/simulator";
+export { issueServiceCode, serviceAccessPoints } from "./app/service-codes";
 export * from "./driver";
 export { createSimDriver } from "./drivers/sim";
 export { onHeld, onConfirmed, onReservationClosed, onOccurrencesRemoved, onOccurrenceAdded, onDeviceOnline } from "./app/grants";
