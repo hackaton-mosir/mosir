@@ -15,3 +15,5 @@ import { conflictDeadline } from "./app/conflicts";
 export const bookingModule = { name: "booking", events: { "payment.succeeded": onPaymentSucceeded, "calendar.conflict_detected": onCalendarConflict,
     "reservation.expired": scheduleAnonymisation, "reservation.cancelled": scheduleAnonymisation, "occurrence.ended": scheduleAnonymisation },
   jobs: { "booking.anonymise": anonymiseReservation, "booking.hold_expired": holdExpired, "booking.occurrence_ended": occurrenceEnded, "booking.conflict_deadline": conflictDeadline } };
+
+export { recoveryEmailHash, recoverReservationLinks } from "./app/recovery";

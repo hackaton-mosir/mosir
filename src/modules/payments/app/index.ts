@@ -110,6 +110,11 @@ export async function paymentStatus(database: DbExecutor | Ctx, reservationId: s
 
 /** Keep financial history, remove the customer capability stored by the mock provider. */
 export async function eraseReservationPaymentLinks(ctx: Ctx, reservationId: string): Promise<void> {
+  await refreshReservationPaymentLinks(ctx, reservationId, "/");
+}
+
+/** Recovery rotates the capability; even an already-open mock checkout must return to the new link. */
+export async function refreshReservationPaymentLinks(ctx: Ctx, reservationId: string, returnUrl: string): Promise<void> {
   const sessions = ctx.tx.select({ externalId: payment.externalId }).from(payment).where(eq(payment.reservationId, reservationId));
-  await ctx.tx.update(mockGatewaySession).set({ returnUrl: "/" }).where(inArray(mockGatewaySession.externalId, sessions));
+  await ctx.tx.update(mockGatewaySession).set({ returnUrl }).where(inArray(mockGatewaySession.externalId, sessions));
 }

@@ -20,3 +20,20 @@ export function renderMail(kind: MailKind, contact: ReservationContact, manageUr
   lines.push("", "Sport po dzwonku · MOSiR Lublin");
   return { subject: `${subject} · ${contact.shortCode}`, body: lines.join("\n") };
 }
+
+export type ReservationLink = {
+  facilityName: string; url: string; occurrences: { start: string; end: string }[];
+};
+
+/** One message, one capability per reservation (including the entire club series). */
+export function renderReservationLinks(links: ReservationLink[]): { subject: string; body: string } {
+  return { subject: "Twoje rezerwacje · Sport po dzwonku", body: [
+    "Oto linki do zarządzania Twoimi rezerwacjami:", "",
+    ...links.flatMap((link) => [link.facilityName,
+      ...link.occurrences.map((item) => formatDateRange(item.start, item.end)),
+      `Zarządzaj rezerwacją: ${link.url}`, ""]),
+    "Poprzednie linki do tych rezerwacji straciły ważność.",
+    "Zachowaj te linki dla siebie — dają dostęp do Twoich rezerwacji.", "",
+    "Sport po dzwonku · MOSiR Lublin",
+  ].join("\n") };
+}
