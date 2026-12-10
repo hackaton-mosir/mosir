@@ -61,6 +61,12 @@ export function PanelFrame({
                 </Link>
                 <Link
                   className="rounded-lg px-3 py-3 text-sm font-semibold hover:bg-muted"
+                  href="/panel/raport"
+                >
+                  Raport
+                </Link>
+                <Link
+                  className="rounded-lg px-3 py-3 text-sm font-semibold hover:bg-muted"
                   href="/dyspozytor"
                 >
                   Dyspozytor

@@ -23,6 +23,7 @@ Compose uruchamia Postgresa 16, jednorazową migrację i seed, serwer WWW oraz o
 | [localhost:3000](http://localhost:3000/) | Portal mieszkańca |
 | [/panel](http://localhost:3000/panel) | Wybór konta, obiekty, ustawienia, rezerwacje i zdarzenia |
 | [/dyspozytor](http://localhost:3000/dyspozytor) | Panel operatora MOSiR |
+| [/panel/raport](http://localhost:3000/panel/raport) | Raport miesięczny pilotażu i CSV |
 | [/dev](http://localhost:3000/dev) | Zegar biznesowy, reset i skróty scenariuszy |
 | [/dev/symulator](http://localhost:3000/dev/symulator) | Klawiatury, łączność, bateria, światło i domofon |
 | [/dev/poczta](http://localhost:3000/dev/poczta) | Lokalna skrzynka z biletami i linkami do rezerwacji |
@@ -69,7 +70,7 @@ Mieszkaniec i klub rezerwują bez konta, podając e-mail. Link `/r/<token>` z bi
 
 Wszystkie godziny poniżej są polskie. Zacznij od „Reset demo” na [/dev](http://localhost:3000/dev). Seed obejmuje pięć obiektów: dwa Orliki, dwie sale i basen poza sprzedażą. Na Husarskiej we wtorek **19:00–20:00 jest wolne**, a 18:00–19:00 i 20:00–21:00 są opłacone. Sala SP 31 ma opłaconą sobotę 19.12, 10:00–11:30, dla `klub.orzel@example.com`. Na Kraśnickiej jest opłacone 20:00–21:00, bateria bramy ma 18%, a boczne wejście sali SP 31 jest offline.
 
-Kolejność zegara dla wspólnego pokazu: **17:00 → 18:55 → 20:10 → S2 +15 min → 21:04 → 21:06**. Zegar nie pozwala się cofać. Skróty S1, S2, S3, S6 i S8 są na `/dev`; S4 i S7 otwieraj pod podanymi niżej adresami. Po zmianie zegara odśwież otwartą stronę rezerwacji, jeśli jeszcze nie pobrała nowego stanu.
+Kolejność zegara dla wspólnego pokazu: **17:00 → 18:55 → 20:10 → S2 +15 min → 21:04 → 21:06**. Zegar nie pozwala się cofać. Skróty S1, S2, S3, S6 i S8 są na `/dev`; S4, S7 i S9 otwieraj pod podanymi niżej adresami. Po zmianie zegara odśwież otwartą stronę rezerwacji, jeśli jeszcze nie pobrała nowego stanu.
 
 ### S1 — rezerwacja, płatność, bilet i wejście
 
@@ -137,6 +138,21 @@ Testy: `I-D2`, `I-D5`, `routes-dispatch.int.test.ts`.
 
 Testy: `I-D4`, `dispatch.int.test.ts`. Bezpośrednio po 21:00 panel nie powinien przedstawiać zakończonej rezerwacji jako trwającej.
 
+### S9 — listopadowy raport dla gminy
+
+1. Po resecie zaloguj **Operatora MOSiR** i otwórz [Raport pilotażu](http://localhost:3000/panel/raport) z nawigacji panelu. Domyślny miesiąc to **listopad 2026**; wybór innego miesiąca zatwierdź przyciskiem „Pokaż raport”.
+2. Sprawdź KPI, wykres wykorzystania i tabelę pięciu obiektów: **711,5 h / 1341 h, 53,06%, 77 597,50 zł i 31 incydentów** (10 prób włamania, 8 niskich baterii, 13 offline).
+3. Porównanie „przed pilotażem” to stałe, przykładowe wartości miesięczne: **287 h, 21,40%, 30 530 zł i 28 incydentów**. Zmiana wykorzystania wynosi **+31,66 p.p.**, liczby godzin **+147,91%**. To dane demonstracyjne, nie wyniki rzeczywistego pilotażu miasta.
+4. Kliknij **„Pobierz CSV”**. Plik zawiera te same wyniki, sumę i wartości odniesienia; ma UTF-8 i polski separator `;`. Dyrektor SP 31 widzi tylko swoje dwa obiekty, także w CSV i sumach.
+
+Historia listopada powstaje deterministycznie (`mulberry32`, ziarno 42): 604 zakończone rezerwacje i płatności oraz 31 rozwiązanych alertów. Jest wstawiana partiami bez odtwarzania dawnych zadań, maili, kodów i zajętości kalendarza; grudniowe S1–S8 pozostają dostępne. Objęto również symulowaną historię basenu, który obecnie pozostaje poza sprzedażą online. Ponowny seed uzupełni historię również na istniejącym, kompletnym wolumenie demo.
+
+Raport jest odczytem `event_log` (`occurrence.ended`, `alert.opened`) powiązanym z zakończonymi terminami, opłaconymi płatnościami i alertami. Powtórzone zdarzenia nie zwiększają wyników. Przychód przypisujemy do wykonanej usługi, niezależnie od daty wpłaty; termin przecinający granicę miesiąca jest dzielony proporcjonalnie. Nie jest to raport przepływów pieniężnych. Mianownik wykorzystania to suma godzin operatora pomniejszona o szkołę i zamknięcia w kalendarzu opublikowanego planu z aktualnie zapisanymi ustawieniami, pomnożona przez liczbę zasobów. Dodane blokady szkolne i zmiany godzin operatora są uwzględniane. Raport przelicza dostępność według obowiązującej konfiguracji także dla starszych miesięcy; pełne odtwarzanie wersji harmonogramu w czasie pozostaje dalszym krokiem. Tygodnie rozwijamy według lokalnych dni `Europe/Warsaw`, granice czasu są półotwarte `[start, end)`.
+
+HTTP: `GET /api/v1/panel/reports?month=2026-11`, eksport: `&format=csv`. Obie odpowiedzi wymagają sesji personelu i są wyłączone z cache. Zakres szkoły pochodzi wyłącznie z podpisanej sesji.
+
+Testy: [reports.int.test.ts](tests/integration/reports.int.test.ts), [reports.http.test.ts](tests/http/reports.http.test.ts), [aggregate.test.ts](src/modules/reports/domain/aggregate.test.ts). Mobilny widok, wybór miesiąca i pobranie CSV: `BASE_URL=http://localhost:3000 node tests/e2e/reports-browser.mjs` (wymaga aplikacji z seedem i `DEV_MODULES=1`).
+
 ## Architektura
 
 TypeScript, Next.js 16 i React 19, Drizzle oraz PostgreSQL. Modularny monolit ma dwa procesy korzystające z tego samego kodu i bazy. [Compose](docker-compose.yml) dodaje jednorazową usługę `migrate` przed startem aplikacji.
@@ -170,6 +186,7 @@ flowchart TD
   dispatch --> booking
   dispatch --> access
   dispatch --> plans
+  reports --> plans
 ```
 
 ```mermaid
@@ -312,7 +329,7 @@ Tabela aktualizuje założenia z [pierwotnej wizji](docs/Tab_1.md) do stanu impl
 - Prawdziwe PayU/P24, TTLock, ESOK, SMTP, kody serwisowe i fizyczne procedury awaryjne.
 - Sprzedaż wejść na basen („wkrótce”), karnety, faktury i podział płatności między graczy.
 - Procentowe zwroty zależne od czasu. Dostępny jest pełny zwrot za anulowany lub kolidujący termin; w serii może to stanowić część sumy całej płatności.
-- S5: check-in ze zdjęciem szkody; S9: miesięczny raport pilotażu i porównanie wykorzystania.
+- S5: check-in ze zdjęciem szkody.
 - Anulowanie nieopłaconych lub zakończonych rezerwacji przez personel. Panel anuluje opłacone aktywne lub kolidujące terminy z wymaganym powodem i pełnym zwrotem, także po terminie anulowania dostępnym klientowi. API `POST /api/v1/panel/reservations/:id/cancel` przyjmuje `{ reason, occurrenceIds? }`; brak listy oznacza wszystkie pozostałe aktywne lub kolidujące terminy.
 - Pełny edytor planów i maili, CEL, Monaco, broker i mikroserwisy. Backend waliduje i publikuje YAML, ale panel nie ma pełnego edytora planu.
 - Produkcyjne odzyskiwanie linków i transport poczty produkcyjnej.
@@ -364,8 +381,10 @@ Konfiguracja sama uruchamia migracje testowej bazy, ustawia `DEV_MODULES=1` i `T
 | `H-S1`, `H-S2`: rezerwacja przez HTTP, podpisana płatność i wygaśnięcie | [booking-flow.http.test.ts](tests/http/booking-flow.http.test.ts) |
 | `H-S3`, `H-S4`: dzień otwarty, przeniesienie i zakup serii | [school-series.http.test.ts](tests/http/school-series.http.test.ts) |
 | Role, cudza szkoła i zapis ustawień; ochrona linków i anulowanie klienta | [panel.http.test.ts](tests/http/panel.http.test.ts), [manage.http.test.ts](tests/http/manage.http.test.ts) |
-| Pięć obiektów, sześć opłaconych rezerwacji i podgląd 10/14 | [seed.int.test.ts](tests/integration/seed.int.test.ts) |
+| `S9`: stabilne liczby listopada, zdarzenia, CSV i ograniczenie do szkoły | [reports.int.test.ts](tests/integration/reports.int.test.ts), [reports.http.test.ts](tests/http/reports.http.test.ts) |
+| Pięć obiektów, sześć grudniowych opłaconych rezerwacji i podgląd 10/14 | [seed.int.test.ts](tests/integration/seed.int.test.ts) |
 | `E-S1`: rezerwacja, płatność i bilet w przeglądarce na 390 px | [s1-browser.mjs](tests/e2e/s1-browser.mjs) |
+| `E-S9`: raport na 390 px, wybór miesiąca, pobranie CSV i rola dyrektora | [reports-browser.mjs](tests/e2e/reports-browser.mjs) |
 
 [CI](.github/workflows/ci.yml) wykonuje instalację z lockfile, typecheck, lint, dependency-cruiser, testy jednostkowe, migracje, testy integracyjne/HTTP i build Next.js. Przed oddaniem można powtórzyć build: `npm run build`. Granice modułów sprawdza `npm run deps`, a typy kontraktów i kodu są sprawdzane przez TypeScript. Nie podajemy wskaźnika pokrycia, którego nie zmierzyliśmy.
 
@@ -381,7 +400,7 @@ W [rejestrze błędów AI](docs/ai-bledy.md) zapisaliśmy rzeczywiste pomyłki, 
 
 1. Integracja sandboxa PayU/P24, sterownika sprzętowego i transportu SMTP. Sprawdzenie ograniczeń TTLock dotyczących tego samego PIN-u w wielu oknach, limitu kodów i odwołania przy offline.
 2. Wykonywanie retencji danych i pełna rotacja sekretów. Produkcyjne logowanie personelu i odzyskiwanie linków mieszkańca.
-3. Zakończenie operacji personelu, kody serwisowe i obsługa zadań serwisu. Następnie check-in ze szkodą (S5) oraz raport dla gminy z dziennika zdarzeń (S9).
+3. Zakończenie operacji personelu, kody serwisowe i obsługa zadań serwisu. Następnie check-in ze szkodą (S5).
 4. Pilotaż jednego obiektu, procedury dostępu awaryjnego i pomiary. Przy rozszerzeniu z 5 do 40 obiektów najpierw zmierzyć koszt liczenia dostępności; w razie potrzeby dodać cache unieważniany zdarzeniami. Nie wykonaliśmy testu obciążeniowego dla 40 obiektów. Limity w pamięci procesu wymagają wspólnego magazynu przy wielu instancjach WWW; broker może przejąć publikację zdarzeń z outboxa.
 
 ## Dokumenty

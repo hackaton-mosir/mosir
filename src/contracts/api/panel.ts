@@ -41,3 +41,23 @@ export type UpdateSettingRequest = z.infer<typeof UpdateSettingRequestSchema>;
 export type UpdateSettingResponse = z.infer<typeof UpdateSettingResponseSchema>;
 export type WeekViewQuery = z.infer<typeof WeekViewQuerySchema>;
 export type WeekView = z.infer<typeof WeekViewSchema>;
+
+export const ReportMonthSchema = z.string().regex(/^20\d{2}-(0[1-9]|1[0-2])$/, "Wybierz prawidłowy miesiąc.");
+export const ReportQuerySchema = z.object({
+  month: ReportMonthSchema.default("2026-11"), format: z.enum(["json", "csv"]).default("json"),
+}).strict();
+const ReportMetricsShape = {
+  bookedHours: z.number().nonnegative(), sellableHours: z.number().nonnegative(),
+  utilisationPct: z.number().nonnegative(), revenueGrosze: z.number().int().nonnegative(),
+  incidents: z.object({ BRUTE_FORCE: z.number().int().nonnegative(), LOW_BATTERY: z.number().int().nonnegative(), OFFLINE: z.number().int().nonnegative() }),
+  incidentCount: z.number().int().nonnegative(),
+};
+const ReportMetricsSchema = z.object(ReportMetricsShape);
+export const MonthlyReportResponseSchema = z.object({
+  ...ServerTimeShape, month: ReportMonthSchema, timezone: z.literal("Europe/Warsaw"),
+  facilities: z.array(z.object({ id: IdSchema, slug: IdSchema, name: z.string(), ...ReportMetricsShape,
+    baseline: ReportMetricsSchema.nullable() })),
+  totals: ReportMetricsSchema, baseline: ReportMetricsSchema.nullable(),
+  utilisationChangePp: z.number().nullable(), bookedHoursChangePct: z.number().nullable(),
+});
+export type MonthlyReport = z.infer<typeof MonthlyReportResponseSchema>;

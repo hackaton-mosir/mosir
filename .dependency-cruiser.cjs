@@ -1,6 +1,7 @@
 /** Architecture boundaries from docs/plan-implementacji.md, section 3. */
 const moduleGraph = {
   pricing: [],
+  reports: ["plans"],
   calendar: [],
   settings: [],
   plans: ["settings"],
