@@ -39,7 +39,7 @@ async function listing(ctx: Ctx, record: FacilityRecord, availability?: DaySlots
     school: { id: record.schoolId, name: schoolRecord?.name ?? m.school, district }, priceFromGrosze: price,
     facility: { id: record.id, slug: record.slug, name: m.name, type: m.type, schoolId: record.schoolId, address: m.address,
       ...location, slotMinutes: m.booking.slotMinutes, maxSlots: m.booking.maxSlots, priceFrom: price / 100,
-      disciplines: m.disciplines as Listing["facility"]["disciplines"], amenities: m.amenities, photoHue: m.photoHue },
+      disciplines: m.disciplines as Listing["facility"]["disciplines"], amenities: m.amenities, photoHue: m.photoHue, pinLength: 6 },
     nextFree: days.flatMap(d => d.slots).filter(s => s.state === "free").slice(0, 3).map(s => slotModel({ ...s, start: s.start.toISOString(), end: s.end.toISOString() })) };
 }
 export async function searchListings(filters: SearchFilters = {}) {

@@ -5,7 +5,9 @@ import type { Facility, DayAvailability, Slot, SlotState } from "./types";
 
 export const WEEK_START = "2026-12-15";
 const DAYS_IN_STRIP = 7;
-const CLOSED_DAY = "2026-12-19";
+/** Przerwa operatora na Orliku Husarska (por. notice obiektu). */
+const MAINTENANCE_DAY = "2026-12-19";
+const MAINTENANCE_NOTE = "wymiana siatek";
 
 /** Zajęte terminy (data → godziny rozpoczęcia) */
 const TAKEN: Readonly<Record<string, readonly string[]>> = {
@@ -38,19 +40,19 @@ function priceFor(date: string, time: string): number {
   return Number(time.slice(0, 2)) < 17 ? 80 : 120;
 }
 
-function stateFor(date: string, time: string, start: string): SlotState {
-  if (date === CLOSED_DAY) return "closed";
-  if (SCHOOL[date]?.includes(time)) return "school";
-  if (new Date(start) <= new Date(MOCK_NOW)) return "past";
-  if (TAKEN[date]?.includes(time)) return "taken";
-  return "free";
+function stateFor(date: string, time: string, start: string): { state: SlotState; note?: string } {
+  if (date === MAINTENANCE_DAY) return { state: "maintenance", note: MAINTENANCE_NOTE };
+  if (SCHOOL[date]?.includes(time)) return { state: "school", note: "zajęcia SKS" };
+  if (new Date(start) <= new Date(MOCK_NOW)) return { state: "too_soon" };
+  if (TAKEN[date]?.includes(time)) return { state: "taken" };
+  return { state: "free" };
 }
 
 function buildDay(date: string, facility: Facility): DayAvailability {
   if (facility.id === "orlik-husarska") {
     return { date, slots: startTimes(date).map((time) => {
       const start = warsaw(date, time);
-      return { id: `${date}T${time}`, start, end: addMinutes(start, facility.slotMinutes), state: stateFor(date, time, start), price: priceFor(date, time) };
+      return { id: `${date}T${time}`, start, end: addMinutes(start, facility.slotMinutes), ...stateFor(date, time, start), price: priceFor(date, time) };
     }) };
   }
 
@@ -61,13 +63,14 @@ function buildDay(date: string, facility: Facility): DayAvailability {
   const slots = Array.from({ length: count }, (_, index): Slot => {
     const start = addMinutes(from, index * facility.slotMinutes);
     const end = addMinutes(start, facility.slotMinutes);
-    const school = facility.id === "sala-husarska" &&
-      ((date === "2026-12-19" && start < warsaw(date, "14:00")) ||
-       (date === "2026-12-17" && start < warsaw(date, "19:30") && end > warsaw(date, "18:00")));
-    const state = school ? "school" : start <= new Date(MOCK_NOW).toISOString() ? "past"
+    const schoolNote = facility.id !== "sala-husarska" ? undefined
+      : date === "2026-12-19" && start < warsaw(date, "14:00") ? "dzień otwarty szkoły"
+      : date === "2026-12-17" && start < warsaw(date, "19:30") && end > warsaw(date, "18:00") ? "jasełka"
+      : undefined;
+    const state: SlotState = schoolNote ? "school" : start <= new Date(MOCK_NOW).toISOString() ? "too_soon"
       : date === WEEK_START && !listed.includes(start) ? "taken" : "free";
     const price = facility.id === "sala-husarska" ? 130 : facility.priceFrom;
-    return { id: start, start, end, state, price };
+    return { id: start, start, end, state, price, ...(schoolNote && { note: schoolNote }) };
   });
   return { date, slots };
 }

@@ -32,9 +32,16 @@ export interface Facility {
   readonly photoHue: number;
   readonly notice?: string;
   readonly mapPin: { readonly x: number; readonly y: number };
+  /** Długość PIN-u do zamków obiektu (4–8 cyfr). Ustawia operator obiektu. */
+  readonly pinLength: number;
 }
 
-export type SlotState = "free" | "taken" | "school" | "closed" | "past";
+/**
+ * free – do kupienia; taken – inna rezerwacja; school – czas szkoły;
+ * maintenance – przerwa operatora (opis w `note`); closed – obiekt nieczynny;
+ * too_soon – start minął albo jest bliżej niż wymagane wyprzedzenie rezerwacji.
+ */
+export type SlotState = "free" | "taken" | "school" | "maintenance" | "closed" | "too_soon";
 
 export interface Slot {
   readonly id: string;
@@ -42,6 +49,8 @@ export interface Slot {
   readonly end: string;
   readonly state: SlotState;
   readonly price: number;
+  /** Publiczny opis blokady, np. „wymiana siatek”, „jasełka”. */
+  readonly note?: string;
 }
 
 export interface DayAvailability {

@@ -416,7 +416,7 @@ Dlaczego dwa constrainty: jeden `EXCLUDE (resource_id =, period &&)` zabroniłby
 | --- | --- | --- |
 | `device` | `id`, `facility_id`, `name`, `driver`, `config jsonb`, `online`, `battery_pct`, `last_seen_at` | `(facility_id, name)` unikalne. Wiersze tworzone przy publikacji planu po nazwie, więc id są stabilne między wersjami |
 | `access_point` | `id`, `facility_id`, `name`, `device_id`, `position` | `(facility_id, name)` unikalne |
-| `access_grant` | `id`, `reservation_id`, `facility_id`, `path_name`, `status` (`pending`, `active`, `revoked`, `expired`), `key_version`, `pin_version`, `pin_lookup` | indeks `(reservation_id)` |
+| `access_grant` | `id`, `reservation_id`, `facility_id`, `path_name`, `status` (`pending`, `active`, `revoked`, `expired`), `key_version`, `pin_version`, `pin_length`, `pin_lookup` | indeks `(reservation_id)`; `CHECK (pin_length BETWEEN 4 AND 8)` |
 | `credential_assignment` | `id`, `grant_id`, `occurrence_id`, `access_point_id`, `device_id`, `window_start`, `window_end`, `pin_lookup`, `status` (`to_install`, `installed`, `to_remove`, `removed`), `device_code_ref` | `(grant_id, occurrence_id, access_point_id)` unikalne |
 | `sim_device` | `device_id`, `locked`, `online`, `battery_pct`, `keypad_locked_until`, `switch_on` | właściciel: sterownik `sim` |
 | `sim_code` | `id`, `device_id`, `pin`, `valid_from`, `valid_to`, `ref` | pamięć zamka; PIN jawny tak jak w prawdziwym zamku, nigdy nie trafia do API panelu |
@@ -616,11 +616,13 @@ type WebhookResult = { externalId: string; eventId: string; status: 'paid' | 'fa
 
 ```
 raw   = HMAC_SHA256(PIN_SECRET_v{key_version}, grant_id + ":" + pin_version)
-pin   = (uint32_be(raw[0..4]) mod 1_000_000).toString().padStart(6, "0")
+n     = grant.pin_length                       // z ustawienia dlugosc_pinu obiektu w chwili potwierdzenia, 4–8
+pin   = (uint64_be(raw[0..8]) mod 10^n).toString().padStart(n, "0")
 lookup = HMAC_SHA256(PIN_LOOKUP_SECRET, pin)
 ```
 
-- **Słabe PIN-y** (`000000`, `123456`, sześć takich samych cyfr, rosnące i malejące ciągi) zwiększają `pin_version`.
+- **Długość ustawia operator obiektu** (`dlugosc_pinu`, 4–8 cyfr, domyślnie 6). Grant zapamiętuje długość z chwili potwierdzenia, więc zmiana ustawienia nie zmienia PIN-ów już wydanych.
+- **Słabe PIN-y** (same jednakowe cyfry, rosnące i malejące ciągi, np. `0000`, `123456`) zwiększają `pin_version`.
 - **Kolizja:** przy aktywacji grantu lock na urządzenia ścieżki (posortowane), zapytanie o `pin_lookup` aktywnych przydziałów na tych urządzeniach, a przy trafieniu `pin_version + 1` (maks. 10 prób, potem błąd). Sprawdzamy **synchronicznie przy potwierdzeniu**, bo PIN pokazujemy klientowi od razu. Wykrycie kolizji dopiero przy wgrywaniu na zamek zmieniłoby PIN, który klient już widział.
 - **Rotacja sekretu:** grant pamięta `key_version`. Nowy sekret dotyczy tylko nowych grantów, a stare PIN-y na zamkach dalej się zgadzają.
 - PIN nie leży w żadnej tabeli domeny ani w `event_log`. Bilet, mail i strona `/r/:token` wyliczają go na bieżąco. Jedyne miejsce z jawnym PIN-em to `sim_code`, czyli pamięć zamka, tak jak w prawdziwym sprzęcie.
@@ -728,6 +730,7 @@ yaml → parseDocument(src, { lineCounter }) → błędy składni z linią
 | `date_list` | `[LocalDate]` | `dni_wolne_od_szkoly`: szkoła (ferie, przerwa świąteczna; wtedy stały grafik szkoły nie obowiązuje) |
 | `price_table` | `[{ days, from, to, price_per_hour }]` | `cennik`: operator |
 | `duration` | minuty | `czas_na_platnosc`: operator |
+| `number` | liczba z limitami | `dlugosc_pinu` (4–8): operator |
 
 - Każdy typ to `{ schema: zod, component: 'WeeklySchedule' | …, validate(value, limits) }`. Panel renderuje formularz po nazwie komponentu.
 - Zapis (`PUT …/settings/[key]`): sprawdzenie roli i właściciela, walidacja, nowa wersja w `setting_value`, `emit('settings.changed', { key })`. Handler kalendarza przelicza blokady, jeśli klucz jest użyty w `calendar`. Wszystko w jednej transakcji: dyrektor zapisuje dzień otwarty, a konflikty, maile i zdjęcie okien z kodów dzieją się atomowo.

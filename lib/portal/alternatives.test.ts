@@ -15,7 +15,7 @@ describe("alternative booking quotes", () => {
       { slug: "orlik", start: slot(17).start, end: slot(18).end, slots: 2, priceGrosze: 14000 },
     ]);
   });
-  it.each(["taken", "school", "closed", "past"] as const)("never proposes a %s slot", (state) => {
+  it.each(["taken", "school", "maintenance", "closed", "too_soon"] as const)("never proposes a %s slot", (state) => {
     expect(findAlternativeQuotes("orlik", [day([slot(15), slot(16, state), slot(17)])], 2)).toEqual([]);
   });
   it("does not cross missing slots or day boundaries", () => {

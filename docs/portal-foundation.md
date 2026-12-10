@@ -24,6 +24,7 @@ rejectPayment(token: string): Promise<Result<Reservation>>
 
 const DEMO_WEEK_START = "2026-12-15"
 const PAYMENT_HOLD_MINUTES = 15
+const LEAD_MINUTES = 30            // później sloty mają stan too_soon
 ```
 
 Publiczne typy są zdefiniowane w [lib/portal/types.ts](../lib/portal/types.ts):
@@ -44,7 +45,8 @@ interface Listing {
 interface DayAvailability { date: string; slots: readonly Slot[] }
 interface Slot {
   id: string; start: string; end: string;
-  state: "free" | "taken" | "school" | "closed" | "past";
+  state: "free" | "taken" | "school" | "maintenance" | "closed" | "too_soon";
+  note?: string; // opis blokady: „wymiana siatek”, „jasełka”
   priceGrosze: number; price: number;
 }
 interface Quote {

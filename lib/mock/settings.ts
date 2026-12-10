@@ -1,4 +1,5 @@
 /** Walidacja formularzy ustawień — czyste funkcje, testowane. */
+import { PIN_LENGTH } from "@/src/contracts/access";
 
 export interface TimeRangeInput {
   readonly from: string; // "HH:MM"
@@ -42,5 +43,13 @@ export function validatePrice(value: string): string | null {
 
 export function validateHoldMinutes(value: number): string | null {
   if (!Number.isInteger(value) || value < 5 || value > 30) return "Od 5 do 30 minut";
+  return null;
+}
+
+/** Długość PIN-u wybiera operator obiektu: od 4 do 8 cyfr. */
+export function validatePinLength(value: number): string | null {
+  if (!Number.isInteger(value) || value < PIN_LENGTH.min || value > PIN_LENGTH.max) {
+    return `Od ${PIN_LENGTH.min} do ${PIN_LENGTH.max} cyfr`;
+  }
   return null;
 }

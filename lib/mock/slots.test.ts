@@ -10,12 +10,12 @@ describe("getWeekAvailability", () => {
   });
 
   it("marks slots before mock now as past", () => {
-    expect(week[0].slots.find((s) => s.id === "2026-12-15T17:00")?.state).toBe("past");
+    expect(week[0].slots.find((s) => s.id === "2026-12-15T17:00")?.state).toBe("too_soon");
   });
 
   it("closes the whole day of the net replacement", () => {
     const saturday = week.find((d) => d.date === "2026-12-19");
-    expect(saturday?.slots.every((s) => s.state === "closed")).toBe(true);
+    expect(saturday?.slots.every((s) => s.state === "maintenance" && s.note === "wymiana siatek")).toBe(true);
   });
 
   it("offers 19:00 today for 120 zł (S1)", () => {
