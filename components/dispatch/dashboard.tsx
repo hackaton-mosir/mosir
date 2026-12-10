@@ -1,95 +1,351 @@
 "use client";
 
 import Link from "next/link";
-import { useId, useState } from "react";
-import { Battery, Lightbulb, LockKeyhole, UnlockKeyhole, PhoneCall, Radio, Wifi, WifiOff } from "lucide-react";
+import { useState } from "react";
+import {
+  Battery,
+  Lightbulb,
+  LockKeyhole,
+  UnlockKeyhole,
+  PhoneCall,
+  Radio,
+  Wifi,
+  WifiOff,
+} from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
-import { DispatchOverviewSchema, UnlockRequestSchema, type DispatchOverview } from "@/src/contracts/api";
+import {
+  DispatchOverviewSchema,
+  type DispatchOverview,
+} from "@/src/contracts/api";
 import { formatDateRange, formatDay, formatTime } from "@/lib/format";
 import { command, facilityHref } from "@/components/panel/api";
 import { useResource } from "@/components/panel/use-resource";
-import { EmptyState, ErrorState, LoadingState, PageHeading } from "@/components/panel/shared";
+import {
+  EmptyState,
+  ErrorState,
+  LoadingState,
+  PageHeading,
+} from "@/components/panel/shared";
 import { sortedAlerts } from "./feed-values";
 import { LiveFeed } from "./feed";
+import { UnlockForm } from "./unlock-form";
 
 type Facility = DispatchOverview["facilities"][number];
-const ALERT_LABELS = { BRUTE_FORCE: "Wiele nieudanych prób wejścia", LOW_BATTERY: "Niska bateria", OFFLINE: "Urządzenie offline" };
+const ALERT_LABELS = {
+  BRUTE_FORCE: "Wiele nieudanych prób wejścia",
+  LOW_BATTERY: "Niska bateria",
+  OFFLINE: "Urządzenie offline",
+};
 
-function UnlockForm({ devices, refresh }: { devices: Facility["devices"]; refresh: () => void }) {
-  const locks = devices.filter((device) => device.locked !== undefined);
-  const [target, setTarget] = useState("");
-  const [reason, setReason] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<unknown>();
-  const [validation, setValidation] = useState("");
-  const prefix = useId();
-  const selected = locks.find((device) => device.id === (target || locks[0]?.id));
-  async function unlock(event: React.FormEvent) {
-    event.preventDefault();
-    const parsed = UnlockRequestSchema.safeParse({ reason });
-    if (!parsed.success) { setValidation("Podaj powód zdalnego otwarcia."); return; }
-    if (!selected?.online) return;
-    setBusy(true); setError(undefined); setValidation("");
-    try {
-      await command(`/dispatch/devices/${encodeURIComponent(selected.id)}/unlock`, "POST", parsed.data);
-      setReason(""); toast.success("Zamek otwarty. Powód zapisano w dzienniku."); refresh();
-    } catch (error) { setError(error); }
-    finally { setBusy(false); }
-  }
-  if (!locks.length) return <p className="text-xs text-muted-foreground">Brak zamka do zdalnego otwarcia.</p>;
-  return <form onSubmit={unlock} className="space-y-3 border-t pt-4"><fieldset disabled={busy} className="min-w-0 space-y-3">
-    <legend className="sr-only">Zdalne otwarcie</legend>
-    <div><label htmlFor={`${prefix}-device`} className="text-xs font-medium">Zamek</label><select id={`${prefix}-device`} value={selected?.id ?? ""} onChange={(event) => setTarget(event.target.value)} className="mt-1 h-11 w-full rounded-lg border border-input bg-background px-3 text-sm">{locks.map((device) => <option key={device.id} value={device.id}>{device.name}{device.online ? "" : " · offline"}</option>)}</select></div>
-    <div><label htmlFor={`${prefix}-reason`} className="text-xs font-medium">Powód zdalnego otwarcia</label><Input id={`${prefix}-reason`} className="mt-1 h-11" placeholder="Np. pomoc osobie przy wejściu" value={reason} onChange={(event) => setReason(event.target.value)} aria-invalid={!!validation} aria-describedby={validation ? `${prefix}-error` : undefined} required maxLength={1000} />{validation && <p id={`${prefix}-error`} className="mt-1 text-sm text-destructive">{validation}</p>}</div>
-    <Button type="submit" variant="outline" className="h-11 w-full" disabled={busy || !selected?.online}><UnlockKeyhole className="size-4" aria-hidden />{busy ? "Otwieranie…" : "Otwórz zdalnie"}</Button>
-    {!selected?.online && <p className="text-xs text-state-hold">Zdalne otwarcie wymaga połączenia z zamkiem.</p>}
-  </fieldset>{error !== undefined && <ErrorState error={error} />}</form>;
+function BookingLine({
+  label,
+  booking,
+}: {
+  label: string;
+  booking?: Facility["current"];
+}) {
+  return (
+    <div>
+      <p className="text-xs text-muted-foreground">{label}</p>
+      {booking ? (
+        <>
+          <p className="mt-1 text-sm font-semibold tabular-nums">
+            {formatDateRange(booking.start, booking.end)}
+          </p>
+          <p className="font-mono text-xs text-muted-foreground">
+            {booking.shortCode}
+          </p>
+        </>
+      ) : (
+        <p className="mt-1 text-sm">Brak rezerwacji</p>
+      )}
+    </div>
+  );
 }
 
-function BookingLine({ label, booking }: { label: string; booking?: Facility["current"] }) {
-  return <div><p className="text-xs text-muted-foreground">{label}</p>{booking ? <><p className="mt-1 text-sm font-semibold tabular-nums">{formatDateRange(booking.start, booking.end)}</p><p className="font-mono text-xs text-muted-foreground">{booking.shortCode}</p></> : <p className="mt-1 text-sm">Brak rezerwacji</p>}</div>;
+function FacilityCard({
+  facility,
+  refresh,
+}: {
+  facility: Facility;
+  refresh: () => void;
+}) {
+  return (
+    <Card className="min-w-0 gap-4 p-5">
+      <div className="flex items-start justify-between gap-3">
+        <h3 className="mk-heading text-xl">
+          <Link
+            className="hover:underline"
+            href={`${facilityHref(facility.slug)}/rezerwacje`}
+          >
+            {facility.name}
+          </Link>
+        </h3>
+        <span
+          className={`flex shrink-0 items-center gap-1.5 text-xs ${facility.light === "on" ? "text-state-hold" : "text-muted-foreground"}`}
+        >
+          <Lightbulb className="size-4" aria-hidden />
+          {facility.light === null
+            ? "Brak światła"
+            : facility.light === "on"
+              ? "Włączone"
+              : "Wyłączone"}
+        </span>
+      </div>
+      <ul className="space-y-3 rounded-lg bg-muted/50 p-3">
+        {facility.devices.length === 0 && (
+          <li className="text-sm text-muted-foreground">Brak urządzeń</li>
+        )}
+        {facility.devices.map((device) => (
+          <li key={device.id} className="space-y-1">
+            <div className="flex items-center justify-between gap-2 text-sm">
+              <span className="font-medium">{device.name}</span>
+              <span
+                className={`flex shrink-0 items-center gap-1 text-xs ${device.online ? "text-state-ok" : "text-state-conflict"}`}
+              >
+                {device.online ? (
+                  <Wifi className="size-3.5" aria-hidden />
+                ) : (
+                  <WifiOff className="size-3.5" aria-hidden />
+                )}
+                {device.online ? "Online" : "Offline"}
+              </span>
+            </div>
+            <div className="flex flex-wrap gap-3 text-xs text-muted-foreground">
+              {device.locked !== undefined && (
+                <span className="flex items-center gap-1">
+                  {device.locked ? (
+                    <LockKeyhole className="size-3.5" aria-hidden />
+                  ) : (
+                    <UnlockKeyhole className="size-3.5" aria-hidden />
+                  )}
+                  {device.locked ? "Zamknięty" : "Otwarty"}
+                </span>
+              )}
+              {device.batteryPct !== undefined && (
+                <span
+                  className={`flex items-center gap-1 ${device.batteryPct < 20 ? "font-semibold text-state-hold" : ""}`}
+                >
+                  <Battery className="size-3.5" aria-hidden />
+                  {device.batteryPct}%
+                  {device.batteryPct < 20 && " · wymień baterię"}
+                </span>
+              )}
+            </div>
+          </li>
+        ))}
+      </ul>
+      <div className="grid grid-cols-2 gap-3">
+        <BookingLine label="Teraz" booking={facility.current} />
+        <BookingLine label="Następna" booking={facility.next} />
+      </div>
+      <UnlockForm devices={facility.devices} refresh={refresh} />
+    </Card>
+  );
 }
 
-function FacilityCard({ facility, refresh }: { facility: Facility; refresh: () => void }) {
-  return <Card className="min-w-0 gap-4 p-5"><div className="flex items-start justify-between gap-3"><h3 className="mk-heading text-xl"><Link className="hover:underline" href={`${facilityHref(facility.slug)}/rezerwacje`}>{facility.name}</Link></h3><span className={`flex shrink-0 items-center gap-1.5 text-xs ${facility.light === "on" ? "text-state-hold" : "text-muted-foreground"}`}><Lightbulb className="size-4" aria-hidden />{facility.light === null ? "Brak światła" : facility.light === "on" ? "Włączone" : "Wyłączone"}</span></div>
-    <ul className="space-y-3 rounded-lg bg-muted/50 p-3">{facility.devices.length === 0 && <li className="text-sm text-muted-foreground">Brak urządzeń</li>}{facility.devices.map((device) => <li key={device.id} className="space-y-1"><div className="flex items-center justify-between gap-2 text-sm"><span className="font-medium">{device.name}</span><span className={`flex shrink-0 items-center gap-1 text-xs ${device.online ? "text-state-ok" : "text-state-conflict"}`}>{device.online ? <Wifi className="size-3.5" aria-hidden /> : <WifiOff className="size-3.5" aria-hidden />}{device.online ? "Online" : "Offline"}</span></div><div className="flex flex-wrap gap-3 text-xs text-muted-foreground">{device.locked !== undefined && <span className="flex items-center gap-1">{device.locked ? <LockKeyhole className="size-3.5" aria-hidden /> : <UnlockKeyhole className="size-3.5" aria-hidden />}{device.locked ? "Zamknięty" : "Otwarty"}</span>}{device.batteryPct !== undefined && <span className={`flex items-center gap-1 ${device.batteryPct < 20 ? "font-semibold text-state-hold" : ""}`}><Battery className="size-3.5" aria-hidden />{device.batteryPct}%{device.batteryPct < 20 && " · wymień baterię"}</span>}</div></li>)}</ul>
-    <div className="grid grid-cols-2 gap-3"><BookingLine label="Teraz" booking={facility.current} /><BookingLine label="Następna" booking={facility.next} /></div>
-    <UnlockForm devices={facility.devices} refresh={refresh} />
-  </Card>;
-}
-
-function AlertCard({ alert, name, refresh }: { alert: DispatchOverview["alerts"][number]; name: string; refresh: () => void }) {
+function AlertCard({
+  alert,
+  name,
+  refresh,
+}: {
+  alert: DispatchOverview["alerts"][number];
+  name: string;
+  refresh: () => void;
+}) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>();
   async function act(action: "ack" | "resolve") {
-    setBusy(true); setError(undefined);
-    try { await command(`/dispatch/alerts/${encodeURIComponent(alert.id)}/${action}`, "POST"); toast.success(action === "ack" ? "Przyjęto alert" : "Zamknięto alert"); refresh(); }
-    catch (error) { setError(error); }
-    finally { setBusy(false); }
+    setBusy(true);
+    setError(undefined);
+    try {
+      await command(
+        `/dispatch/alerts/${encodeURIComponent(alert.id)}/${action}`,
+        "POST",
+      );
+      toast.success(action === "ack" ? "Przyjęto alert" : "Zamknięto alert");
+      refresh();
+    } catch (error) {
+      setError(error);
+    } finally {
+      setBusy(false);
+    }
   }
-  return <div className={`space-y-3 rounded-xl border p-4 ${alert.severity === "error" ? "border-state-conflict/30 bg-state-conflict/5" : "border-state-hold/30 bg-state-hold/5"}`}>
-    <div><p className={`text-xs font-semibold uppercase ${alert.severity === "error" ? "text-state-conflict" : "text-state-hold"}`}>{alert.severity === "error" ? "Pilne" : "Ostrzeżenie"} · {alert.status === "open" ? "Nowe" : "Przyjęte"}</p><h3 className="mt-1 text-sm font-semibold">{ALERT_LABELS[alert.type]}</h3><p className="mt-1 text-xs text-muted-foreground">{name} · {alert.deviceName}</p><time className="mt-1 block text-xs text-muted-foreground" dateTime={alert.openedAt}>{formatDay(alert.openedAt)}, {formatTime(alert.openedAt)}</time></div>
-    <div className="flex flex-wrap gap-2">{alert.status === "open" && <Button variant="outline" className="h-11 flex-1" disabled={busy} onClick={() => act("ack")}>Przyjmij</Button>}<Button variant="outline" className="h-11 flex-1" disabled={busy} onClick={() => act("resolve")}>Rozwiąż</Button></div>
-    {error !== undefined && <ErrorState error={error} />}
-  </div>;
+  return (
+    <div
+      className={`space-y-3 rounded-xl border p-4 ${alert.severity === "error" ? "border-state-conflict/30 bg-state-conflict/5" : "border-state-hold/30 bg-state-hold/5"}`}
+    >
+      <div>
+        <p
+          className={`text-xs font-semibold uppercase ${alert.severity === "error" ? "text-state-conflict" : "text-state-hold"}`}
+        >
+          {alert.severity === "error" ? "Pilne" : "Ostrzeżenie"} ·{" "}
+          {alert.status === "open" ? "Nowe" : "Przyjęte"}
+        </p>
+        <h3 className="mt-1 text-sm font-semibold">
+          {ALERT_LABELS[alert.type]}
+        </h3>
+        <p className="mt-1 text-xs text-muted-foreground">
+          {name} · {alert.deviceName}
+        </p>
+        <time
+          className="mt-1 block text-xs text-muted-foreground"
+          dateTime={alert.openedAt}
+        >
+          {formatDay(alert.openedAt)}, {formatTime(alert.openedAt)}
+        </time>
+      </div>
+      <div className="flex flex-wrap gap-2">
+        {alert.status === "open" && (
+          <Button
+            variant="outline"
+            className="h-11 flex-1"
+            disabled={busy}
+            onClick={() => act("ack")}
+          >
+            Przyjmij
+          </Button>
+        )}
+        <Button
+          variant="outline"
+          className="h-11 flex-1"
+          disabled={busy}
+          onClick={() => act("resolve")}
+        >
+          Rozwiąż
+        </Button>
+      </div>
+      {error !== undefined && <ErrorState error={error} />}
+    </div>
+  );
 }
 
 export function DispatchScreen() {
-  const resource = useResource("/dispatch/overview", DispatchOverviewSchema, 3000);
+  const resource = useResource(
+    "/dispatch/overview",
+    DispatchOverviewSchema,
+    3000,
+  );
   const data = resource.data;
-  return <>
-    <PageHeading eyebrow="Nadzór MOSiR" title="Dyspozytor"><div className="flex flex-wrap items-center gap-3 text-sm text-muted-foreground"><span className="flex items-center gap-2"><Radio className="size-4" aria-hidden />Aktualizacja co 3 sekundy</span>{data && <span>Zegar obiektów: {formatDay(data.serverNow)}, {formatTime(data.serverNow)}</span>}</div></PageHeading>
-    {resource.loading && <LoadingState />}{resource.error !== undefined && <ErrorState error={resource.error} retry={resource.refresh} />}
-    {data?.intercomCalls.map((call) => {
-      const facility = data.facilities.find((item) => item.slug === call.facilitySlug);
-      return <Card key={call.id} className="gap-4 border-state-hold/40 bg-state-hold/5 p-5"><div className="flex items-center gap-3"><PhoneCall className="size-6 text-state-hold" aria-hidden /><div><h2 className="mk-heading text-xl">Domofon · {facility?.name ?? call.facilitySlug}</h2><p className="mt-1 text-xs text-muted-foreground">Wezwanie {formatDay(call.at)}, {formatTime(call.at)}</p></div></div>{facility && <div className="grid gap-6 md:grid-cols-2"><div className="space-y-4"><BookingLine label="Bieżąca rezerwacja" booking={facility.current} /><BookingLine label="Następna rezerwacja" booking={facility.next} /></div><UnlockForm devices={facility.devices} refresh={resource.refresh} /></div>}</Card>;
-    })}
-    <div className="grid items-start gap-8 xl:grid-cols-[minmax(0,1fr)_320px]"><section className="min-w-0 space-y-4"><div className="flex items-baseline justify-between"><h2 className="mk-heading text-2xl">Obiekty</h2>{data && <span className="text-sm text-muted-foreground">{data.facilities.length} obiektów</span>}</div>{data?.facilities.length === 0 && <EmptyState>Brak obiektów w nadzorze.</EmptyState>}<div className="grid items-start gap-4 md:grid-cols-2">{data?.facilities.map((facility) => <FacilityCard key={facility.slug} facility={facility} refresh={resource.refresh} />)}</div></section>
-      <aside className="space-y-4"><h2 className="mk-heading text-2xl">Alerty {data && <span className="text-muted-foreground">{data.alerts.length}</span>}</h2>{data?.alerts.length === 0 && <EmptyState>Brak otwartych alertów.</EmptyState>}{data && sortedAlerts(data.alerts).map((alert) => <AlertCard key={`${alert.id}-${alert.status}`} alert={alert} name={data.facilities.find((f) => f.slug === alert.facilitySlug)?.name ?? alert.facilitySlug} refresh={resource.refresh} />)}</aside>
-    </div>
-    <section className="border-t pt-8"><div className="mb-4 flex flex-wrap items-center justify-between gap-3"><h2 className="mk-heading text-2xl">Na żywo</h2><p className="text-xs text-muted-foreground">Ostatnie 200 zdarzeń</p></div><LiveFeed path="/dispatch/feed" /></section>
-  </>;
+  return (
+    <>
+      <PageHeading eyebrow="Nadzór MOSiR" title="Dyspozytor">
+        <div className="flex flex-wrap items-center gap-3 text-sm text-muted-foreground">
+          <span className="flex items-center gap-2">
+            <Radio className="size-4" aria-hidden />
+            Aktualizacja co 3 sekundy
+          </span>
+          {data && (
+            <span>
+              Zegar obiektów: {formatDay(data.serverNow)},{" "}
+              {formatTime(data.serverNow)}
+            </span>
+          )}
+        </div>
+      </PageHeading>
+      {resource.loading && <LoadingState />}
+      {resource.error !== undefined && (
+        <ErrorState error={resource.error} retry={resource.refresh} />
+      )}
+      {data?.intercomCalls.map((call) => {
+        const facility = data.facilities.find(
+          (item) => item.slug === call.facilitySlug,
+        );
+        return (
+          <Card
+            key={call.id}
+            className="gap-4 border-state-hold/40 bg-state-hold/5 p-5"
+          >
+            <div className="flex items-center gap-3">
+              <PhoneCall className="size-6 text-state-hold" aria-hidden />
+              <div>
+                <h2 className="mk-heading text-xl">
+                  Domofon · {facility?.name ?? call.facilitySlug}
+                </h2>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  Wezwanie {formatDay(call.at)}, {formatTime(call.at)}
+                </p>
+              </div>
+            </div>
+            {facility && (
+              <div className="grid gap-6 md:grid-cols-2">
+                <div className="space-y-4">
+                  <BookingLine
+                    label="Bieżąca rezerwacja"
+                    booking={facility.current}
+                  />
+                  <BookingLine
+                    label="Następna rezerwacja"
+                    booking={facility.next}
+                  />
+                </div>
+                <UnlockForm
+                  devices={facility.devices}
+                  refresh={resource.refresh}
+                />
+              </div>
+            )}
+          </Card>
+        );
+      })}
+      <div className="grid items-start gap-8 xl:grid-cols-[minmax(0,1fr)_320px]">
+        <section className="min-w-0 space-y-4">
+          <div className="flex items-baseline justify-between">
+            <h2 className="mk-heading text-2xl">Obiekty</h2>
+            {data && (
+              <span className="text-sm text-muted-foreground">
+                {data.facilities.length} obiektów
+              </span>
+            )}
+          </div>
+          {data?.facilities.length === 0 && (
+            <EmptyState>Brak obiektów w nadzorze.</EmptyState>
+          )}
+          <div className="grid items-start gap-4 md:grid-cols-2">
+            {data?.facilities.map((facility) => (
+              <FacilityCard
+                key={facility.slug}
+                facility={facility}
+                refresh={resource.refresh}
+              />
+            ))}
+          </div>
+        </section>
+        <aside className="space-y-4">
+          <h2 className="mk-heading text-2xl">
+            Alerty{" "}
+            {data && (
+              <span className="text-muted-foreground">
+                {data.alerts.length}
+              </span>
+            )}
+          </h2>
+          {data?.alerts.length === 0 && (
+            <EmptyState>Brak otwartych alertów.</EmptyState>
+          )}
+          {data &&
+            sortedAlerts(data.alerts).map((alert) => (
+              <AlertCard
+                key={`${alert.id}-${alert.status}`}
+                alert={alert}
+                name={
+                  data.facilities.find((f) => f.slug === alert.facilitySlug)
+                    ?.name ?? alert.facilitySlug
+                }
+                refresh={resource.refresh}
+              />
+            ))}
+        </aside>
+      </div>
+      <section className="border-t pt-8">
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+          <h2 className="mk-heading text-2xl">Na żywo</h2>
+          <p className="text-xs text-muted-foreground">Ostatnie 200 zdarzeń</p>
+        </div>
+        <LiveFeed path="/dispatch/feed" />
+      </section>
+    </>
+  );
 }

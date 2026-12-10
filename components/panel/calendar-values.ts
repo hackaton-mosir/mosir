@@ -20,17 +20,39 @@ export function mondayOf(iso: string): string {
 
 export function onLocalDay(start: string, end: string, date: string): boolean {
   // Subtract 1 ms so a block ending at midnight does not spill into the next day.
-  return localDate(start) <= date && localDate(new Date(Date.parse(end) - 1).toISOString()) >= date;
+  return (
+    localDate(start) <= date &&
+    localDate(new Date(Date.parse(end) - 1).toISOString()) >= date
+  );
 }
 
 export const STATUS_LABELS: Record<string, string> = {
-  held: "Oczekuje na płatność", confirmed: "Potwierdzona", active: "Aktywna",
-  expired: "Wygasła", cancelled: "Anulowana", completed: "Zakończona",
-  conflicted: "Kolizja ze szkołą", rebooked: "Przeniesiona", refunded: "Zwrócona",
-  pending: "Płatność oczekuje", paid: "Opłacona", failed: "Płatność nieudana",
+  held: "Oczekuje na płatność",
+  confirmed: "Potwierdzona",
+  active: "Aktywna",
+  expired: "Wygasła",
+  cancelled: "Anulowana",
+  completed: "Zakończona",
+  conflicted: "Kolizja ze szkołą",
+  rebooked: "Przeniesiona",
+  refunded: "Zwrócona",
+  pending: "Płatność oczekuje",
+  paid: "Opłacona",
+  failed: "Płatność nieudana",
   partially_refunded: "Częściowy zwrot",
 };
 
-export function holdSeconds(expiresAt: string, serverNow: string, receivedAt: number, now: number): number {
-  return Math.max(0, Math.ceil((Date.parse(expiresAt) - Date.parse(serverNow) - (now - receivedAt)) / 1000));
+export function holdSeconds(
+  expiresAt: string,
+  serverNow: string,
+  receivedAt: number,
+  now: number,
+): number {
+  return Math.max(
+    0,
+    Math.ceil(
+      (Date.parse(expiresAt) - Date.parse(serverNow) - (now - receivedAt)) /
+        1000,
+    ),
+  );
 }

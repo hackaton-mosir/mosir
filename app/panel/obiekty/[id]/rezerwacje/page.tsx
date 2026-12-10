@@ -8,5 +8,11 @@ async function Content({ params }: { params: Promise<{ id: string }> }) {
 }
 
 export default function Page({ params }: { params: Promise<{ id: string }> }) {
-  return <PanelFrame><Suspense fallback={<LoadingState />}><Content params={params} /></Suspense></PanelFrame>;
+  return (
+    <PanelFrame>
+      <Suspense fallback={<LoadingState />}>
+        <Content params={params} />
+      </Suspense>
+    </PanelFrame>
+  );
 }

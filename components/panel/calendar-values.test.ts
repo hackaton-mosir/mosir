@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { holdSeconds, localDate, mondayOf, onLocalDay, shiftDate } from "./calendar-values";
+import {
+  holdSeconds,
+  localDate,
+  mondayOf,
+  onLocalDay,
+  shiftDate,
+} from "./calendar-values";
 
 describe("Warsaw calendar presentation", () => {
   it("chooses the business week instead of the browser week, including midnight", () => {
@@ -19,7 +25,21 @@ describe("Warsaw calendar presentation", () => {
 
   it("counts against serverNow even when the demo clock differs from the device", () => {
     const receivedAt = Date.parse("2026-12-10T10:00:00Z");
-    expect(holdSeconds("2026-12-15T17:15:00Z", "2026-12-15T17:00:00Z", receivedAt, receivedAt + 5000)).toBe(895);
-    expect(holdSeconds("2026-12-15T17:15:00Z", "2026-12-15T17:00:00Z", receivedAt, receivedAt + 1_000_000)).toBe(0);
+    expect(
+      holdSeconds(
+        "2026-12-15T17:15:00Z",
+        "2026-12-15T17:00:00Z",
+        receivedAt,
+        receivedAt + 5000,
+      ),
+    ).toBe(895);
+    expect(
+      holdSeconds(
+        "2026-12-15T17:15:00Z",
+        "2026-12-15T17:00:00Z",
+        receivedAt,
+        receivedAt + 1_000_000,
+      ),
+    ).toBe(0);
   });
 });
