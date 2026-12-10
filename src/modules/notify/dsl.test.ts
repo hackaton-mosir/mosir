@@ -68,7 +68,7 @@ describe("reservationScope", () => {
 it("withCustomerFooter adds the manage link (erasure anchor) to text and HTML", async () => {
   const out = withCustomerFooter(await renderDslMessage({ body: "Hej" }, scope), "https://app.test/r/tok");
   expect(out.body).toBe("Hej\n\nZarządzaj rezerwacją: https://app.test/r/tok\nZachowaj ten link dla siebie — daje dostęp do Twojej rezerwacji.\n\nSport po dzwonku · MOSiR Lublin");
-  expect(out.html).toMatch(/Zarządzaj rezerwacją: <a href="https:\/\/app\.test\/r\/tok".*<\/p><\/div><\/div><\/body><\/html>$/s);
+  expect(out.html).toMatch(/Zarządzaj rezerwacją: <a href="https:\/\/app\.test\/r\/tok"[\s\S]*<\/p><\/div><\/div><\/body><\/html>$/);
 });
 
 describe("renderPlanOverride", () => {
