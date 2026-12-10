@@ -17,13 +17,18 @@ import { formatDateRange, formatAmount } from "@/lib/format";
 import { getAvailability, getListing, getReservation } from "@/lib/portal";
 import { manageReservationAction, payAndReturnAction } from "@/lib/portal/actions";
 import { portalError } from "@/lib/portal/core";
-import { ERROR_CODES, type ErrorCode } from "@/src/contracts/errors";
+import { ERROR_CODES, ERROR_MESSAGES, type ErrorCode } from "@/src/contracts/errors";
 export default function ReservationPage(props: PageProps<"/r/[token]">) {
   return <Suspense fallback={<PortalLoading title="Rezerwacja" />}><ReservationContent {...props} /></Suspense>;
 }
 async function ReservationContent({ params, searchParams }: PageProps<"/r/[token]">) {
   const { token } = await params;
   const r = await getReservation(token); if (!r) notFound();
+  if (r.anonymised) return <PortalShell header={<AppBar title="Rezerwacja" backHref="/moje-rezerwacje" />} footer={<BottomNav />}>
+    <h2 className="mk-heading text-2xl">Dane rezerwacji zostały zanonimizowane</h2>
+    <p role="status" className="text-muted-foreground">{ERROR_MESSAGES.reservation_anonymised}</p>
+    <Button asChild className={CTA_CLASS}><Link href="/szukaj">Znajdź nowy termin</Link></Button>
+  </PortalShell>;
   const listing = await getListing(r.slug); if (!listing) notFound();
   const query = await searchParams;
   const error = typeof query.error === "string" && ERROR_CODES.includes(query.error as ErrorCode) ? portalError(query.error as ErrorCode).message : undefined;

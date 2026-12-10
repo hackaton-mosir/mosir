@@ -313,7 +313,7 @@ Tabela aktualizuje założenia z [pierwotnej wizji](docs/Tab_1.md) do stanu impl
 - S5: check-in ze zdjęciem szkody; S9: miesięczny raport pilotażu i porównanie wykorzystania.
 - Anulowanie przez personel: endpoint pozostaje niedostępny i zwraca 404. Anulowanie przez klienta jest osobną, zaimplementowaną operacją.
 - Pełny edytor planów i maili, CEL, Monaco, broker i mikroserwisy. Backend waliduje i publikuje YAML, ale panel nie ma pełnego edytora planu.
-- Automatyczna anonimizacja po 30 dniach i produkcyjne odzyskiwanie linków — plan je opisuje, lecz brak wykonywanego zadania retencji i transportu produkcyjnego.
+- Produkcyjne odzyskiwanie linków i transport poczty produkcyjnej.
 
 ## Bezpieczeństwo
 
@@ -323,7 +323,9 @@ Token zarządzania jest 32-bajtowym wynikiem HMAC zakodowanym base64url. Tabela 
 
 PIN nie jest zapisany jawnie w tabelach grantów, przydziałów ani w dzienniku zdarzeń. Wyjątki są jawne: `sim_code` przechowuje pamięć symulowanego zamka, a `dev_mailbox` gotowy bilet z PIN-em i linkiem. API listy urządzeń zwraca referencje i okna kodów, bez PIN-ów. Skrzynka, reset, symulator i logowanie demo wymagają `DEV_MODULES=1` i służą wyłącznie demonstracji.
 
-Sesja personelu ma podpis, a serwer sprawdza rolę, szkołę, właściciela ustawienia i wersję przy zapisie. Żądania mają walidację Zod; operacje z sesją sprawdzają origin. Limity HTTP są lokalne dla procesu; limit aktywnych holdów na e-mail jest w regułach rezerwacji. Nie przechowujemy danych kart; poczta rezerwującego jest potrzebna do obsługi biletu. Automatyczna retencja nie została wdrożona.
+Sesja personelu ma podpis, a serwer sprawdza rolę, szkołę, właściciela ustawienia i wersję przy zapisie. Żądania mają walidację Zod; operacje z sesją sprawdzają origin. Limity HTTP są lokalne dla procesu; limit aktywnych holdów na e-mail jest w regułach rezerwacji. Nie przechowujemy danych kart; poczta rezerwującego jest potrzebna do obsługi biletu.
+
+Zadanie retencji usuwa e-mail, kopie wiadomości i linki w bramce mocka 30 dni po ostatnim zakończonym terminie (lub po wygaśnięciu/anulowaniu, jeśli żaden termin się nie odbył). Zachowuje hash e-maila oraz kwoty, terminy i statusy do raportów; działa także z zegarem demo.
 
 AES-128 i SHA-256 w komunikacji z prawdziwymi zamkami to wymagania przyszłej integracji, nie funkcja obecnego sterownika `sim`. Publiczne wartości demo w Compose i CI nie są sekretami produkcyjnymi. [ADR 0003 — dwa zegary](docs/adr/0003-dwa-zegary.md) wyjaśnia, dlaczego przesunięcie czasu demo nie unieważnia podpisów i sesji.
 

@@ -1,5 +1,5 @@
 import { onConfirmed, onExpired, onCancelled, onConflicted, onRefunded, onRebooked, sendNotification } from "./app";
-export { sendNotification } from "./app";
+export { sendNotification, eraseReservationMessages } from "./app";
 export { setReservationContactProvider, setTicketProvider, setMailTransport, setManageTokenProvider } from "./providers";
 export type { ManageTokenProvider } from "./providers";
 export type { ReservationContactProvider, TicketProvider, ReservationContact, Ticket } from "./providers";

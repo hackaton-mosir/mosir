@@ -33,7 +33,7 @@ export const ManageViewSchema = z.object({
   ...ServerTimeShape,
   reservation: z.object({
     id: IdSchema, shortCode: z.string(), type: BookingTypeSchema,
-    status: ReservationStatusSchema,
+    status: ReservationStatusSchema, anonymised: z.boolean().optional(),
     expiredReason: z.enum(["no_payment", "school_block"]).optional(),
     facility: z.object({ slug: IdSchema, name: z.string(), address: z.string() }),
     amount: AmountSchema, holdExpiresAt: UtcInstantSchema.optional(),

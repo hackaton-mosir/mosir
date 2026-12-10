@@ -44,7 +44,7 @@ export interface Reservation extends Quote {
   readonly serverNow: string; readonly type: "single" | "recurring";
   readonly occurrences: ManageView["occurrences"]; readonly windows: NonNullable<ManageView["ticket"]>["windows"];
   readonly actions: ManageView["actions"]; readonly expiredReason?: "no_payment" | "school_block";
-  readonly refundedAmount: number;
+  readonly refundedAmount: number; readonly anonymised?: boolean;
 }
 export type PortalErrorCode = import("@/src/contracts/errors").ErrorCode | "consent_required";
 export interface PortalError {

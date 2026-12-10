@@ -12,7 +12,7 @@ export function reservationModel(view: ManageView, token: string, facilityId: st
   const first = view.occurrences.find(o => o.status === "active") ?? view.occurrences.find(o => o.status === "conflicted") ?? view.occurrences[0];
   const window = view.ticket?.windows[0];
   return { id: view.reservation.id, token, facilityId, slug: view.reservation.facility.slug,
-    type: view.reservation.type, status: view.reservation.status, email: "",
+    anonymised: view.reservation.anonymised, type: view.reservation.type, status: view.reservation.status, email: "",
     start: first?.start ?? view.serverNow, end: first?.end ?? view.serverNow,
     slots: first ? Math.round((Date.parse(first.end) - Date.parse(first.start)) / (slotMinutes * 60_000)) : 1,
     priceGrosze: view.reservation.amount, holdExpiresAt: view.reservation.holdExpiresAt ?? "",

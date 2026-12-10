@@ -17,10 +17,14 @@ export async function manageTokenFor(db: DbExecutor, reservationId: string): Pro
   const [row] = await db.select({ id: reservation.id, idempotencyKey: reservation.idempotencyKey }).from(reservation).where(eq(reservation.id, reservationId));
   return row ? manageToken(row) : null;
 }
-export async function findByToken(ctx: Ctx, token: string): Promise<ReservationRow> {
+export async function findByToken(ctx: Ctx, token: string, options: { allowAnonymised?: boolean } = {}): Promise<ReservationRow> {
   if (!/^[A-Za-z0-9_-]{43}$/.test(token)) throw new DomainError("not_found");
   const [row] = await ctx.tx.select().from(reservation).where(eq(reservation.manageTokenHash, tokenHash(token)));
   if (!row) throw new DomainError("not_found");
+  if (row.email === null) {
+    if (options.allowAnonymised) return row;
+    throw new DomainError("reservation_anonymised");
+  }
   if (row.manageTokenExpiresAt <= ctx.now) throw new DomainError("manage_link_expired");
   return row;
 }
