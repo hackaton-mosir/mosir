@@ -62,11 +62,9 @@ describe("settings type registry", () => {
   });
 });
 describe("setting ownership and stable block identities", () => {
-  it("school administrators cannot edit operator price tables", () => {
-    expect(canEdit("school_admin", "operator")).toBe(false);
-    expect(canEdit("school_admin", "school")).toBe(true);
-    expect(canEdit("operator", "operator")).toBe(true);
-    expect(canEdit("operator", "school")).toBe(false);
+  it("only school administrators edit settings", () => {
+    expect(canEdit("school_admin")).toBe(true);
+    expect(canEdit("operator")).toBe(false);
   });
   it("keeps persisted ids, generates server ids for new/forged entries without mutation", () => {
     const previous = [{ ...block, id: "known" }];

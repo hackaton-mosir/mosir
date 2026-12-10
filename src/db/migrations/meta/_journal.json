@@ -57,6 +57,13 @@
       "when": 1796935380668,
       "tag": "0007_fk_indexes",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1796945603995,
+      "tag": "0009_school_owned_settings",
+      "breakpoints": true
     }
   ]
 }

@@ -125,8 +125,7 @@ function SettingEditor({
       ) : (
         <p className="flex items-center gap-2 rounded-lg bg-muted p-3 text-sm">
           <LockKeyhole className="size-4 shrink-0" aria-hidden />
-          To ustawienie zmienia{" "}
-          {item.owner === "school" ? "szkoła" : "operator MOSiR"}.
+          Ustawienia ustala szkoła. Podgląd tylko do odczytu.
         </p>
       )}
     </form>
@@ -151,7 +150,7 @@ export function SettingCard({
         <h2 className="mk-heading text-xl">{item.label}</h2>
         <p role="alert" className="text-sm text-destructive">
           Wartość ustawienia ma nieobsługiwany format. Odśwież dane lub
-          skontaktuj się z operatorem.
+          skontaktuj się z administratorem szkoły.
         </p>
       </Card>
     );
@@ -162,7 +161,7 @@ export function SettingCard({
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="mk-heading text-xl">{item.label}</h2>
           <span className="rounded-full bg-secondary px-3 py-1 text-xs">
-            {item.owner === "school" ? "Szkoła" : "MOSiR"}
+            Szkoła
           </span>
         </div>
         {item.help && (

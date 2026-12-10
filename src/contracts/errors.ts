@@ -57,7 +57,7 @@ export const ERROR_MESSAGES: Record<ErrorCode, string> = {
   invalid_signature: "Nieprawidłowy podpis.",
   unauthorized: "Zaloguj się ponownie.",
   forbidden: "Nie masz uprawnień do tej operacji.",
-  setting_forbidden: "To ustawienie zmienia {owner}.",
+  setting_forbidden: "Ustawienia zmienia administrator szkoły, do której należy obiekt.",
   not_found: "Nie znaleźliśmy tej strony.",
   slot_taken: "Ktoś właśnie zajął ten termin. Wybierz inny.",
   series_changed: "Część terminów serii właśnie się zajęła. Sprawdź listę jeszcze raz.",

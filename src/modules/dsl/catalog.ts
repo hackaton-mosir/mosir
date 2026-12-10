@@ -133,8 +133,8 @@ export const BUILTIN_SCHEDULES = {
   lessons: { label: "Plan lekcji", owner: "school" },
   school_events: { label: "Zajęcia szkolne i wydarzenia", owner: "school", settingKey: "blokady_szkoly" },
   days_off: { label: "Dni bez lekcji", owner: "school", settingKey: "dni_wolne_od_szkoly" },
-  opening_hours: { label: "Godziny otwarcia dla mieszkańców", owner: "operator", settingKey: "godziny_operatora" },
-  maintenance: { label: "Przerwy operatora", owner: "operator", settingKey: "przerwy_serwisowe" },
+  opening_hours: { label: "Godziny otwarcia dla mieszkańców", owner: "school", settingKey: "godziny_dostepnosci" },
+  maintenance: { label: "Przerwy serwisowe", owner: "school", settingKey: "przerwy_serwisowe" },
 } as const satisfies Record<string, { label: string; owner: "school" | "operator"; settingKey?: string }>;
 
 export const FIELD_TYPES = ["number", "money", "percent", "duration"] as const;

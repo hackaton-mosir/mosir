@@ -63,7 +63,7 @@ W rdzeniu jest siedem modułów. Każdy jest opisany tymi samymi polami co kontr
 | --- | --- |
 | Odpowiada za | Warstwę szkoły i warstwę operatora, przerwy serwisowe, wyliczanie slotów, wykrywanie kolizji, blokadę nakładających się terminów w bazie |
 | Sekcja planu | `calendar` |
-| Ustawienia | `godziny_operatora` (weekly\_schedule), `blokady_szkoly` (date\_blocks), `przerwy_serwisowe` (date\_blocks, opcjonalne) |
+| Ustawienia | `godziny_dostepnosci` (weekly\_schedule), `blokady_szkoly` (date\_blocks), `przerwy_serwisowe` (date\_blocks, opcjonalne) |
 | Tabele | `calendar_entry` |
 | Emituje | `school_block.added`, `school_block.removed`, `calendar.conflict_detected` |
 | Reaguje na | `settings.changed` dla swoich ustawień, `plan.published`, codzienne przeliczenie warstwy szkoły |
@@ -313,7 +313,7 @@ facility: orlik-husarska
 extends: orlik-samoobslugowy
 
 settings:
-  godziny_operatora:   { type: weekly_schedule, label: "Kiedy można rezerwować" }
+  godziny_dostepnosci:   { type: weekly_schedule, label: "Kiedy można rezerwować" }
   blokady_szkoly:      { type: date_blocks, label: "Zajęcia szkolne i wydarzenia" }
   cennik:              { type: price_table, label: "Cennik" }
   czas_na_platnosc:    { type: duration, label: "Czas na płatność", default: 15m, min: 5m, max: 30m }
@@ -324,7 +324,7 @@ calendar:
   school:
     - { days: mon-fri, from: "08:00", to: "15:00" }
     - settings.blokady_szkoly
-  operator: settings.godziny_operatora
+  operator: settings.godziny_dostepnosci
 
 booking:
   types: [single]
@@ -455,7 +455,7 @@ Każde żądanie sprawdza rolę i szkołę. Administrator obiektu widzi tylko ob
 | `GET /panel/facilities/:id/plan` | Opublikowana wersja i szkic | admin, superadmin (odczyt) |
 | `PUT /panel/facilities/:id/plan/draft` | Zapis szkicu YAML | admin |
 | `POST /panel/facilities/:id/plan/validate` | Błędy z kodem, linią i kolumną | admin |
-| `POST /panel/facilities/:id/plan/publish` | Publikacja szkicu jako nowej wersji. 422 przy błędach | admin |
+| `POST /panel/facilities/:id/plan/publish` | Publikacja szkicu jako nowej wersji. 422 przy błędach | `school_admin` własnej szkoły |
 | `GET /panel/facilities/:id/plan/versions` | Historia wersji z autorem i datą | admin, superadmin |
 | `GET /panel/facilities/:id/settings/schema` | Opis formularzy wygenerowany z planu: pola, typy, limity | admin, superadmin |
 | `GET /panel/facilities/:id/settings`; `PUT …/settings/:key` | Wartości, zapis jednego ustawienia. 422 przy błędzie walidacji | admin (zapis), superadmin (odczyt) |
@@ -704,7 +704,9 @@ W MVP liczniki limitów są w pamięci procesu API. Przy więcej niż jednej ins
 
 - Sesja w ciasteczku `httpOnly`, `Secure`, `SameSite=Lax`, ważna 12 godzin.
 - Każde żądanie panelu sprawdza rolę i to, czy obiekt należy do szkoły użytkownika.
-- Konta administratorów zakłada tylko superadmin MOSiR.
+- Dyrektor i administrator obiektu to jedna rola: `school_admin`. Edytuje i publikuje plan oraz wszystkie ustawienia wyłącznie obiektów własnej szkoły: ceny, godziny dostępności, przerwy serwisowe, czas na płatność i długość PIN-u.
+- Operator MOSiR (`operator`) dopuszcza szkoły i obiekty oraz zakłada konta administratorów. Ustawienia i plany wszystkich obiektów ma tylko do odczytu; próba zapisu lub walidacji planu kończy się 403.
+- Pole `owner` w dodatkowych deklaracjach DSL zachowujemy dla zgodności ze starszymi planami. Nie przyznaje operatorowi prawa edycji; także dodatkowymi danymi zarządza administrator szkoły.
 - Zmiany ustawień i planów zapisują autora.
 
 ### Wejście i pliki

@@ -331,3 +331,7 @@ Link z `@link`, `@button` i `@qr(metoda)` jest podpisany i przypięty do rezerwa
 | `rules`, `actions`, `messages`, `webhooks`, linki `@link`/`@button` | sprawdzane przez walidator, wykonanie w silniku w trakcie wdrażania |
 | sterowniki inne niż `sim` | w demo każde urządzenie działa przez symulator |
 
+
+## Uprawnienia do planu i danych
+
+Plan pisze, sprawdza i publikuje dyrektor = administrator obiektu (`school_admin`) własnej szkoły. Ustala także ceny, godziny dostępności (`godziny_dostepnosci`), przerwy serwisowe, czas na płatność i długość PIN-u. Operator MOSiR dopuszcza obiekty do platformy i tworzy konta, a ustawienia i plany ma tylko do odczytu. Pole `owner` dodatkowych grafików i pól zachowuje zgodność ze starszymi planami; także `owner: operator` nie daje operatorowi prawa edycji tych danych.

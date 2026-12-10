@@ -17,7 +17,8 @@ Szkolne baseny, sale i Orliki stoją puste po 15:00. Szkoła zostaje właścicie
 |------|--------------------|
 | Mieszkaniec / grupa | przegląda wolne sloty, rezerwuje, płaci (mock), dostaje kod, robi check-in |
 | Klub sportowy (trener) | rezerwacja cykliczna na semestr, kod cykliczny, zmiana pojedynczego terminu |
-| Dyrektor szkoły | zarządza warstwą szkolną kalendarza (lekcje, remont, dzień otwarty); widzi kto wchodził |
+| Dyrektor szkoły = administrator obiektu (`school_admin`) | zarządza obiektami swojej szkoły: pisze i publikuje plan, ustala ceny, godziny dostępności, przerwy serwisowe, czas na płatność, długość PIN-u i blokady szkolne; widzi kto wchodził |
+| Operator MOSiR (`operator`) | dopuszcza szkoły i obiekty do platformy, tworzy konta administratorów; ustawienia i plany wszystkich obiektów tylko odczytu |
 | Dyspozytor MOSiR | jeden panel na 5 obiektów: kalendarze, zamki, baterie, alerty, domofon, światło, zdalne otwarcie |
 | Serwis MOSiR | dostaje zadania z alertów (bateria < 20%, naruszenie, offline) |
 | Gmina | raport miesięczny pilotażu (godziny, wykorzystanie, przychód, incydenty) |

@@ -38,6 +38,7 @@ const snap = (min: number) => Math.min(END, Math.max(START, Math.round(min / 15)
 
 const WHOLE_DAY: Record<Role, { value: string; label: string; edit: Edit }[]> = {
   school: [
+    { value: "maintenance", label: "Przerwa techniczna", edit: { type: "busy", kind: "maintenance" } },
     { value: "school", label: "Zajęte przez szkołę", edit: { type: "busy", kind: "school" } },
     { value: "free", label: "Dzień wolny od lekcji", edit: { type: "free" } },
     { value: "reset", label: "↺ Przywróć stały plan", edit: { type: "reset" } },
