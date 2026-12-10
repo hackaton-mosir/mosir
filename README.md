@@ -1,34 +1,389 @@
 # Sport po dzwonku
 
-Portal rezerwacji szkolnych obiektów sportowych MOSiR Lublin, oparty na Next.js 16.5 i design systemie Ride.
+Szkolne obiekty sportowe mogą służyć mieszkańcom po lekcjach, ale rezerwacja, opłata i przekazanie klucza wymagają obsługi. Szkoła musi przy tym zachować pierwszeństwo do własnego obiektu, również po zmianie grafiku.
 
-```bash
-npm ci
-npm run dev
+Aplikacja łączy kalendarz szkoły i operatora MOSiR z rezerwacją bez konta. Mieszkaniec opłaca termin w testowej bramce i otrzymuje bilet z PIN-em do wskazanych zamków. Dyspozytor widzi urządzenia, alerty, wezwania z domofonu i oświetlenie kilku obiektów na jednym ekranie.
+
+MVP na hackathon MOSiR Lublin × Techni Schools. Płatności, zamki, światło, domofon i poczta są lokalnymi symulatorami; demo nie pobiera pieniędzy i nie steruje prawdziwym sprzętem. Widoki do oceny: [bilet po rezerwacji](http://localhost:3000/dev/poczta) (otwórz link z wiadomości „Twój bilet”) oraz [panel dyspozytora](http://localhost:3000/dyspozytor). 
+
+![Bilet z PIN-em na telefonie](docs/img/bilet.png) ![Panel dyspozytora](docs/img/dyspozytor.png)
+
+## Uruchomienie jedną komendą
+
+Wymagania: Docker z Compose, wolny port 3000. Polecenia wykonuj w katalogu repozytorium.
+
+```sh
+docker compose up --build
 ```
 
-Otwórz http://localhost:3000. Ścieżka rezerwacji: `/` → `/szukaj` → `/o/orlik-husarska` → `/o/[slug]/rezerwuj?start=…&slots=1` → `/bramka/[token]` → `/r/[token]`. `/moje-rezerwacje` pokazuje formularz odzyskania linków (wysyłka e-mail jest wyłączona). Makiety: `/makiety/ride/start`.
+Compose uruchamia Postgresa 16, jednorazową migrację i seed, serwer WWW oraz osobny worker. Poczekaj na zakończenie usługi `migrate` i start `web`. Pierwszy build wymaga dostępu do rejestru obrazów i pakietów; samo demo działa lokalnie. Baza Compose jest wewnątrz sieci projektu, bez wystawionego portu.
 
-Dane demonstracyjne obejmują 15–21 grudnia 2026. Rezerwacje są przechowywane w pamięci jednego procesu; restart serwera resetuje dane. Płatności są symulatorem. Baza z transakcjami, prawdziwa bramka, wysyłka e-mail i anulowanie/zwroty wymagają osobnych adapterów. Kontrakt danych i ograniczenia: [fundament portalu](docs/portal-foundation.md).
-
-| Adres | Stan |
+| Adres | Zastosowanie |
 | --- | --- |
-| `/r/k7Q2-4821` | Opłacona, PIN 4821 |
-| `/r/h8L4-1200` | Hold przez 15 minut od startu procesu |
-| `/r/e2X6-0000` | Wygasła |
-| `/r/m3P9-1177` | Konflikt ze szkołą |
-| `/r/c5N1-0000` | Anulowana |
+| [localhost:3000](http://localhost:3000/) | Portal mieszkańca |
+| [/panel](http://localhost:3000/panel) | Wybór konta, obiekty, ustawienia, rezerwacje i zdarzenia |
+| [/dyspozytor](http://localhost:3000/dyspozytor) | Panel operatora MOSiR |
+| [/dev](http://localhost:3000/dev) | Zegar biznesowy, reset i skróty scenariuszy |
+| [/dev/symulator](http://localhost:3000/dev/symulator) | Klawiatury, łączność, bateria, światło i domofon |
+| [/dev/poczta](http://localhost:3000/dev/poczta) | Lokalna skrzynka z biletami i linkami do rezerwacji |
+| [/dev/stan](http://localhost:3000/dev/stan) | Oczekujące zadania, aktywne holdy i stan kolejki |
 
-## Testy
+Po pierwszym seedzie zegar pokazuje **wtorek 15.12.2026, 17:00 w Europe/Warsaw** i biegnie dalej. „Reset demo” na `/dev` usuwa dane demonstracyjne, odtwarza seed i wraca do tej chwili. Zwykłe ponowne `docker compose up` zachowuje istniejący wolumen i stan. Zmiana portu: `MOSIR_HTTP_PORT=3001 docker compose up --build`.
 
-```bash
-npm test
-npx tsc --noEmit
-npm run lint
-npm run build
-npx playwright install chromium # jednorazowo
-npm run test:e2e               # przy uruchomionym npm run dev
-# inny serwer: BASE_URL=http://localhost:3120 npm run test:e2e
+Do pracy lokalnej potrzebujesz Node **22.13+**, npm i Postgresa z rozszerzeniem `btree_gist`. Przykład osobnej bazy developerskiej:
+
+```sh
+docker run --name mosir-dev-db -e POSTGRES_USER=mosir -e POSTGRES_PASSWORD=mosir -e POSTGRES_DB=mosir -p 5433:5432 -d postgres:16-alpine
+npm ci
 ```
 
-Smoke test używa klawiatury w S1: wyszukanie → termin → walidacja → rezerwacja → płatność → bilet z PIN-em. S2-lite sprawdza odrzucenie drugiej próby na ten sam slot (`slot_taken`) oraz działający licznik holda. Każde uruchomienie zajmuje jeden termin; restart serwera odtwarza pulę. Pełne wygaśnięcie po 15 minutach i reguły biznesowe sprawdzają testy jednostkowe.
+Utwórz `.env.local` z lokalnymi wartościami:
+
+```dotenv
+DATABASE_URL=postgres://mosir:mosir@localhost:5433/mosir
+APP_URL=http://localhost:3000
+DEV_MODULES=1
+```
+
+Flaga demo dopuszcza domyślne sekrety tylko do lokalnego uruchomienia. Pełny zestaw zmiennych opisuje [.env.example](.env.example); bez trybu demo każdy sekret musi mieć co najmniej 32 znaki. Jeśli port 5433 zajmuje już lokalny Postgres zespołu, użyj go zamiast tworzyć drugi kontener.
+
+```sh
+npm run db:migrate && npm run db:reset && npm run dev
+```
+
+`npm run dev` uruchamia Next.js i worker równolegle. `npm run db:seed` inicjuje pustą bazę i pomija kompletny seed; `npm run db:reset` odtwarza cały stan demo, usuwając dotychczasowe dane tej bazy.
+
+## Konta testowe
+
+Otwórz [/panel/logowanie](http://localhost:3000/panel/logowanie) i kliknij nazwę konta. Nie wpisujesz hasła. Ten sposób logowania jest dostępny wyłącznie przy `DEV_MODULES=1`.
+
+| Konto | E-mail w seedzie | Uprawnienia |
+| --- | --- | --- |
+| Operator MOSiR | `operator@example.com` | Wszystkie obiekty, ustawienia operatora i panel dyspozytora |
+| Dyrektor SP 31 | `dyrektor.sp31@example.com` | Obiekty SP 31; edycja ustawień szkoły |
+| Dyrektor IX LO | `dyrektor.lo9@example.com` | Obiekty IX LO; edycja ustawień szkoły |
+
+Mieszkaniec i klub rezerwują bez konta, podając e-mail. Link `/r/<token>` z biletu daje dostęp do zarządzania konkretną rezerwacją. Nie udostępniaj go innym. Zalogowanie drugiej roli w tej samej przeglądarce zmienia sesję we wszystkich kartach; do jednoczesnego pokazu dyrektora i operatora użyj osobnych profili przeglądarki.
+
+## Scenariusze krok po kroku
+
+Wszystkie godziny poniżej są polskie. Zacznij od „Reset demo” na [/dev](http://localhost:3000/dev). Seed obejmuje pięć obiektów: dwa Orliki, dwie sale i basen poza sprzedażą. Na Husarskiej we wtorek **19:00–20:00 jest wolne**, a 18:00–19:00 i 20:00–21:00 są opłacone. Sala SP 31 ma opłaconą sobotę 19.12, 10:00–11:30, dla `klub.orzel@example.com`. Na Kraśnickiej jest opłacone 20:00–21:00, bateria bramy ma 18%, a boczne wejście sali SP 31 jest offline.
+
+Kolejność zegara dla wspólnego pokazu: **17:00 → 18:55 → 20:10 → S2 +15 min → 21:04 → 21:06**. Zegar nie pozwala się cofać. Skróty S1, S2, S3, S6 i S8 są na `/dev`; S4 i S7 otwieraj pod podanymi niżej adresami. Po zmianie zegara odśwież otwartą stronę rezerwacji, jeśli jeszcze nie pobrała nowego stanu.
+
+### S1 — rezerwacja, płatność, bilet i wejście
+
+1. Na [Orliku Husarska](http://localhost:3000/o/orlik-husarska) zaznacz wtorek 15.12, **19:00–20:00**, a następnie „Rezerwuj” z ceną.
+2. Wpisz np. `mieszkaniec@example.com`, zaakceptuj regulamin i kliknij „Rezerwuj i zapłać”. Powstaje hold na 15 minut; bramka otwiera się pod `/dev/bramka/<sessionId>`.
+3. Kliknij **„Zapłać (BLIK)”**. Podpisany webhook potwierdzi płatność i rezerwację. Na `/r/<token>` pojawi się sześciocyfrowy PIN. Bilet trafi również do [/dev/poczta](http://localhost:3000/dev/poczta); zapis maila i instalację kodów wykonuje worker.
+4. Na `/dev` kliknij **„S1 · wtorek 18:55”**. W [symulatorze Husarskiej](http://localhost:3000/dev/symulator?facility=orlik-husarska) wpisz PIN na „Kłódce bramy” i „Zamku zaplecza”, zatwierdzając klawiaturę. Oba zamki zwrócą „Otwarto zamek”. Okno wejścia to **[18:50, 20:05)**.
+5. Kliknij **„S1 · wtorek 20:10”** i ponownie użyj PIN-u. Zostanie odrzucony. Po końcu okna kod jest usuwany z urządzenia; przy urządzeniu offline samo okno nadal ogranicza ważność lokalnego kodu.
+
+Testy: `H-S1`, `I-A2`, przepływ modułów w `flow-s1.int.test.ts`, przeglądarka `E-S1` w `tests/e2e/s1-browser.mjs`.
+
+### S2 — porzucona płatność
+
+1. Po S1, około wtorku 20:10, otwórz [Orlik Husarska](http://localhost:3000/o/orlik-husarska). Wybierz **środę 16.12, 19:00–20:00**, żeby nie rezerwować terminu już minionego. Środowe 18:00–19:00 jest zajęte w seedzie.
+2. Podaj e-mail, zaakceptuj regulamin i przejdź do płatności. Na bramce kliknij **„Nic nie rób”**. Zachowaj adres powrotu do rezerwacji.
+3. Na `/dev` kliknij **„S2 · +15 min”**. Zegar jest teraz około 20:25. Żądanie przewinięcia wykonuje po drodze zaległe zadania.
+4. Wróć do rezerwacji i odśwież stronę: „Termin wrócił do puli”. Środowe 19:00 znów jest wolne, grant jest unieważniony, a kod tej rezerwacji nigdy nie został zainstalowany na zamkach. Strona wygaśnięcia proponuje alternatywne terminy.
+
+Testy: `H-S2`, `I-R5`, `I-R6`.
+
+### S3 — dyrektor dodaje dzień otwarty
+
+1. Na `/dev` kliknij **„S3 · dyrektor”**, wybierz **„Dyrektor SP 31”**. W panelu otwórz **Salę gimnastyczną SP 31 → Ustawienia**.
+2. W ustawieniu **„Zajęcia szkolne i wydarzenia”** kliknij **„Dodaj blokadę”**. Zachowaj istniejące wiersze. Ustaw „Od” na **19.12.2026 09:00**, „Do” na **19.12.2026 14:00**, opis publiczny na „Dzień otwarty”. Kliknij **„Zapisz zmiany”**.
+3. Zapis zgłasza konflikt jednej rezerwacji. Na [stronie sali](http://localhost:3000/o/sala-husarska) sobotnie terminy w tym czasie są szkolne. W [/dev/poczta](http://localhost:3000/dev/poczta) znajdź wiadomość **„Wybierz nowy termin”** do `klub.orzel@example.com` i otwórz jej link zarządzania.
+4. W sekcji „Terminy rezerwacji” wybierz jedną z aktualnych propozycji przyciskiem **„Wybierz”** albo użyj **„Zwrot pieniędzy”**. Propozycje są na stronie rezerwacji; mail zawiera odnośnik, nie ich listę. Przeniesienie zachowuje cenę i PIN oraz zmienia okno tego terminu.
+5. Boczne wejście sali jest celowo offline: unieważnienie starego kodu i instalacja nowego czekają tam na łączność. Dla pokazu synchronizacji w [symulatorze sali](http://localhost:3000/dev/symulator?facility=sala-husarska) kliknij **„Połącz urządzenie (online)”**. Samo usunięcie blokady szkolnej nie przywraca automatycznie rezerwacji z konfliktem.
+
+Testy: `H-S3`, `I-K3`–`I-K7`, `I-U1`. Ten scenariusz nie wymaga przesuwania zegara do soboty.
+
+### S4 — seria klubu, wtorki i czwartki
+
+Ten scenariusz uruchom **po resecie o 17:00**, przed przesunięciem zegara w S1. Wtedy pierwszy wtorkowy trening o 18:00 jest jeszcze do kupienia. Po S1/S2 pierwsza data jest już przeszła, więc wynik 10/14 nie obowiązuje.
+
+1. Otwórz [Salę gimnastyczną SP 31](http://localhost:3000/o/sala-husarska) i kliknij **„Co tydzień”**. Zaznacz **„wt” i „czw”**, godzinę **18:00**, czas gry **90 min**, zakres **15.12.2026–28.01.2027**.
+2. Kliknij **„Sprawdź terminy”**. Otrzymasz **14 dat, z czego 10 wolnych**. Cztery pominięte daty mają powody: 17.12 jasełka, 24.12 Wigilia, 31.12 Sylwester, 14.01 zawody szkolne.
+3. Podaj e-mail klubu, zaakceptuj regulamin i kliknij **„Rezerwuj i zapłać”**. Opłać serię przyciskiem „Zapłać (BLIK)”. Bilet obejmuje 10 terminów i jeden PIN, z osobnym oknem dla każdego terminu.
+4. Do osobnego pokazu wejścia połącz „Wejście boczne” w symulatorze sali. W `/dev` ustaw **15.12.2026 18:00**, sprawdź PIN na trzech zamkach ścieżki sali. Następnie ustaw **16.12.2026 18:00**: ten PIN zostanie odrzucony. Po takim pokazie wykonaj reset przed powrotem do wspólnego skryptu S1–S8.
+
+Testy: `H-S4`, `I-R9`, `seed.int.test.ts`. Zakup ponownie sprawdza listę wolnych dat; zmiana od podglądu daje `series_changed` zamiast zakupu innego zestawu.
+
+### S6 — pięć błędnych PIN-ów
+
+1. Zaloguj **Operatora MOSiR** i otwórz [/dyspozytor](http://localhost:3000/dyspozytor).
+2. Na `/dev` kliknij **„S6 · 5 złych PIN-ów”**. Skrót wysyła pięć losowych kodów na bramę Kraśnickiej; komunikat podaje liczbę odrzuceń. Możesz też ręcznie wpisać błędny kod pięć razy w [symulatorze Kraśnickiej](http://localhost:3000/dev/symulator?facility=orlik-krasnicka).
+3. Po pięciu odrzuceniach w ciągu 10 minut panel pokaże alert **`BRUTE_FORCE`**, a klawiatura zablokuje się na 5 minut. Szósta próba nie tworzy drugiego otwartego alertu tego samego typu. Zdarzenia są widoczne w dzienniku.
+
+Testy: `I-D1`, `sim.int.test.ts`.
+
+### S7 — bateria 18%, obsługa przez dyspozytora
+
+1. W [/dyspozytor](http://localhost:3000/dyspozytor) po resecie jest już alert **`LOW_BATTERY`** dla kłódki bramy Orlika Kraśnicka. W [symulatorze](http://localhost:3000/dev/symulator?facility=orlik-krasnicka) karta bramy pokazuje **18%**. Ponowne wywołanie progu: zmień baterię na 30%, zapisz, następnie na 18% i zapisz.
+2. Przyjmij alert w panelu. Moduł tworzy też rekord `service_task` z opisem i wyposażeniem serwisu; osobnego ekranu obsługi tych zadań jeszcze nie ma.
+3. Na karcie obiektu wybierz zamek, wpisz **powód zdalnego otwarcia**, kliknij **„Otwórz zdalnie”**, a w oknie potwierdzenia **„Potwierdzam, otwórz”**. Worker wykona polecenie; sprawdź stan zamka i wpis z operatorem oraz powodem w dzienniku. Zdalne otwarcie wymaga urządzenia online. Kod serwisowy jest poza MVP.
+
+Testy: `I-D2`, `I-D5`, `routes-dispatch.int.test.ts`.
+
+### S8 — domofon i światło o 21:05
+
+1. Na `/dev` kliknij **„S8 · 21:04”**. Na Kraśnickiej rezerwacja z seeda skończyła się o 21:00, ale światło jeszcze działa do 21:05.
+2. W [symulatorze Kraśnickiej](http://localhost:3000/dev/symulator?facility=orlik-krasnicka) przy urządzeniu „Domofon” kliknij **„Naciśnij domofon”**. Jeśli urządzenie jest offline, wcześniej połącz je. Wezwanie z nazwą obiektu pojawi się w panelu dyspozytora; operator może zdalnie otworzyć wskazany zamek z powodem.
+3. Kliknij **„S8 · 21:06”**. Światło jest wyłączone, a zdarzenie wyłączenia ma czas **21:05**, ponieważ przewijanie wykonuje zadania na ich granicach czasowych. Przy przyległych rezerwacjach system sprawdza cały aktualny grafik i nie gasi światła w trakcie kolejnego terminu.
+
+Testy: `I-D4`, `dispatch.int.test.ts`. Bezpośrednio po 21:00 panel nie powinien przedstawiać zakończonej rezerwacji jako trwającej.
+
+## Architektura
+
+TypeScript, Next.js 16 i React 19, Drizzle oraz PostgreSQL. Modularny monolit ma dwa procesy korzystające z tego samego kodu i bazy. [Compose](docker-compose.yml) dodaje jednorazową usługę `migrate` przed startem aplikacji.
+
+```mermaid
+flowchart LR
+  browser[Przeglądarka] --> web[web: Next.js — strony, Server Actions, HTTP API]
+  web --> db[(PostgreSQL 16)]
+  worker[worker: zadania co 1 s] --> db
+  migrate[migrate: migracje i seed] --> db
+  db --- state[job, event_log, rezerwacje, pamięć symulatora]
+```
+
+[src/composition.ts](src/composition.ts) rejestruje moduły i podpina porty. `ctx.emit()` zapisuje zdarzenie i wykonuje handlery synchronicznie w tej samej transakcji. Potwierdzenie płatności, rezerwacja, aktywacja grantu i zlecenie biletu zapisują się razem. Tabela `job` jest trwałą kolejką budzików i outboxem dla efektów; worker używa `FOR UPDATE SKIP LOCKED`, deduplikacji i ponowień. Błąd zadania wycofuje jego zmiany, a licznik prób zapisuje się w osobnej transakcji. Nie zakładamy dokładnie jednokrotnego wykonania zewnętrznej operacji — adapter musi być idempotentny.
+
+Poniższy graf przedstawia **dozwolone importy między modułami**, zgodnie z `moduleGraph` w [.dependency-cruiser.cjs](.dependency-cruiser.cjs); strzałka prowadzi do zależności. Zdarzenia i porty podpinane w composition nie dodają importów w przeciwną stronę.
+
+```mermaid
+flowchart TD
+  plans --> settings
+  booking --> pricing
+  booking --> calendar
+  booking --> settings
+  booking --> plans
+  payments --> plans
+  access --> plans
+  notify --> booking
+  notify --> payments
+  notify --> access
+  notify --> plans
+  dispatch --> booking
+  dispatch --> access
+  dispatch --> plans
+```
+
+```mermaid
+sequenceDiagram
+  actor U as Mieszkaniec
+  participant W as Web
+  participant B as Booking
+  participant G as Bramka mock
+  participant P as Payments
+  participant A as Access
+  participant J as Worker
+  participant L as Zamek sim
+  U->>W: Termin, e-mail, regulamin, klucz idempotencji
+  W->>B: hold(ctx)
+  B->>B: Lock zasobu, EXCLUDE, held, termin, budzik
+  B->>A: reservation.held w tej samej transakcji
+  A->>A: Grant pending, bez kodu na zamku
+  B-->>W: COMMIT, manageUrl
+  W->>P: Utwórz sesję po commicie
+  P->>G: createSession
+  G-->>U: Testowa strona płatności
+  U->>G: Zapłać (BLIK)
+  G->>W: HTTP webhook, podpis HMAC surowego body
+  W->>P: Sprawdź podpis, kwotę i stan płatności
+  P->>B: payment.succeeded w transakcji
+  B->>B: CAS held → confirmed przed końcem holda
+  B->>A: reservation.confirmed
+  A->>A: Aktywny grant, HMAC PIN, przydziały i zadania
+  Note over P,A: COMMIT obejmuje także zadanie biletu i światła
+  W-->>U: Bilet i PIN na /r/token
+  J->>L: reconcile: instalacja PIN-u z oknem
+  J-->>U: Bilet w lokalnej skrzynce demo
+  U->>L: PIN
+  L-->>U: Otwarcie tylko w ważnym oknie
+```
+
+Aby dodać moduł: utwórz publiczny `index.ts` i czystą logikę domeny, opisz kontrakty zdarzeń, dodaj rejestrację handlerów i zadań w composition, zadeklaruj dozwolone zależności, następnie sprawdź reguły testami i `npm run deps`. Małym przykładem czystej logiki jest [pricing](src/modules/pricing/index.ts). Plan obiektu to walidowany YAML z dziedziczeniem szablonów, bez wykonywania kodu i bez CEL.
+
+## Model danych
+
+Rezerwacja (`reservation`) grupuje jeden lub wiele terminów (`occurrence`). Kalendarz zajmuje zasób (`resource`), a nie cały obiekt z definicji. Kwoty są liczbami całkowitymi w groszach; chwile w bazie to `timestamptz`, a reguły tygodniowe rozwijamy w `Europe/Warsaw`.
+
+```mermaid
+erDiagram
+  school ||--o{ facility : posiada
+  school |o--o{ staff_user : dyrektor
+  facility ||--o{ resource : zawiera
+  facility ||--o{ plan_version : wersje
+  facility ||--o{ setting_value : ustawienia
+  resource ||--o{ calendar_entry : zajetosc
+  resource ||--o{ reservation : rezerwacje
+  plan_version ||--o{ reservation : migawka
+  reservation ||--o{ occurrence : terminy
+  reservation ||--o{ payment : proby_platnosci
+  payment ||--o{ refund : zwroty
+  reservation ||--o{ access_grant : dostep
+  access_grant ||--o{ credential_assignment : przydzialy
+  occurrence ||--o{ credential_assignment : okna
+  facility ||--o{ access_point : sciezka
+  device ||--o{ access_point : obsluguje
+  device ||--o{ credential_assignment : instalacja
+  access_point ||--o{ credential_assignment : punkt
+  device ||--|| sim_device : stan_lokalny
+  device ||--o{ sim_code : pamiec_kodow
+  facility ||--o{ device : sprzet
+  device ||--o{ alert : alarmy
+  alert ||--o{ service_task : serwis
+  facility ||--o{ event_log : dziennik
+  job {
+    uuid id PK
+    text type
+    timestamptz run_at
+    timestamptz retry_after
+    text dedupe_key
+    text status
+  }
+  engine_clock {
+    integer id PK
+    bigint offset_ms
+  }
+  dev_mailbox {
+    uuid id PK
+    text body
+    timestamptz sent_at
+  }
+```
+
+Powiązanie `calendar_entry` z terminem używa `source_key`, a nie klucza obcego do `occurrence`. `job` przechowuje identyfikatory w JSON, `event_log` również `correlation_id` i `causation_id`. Schematy: [src/db/schema](src/db/schema).
+
+Fragment [migracji 0001_invariants.sql](src/db/migrations/0001_invariants.sql), skopiowany z kodu:
+
+```sql
+CREATE EXTENSION IF NOT EXISTS btree_gist;
+
+ALTER TABLE calendar_entry ADD CONSTRAINT cal_no_double_booking
+  EXCLUDE USING gist (resource_id WITH =, (tstzrange(starts_at, ends_at, '[)')) WITH &&)
+  WHERE (active AND layer = 1);
+
+ALTER TABLE calendar_entry ADD CONSTRAINT cal_no_booking_in_blocked_time
+  EXCLUDE USING gist (resource_id WITH =, (tstzrange(starts_at, ends_at, '[)')) WITH &&, layer WITH <>)
+  WHERE (active);
+```
+
+Pierwsze ograniczenie zabrania dwóch rezerwacji tego samego zasobu w tym samym czasie. Drugie zabrania nakładania się rezerwacji (`layer=1`) i blokady (`layer=0`), pozwalając nakładać blokady szkoły i serwisu. Przedziały **[start, end)** pozwalają rezerwować 19:00–20:00 i 20:00–21:00. Dodatkowe `CHECK` wymuszają niepusty przedział i zgodność warstwy z rodzajem wpisu. Szczegóły: [ADR 0001](docs/adr/0001-dwa-ograniczenia-exclude.md).
+
+## Decyzje projektowe
+
+### Jak rozdzieliliśmy czas szkoły i operatora
+
+Dyrektor edytuje ustawienia `owner: school` tylko własnej szkoły, w tym wydarzenia i dni bez lekcji. Operator zarządza godzinami sprzedaży, przerwami i cenami. Blokady szkoły i serwisu są materializowane w kalendarzu; wolny slot musi mieścić się w godzinach operatora i nie nachodzić na blokadę. Sam zakres godzin operatora nie jest osobnym rodzajem wpisu chronionym przez `EXCLUDE`.
+
+Dodanie blokady najpierw zwalnia kolidujące wpisy komercyjne i uruchamia obsługę konfliktu w tej samej transakcji. Nieopłacony hold wygasa w całości; opłacony termin wymaga zmiany lub pełnego zwrotu za ten termin. Przekroczenie terminu decyzji uruchamia zwrot. Baza odrzuci próbę zajęcia czasu szkoły także z pominięciem formularza. Usunięcie blokady nie reaktywuje automatycznie starego terminu.
+
+### Jak generujemy i unieważniamy kody
+
+Hold tworzy grant `pending`, ale nie instaluje PIN-u. Płatność aktywuje grant: sześciocyfrowy PIN wyliczamy z `HMAC-SHA256(PIN_SECRET_V1, grantId + ':' + pinVersion)`. Odrzucamy słabe PIN-y i sprawdzamy kolizje na urządzeniach ścieżki za pomocą osobnego HMAC `pin_lookup`. Kolizja zwiększa `pin_version` przed pokazaniem biletu.
+
+Każda para termin–punkt dostępu ma osobny `credential_assignment` z półotwartym oknem. W seedzie jest to **start − 10 min, koniec + 5 min**. Seria ma jeden PIN i wiele okien; symulator przyjmuje ten sam PIN w rozłącznych oknach. Zgodność takiej strategii z konkretnym zamkiem TTLock wymaga sprawdzenia przed integracją sprzętu.
+
+Anulowanie, konflikt i koniec okna zlecają usunięcie przydziałów. Reconciler porównuje stan pożądany ze stanem zamka i ponawia operacje; powrót online uruchamia go ponownie. Przy offline stary kod może pozostać lokalnie do odzyskania łączności, ale działa najwyżej w swoim pierwotnym oknie. `key_version` jest zapisane w grancie; implementacja obsługuje obecnie sekret V1, bez kompletnego procesu rotacji. [ADR 0004](docs/adr/0004-pin-z-hmac.md).
+
+### Co się dzieje, gdy technologia zawodzi
+
+Tabela aktualizuje założenia z [pierwotnej wizji](docs/Tab_1.md) do stanu implementacji.
+
+| Awaria | Działanie w MVP | Ograniczenie lub procedura poza kodem |
+| --- | --- | --- |
+| Zamek bez łączności | Zainstalowane kody działają lokalnie w swoich oknach. Nowe instalacje i usunięcia czekają na rekoncyliację. Alert `OFFLINE` wskazuje problem. | Natychmiastowe odwołanie kodu offline jest niemożliwe. Zdalne otwarcie również wymaga łączności. |
+| Restart serwera lub workera | Stan i zadania są w Postgresie; worker nadrabia zadania po uruchomieniu. Nowy hold sam wygasza przeterminowane holdy swojego zasobu. | Trwałość wymaga zachowanego wolumenu i działającej bazy. |
+| Bramka nie utworzy sesji | Hold pozostaje zapisany. Strona rezerwacji pozwala ponowić płatność przed końcem holda. | Prawdziwy dostawca płatności nie jest podłączony. |
+| Webhook się spóźni lub przyjdzie drugi raz | Podpis, kwota i stan są sprawdzane. Powtórka nie potwierdza drugi raz; spóźniona lub nadmiarowa wpłata trafia do zwrotu. | W MVP zwrot realizuje mock. |
+| Wiadomość nie zostanie wysłana | Bilet jest dostępny na stronie. Zadanie wysyłki ma ponowienia i stan `failed` po wyczerpaniu prób. | Transport zapisuje pocztę do `/dev/poczta`; nie ma SMTP ani odzyskiwania linków po e-mailu. |
+| Bateria poniżej 20% | Alert `LOW_BATTERY` i rekord zadania serwisowego z opisem wyposażenia. | Wymiana baterii jest czynnością serwisu, panel zadań serwisowych nie powstał. |
+| Kod nie działa na miejscu | Domofon zgłasza wezwanie; operator może zlecić zdalne otwarcie z powodem. | Nie ma kodów serwisowych; przy zamku offline potrzebna jest obsługa na miejscu. |
+| Brak prądu lub uszkodzony zamek | Symulator nie realizuje fizycznego obejścia. | Proponowana procedura pilotażu: klucz awaryjny w kontrolowanym depozycie, weryfikacja rezerwacji przez dyspozytora i zapis interwencji. Nie jest to wdrożona funkcja. |
+
+### Z czego świadomie zrezygnowaliśmy
+
+- OAuth i konta mieszkańców; demo personelu używa wyboru konta z seeda.
+- Prawdziwe PayU/P24, TTLock, ESOK, SMTP, kody serwisowe i fizyczne procedury awaryjne.
+- Sprzedaż wejść na basen („wkrótce”), karnety, faktury i podział płatności między graczy.
+- Procentowe zwroty zależne od czasu. Dostępny jest pełny zwrot za anulowany lub kolidujący termin; w serii może to stanowić część sumy całej płatności.
+- S5: check-in ze zdjęciem szkody; S9: miesięczny raport pilotażu i porównanie wykorzystania.
+- Anulowanie przez personel: endpoint pozostaje niedostępny i zwraca 404. Anulowanie przez klienta jest osobną, zaimplementowaną operacją.
+- Pełny edytor planów i maili, CEL, Monaco, broker i mikroserwisy. Backend waliduje i publikuje YAML, ale panel nie ma pełnego edytora planu.
+- Automatyczna anonimizacja po 30 dniach i produkcyjne odzyskiwanie linków — plan je opisuje, lecz brak wykonywanego zadania retencji i transportu produkcyjnego.
+
+## Bezpieczeństwo
+
+Webhook mocka podpisujemy HMAC-SHA256 z czasu i **surowego body**, przed parsowaniem JSON. Weryfikacja używa `timingSafeEqual` i okna ±300 s na zegarze ściennym, a następnie kontroli kwoty. Klucz idempotencji rezerwacji, blokady, CAS i ograniczenia bazy chronią ponowienia oraz wyścigi; tylko jedna płatność danej rezerwacji może mieć status `paid`.
+
+Token zarządzania jest 32-bajtowym wynikiem HMAC zakodowanym base64url. Tabela `reservation` zawiera jego hash z pepperem i termin ważności. Token jest odtwarzany z identyfikatorów rezerwacji i sekretu, gdy potrzebuje go mail albo idempotentna odpowiedź, więc jawny token nie leży w żadnej tabeli, kolejce zadań ani dzienniku zdarzeń.
+
+PIN nie jest zapisany jawnie w tabelach grantów, przydziałów ani w dzienniku zdarzeń. Wyjątki są jawne: `sim_code` przechowuje pamięć symulowanego zamka, a `dev_mailbox` gotowy bilet z PIN-em i linkiem. API listy urządzeń zwraca referencje i okna kodów, bez PIN-ów. Skrzynka, reset, symulator i logowanie demo wymagają `DEV_MODULES=1` i służą wyłącznie demonstracji.
+
+Sesja personelu ma podpis, a serwer sprawdza rolę, szkołę, właściciela ustawienia i wersję przy zapisie. Żądania mają walidację Zod; operacje z sesją sprawdzają origin. Limity HTTP są lokalne dla procesu; limit aktywnych holdów na e-mail jest w regułach rezerwacji. Nie przechowujemy danych kart; poczta rezerwującego jest potrzebna do obsługi biletu. Automatyczna retencja nie została wdrożona.
+
+AES-128 i SHA-256 w komunikacji z prawdziwymi zamkami to wymagania przyszłej integracji, nie funkcja obecnego sterownika `sim`. Publiczne wartości demo w Compose i CI nie są sekretami produkcyjnymi. [ADR 0003 — dwa zegary](docs/adr/0003-dwa-zegary.md) wyjaśnia, dlaczego przesunięcie czasu demo nie unieważnia podpisów i sesji.
+
+## Testy i jakość
+
+```sh
+npm run typecheck
+npm run lint
+npm run deps
+npm test
+```
+
+Integracyjne testy wymagają **oddzielnej bazy z nazwą zaczynającą się od `mosir_test`**. Czyszczą jej tabele. Przykład dla lokalnego kontenera z sekcji uruchomienia:
+
+```sh
+docker exec mosir-dev-db createdb -U mosir mosir_test_docs
+TEST_DATABASE_URL=postgres://mosir:mosir@localhost:5433/mosir_test_docs npm run test:int
+```
+
+Konfiguracja sama uruchamia migracje testowej bazy, ustawia `DEV_MODULES=1` i `TZ=Pacific/Kiritimati`, aby ujawnić zależności od strefy procesu. Pliki integracyjne wykonują się kolejno, a test wyścigu używa równoległych połączeń z prawdziwym Postgresem. Testy HTTP wywołują rzeczywiste Route Handlers z `Request`/`Response` i bazą. Pełną ścieżkę S1 w przeglądarce (390 px, płatność w bramce, bilet z PIN-em) sprawdza `npm run test:e2e` na działającej aplikacji: `BASE_URL=http://localhost:3000 npm run test:e2e`.
+
+| Identyfikator / reguła | Plik |
+| --- | --- |
+| `I-R1`: dwa równoległe holdy, dokładnie jeden wygrywa; `I-R2`: idempotencja; `I-R5`: leniwe wygaśnięcie | [booking.int.test.ts](tests/integration/booking.int.test.ts) |
+| `I-K1`: surowy INSERT w czasie szkoły odrzucony przez bazę; dwa EXCLUDE; sąsiednie sloty i nakładające się blokady | [schema.int.test.ts](tests/integration/schema.int.test.ts) |
+| `I-R6`, `I-R7`: wygaśnięcie i potwierdzenie przed końcem holda | [booking-lifecycle.int.test.ts](tests/integration/booking-lifecycle.int.test.ts) |
+| `I-W1`–`I-W5`: podpis, powtórka, kwota, spóźniona i podwójna wpłata | [payments.int.test.ts](tests/integration/payments.int.test.ts) |
+| Weryfikacja surowego HTTP body webhooka | [webhook-route.int.test.ts](tests/integration/webhook-route.int.test.ts) |
+| `I-A2`: PIN wyłącznie w półotwartym oknie; `I-A4`: unieważnienie przy offline | [access.int.test.ts](tests/integration/access.int.test.ts) |
+| `I-K3`–`I-K7`: konflikt, propozycje, zmiana i zwrot | [booking-conflicts.int.test.ts](tests/integration/booking-conflicts.int.test.ts) |
+| `I-D1`–`I-D5`: próby, bateria, offline, światło, zdalne otwarcie | [dispatch.int.test.ts](tests/integration/dispatch.int.test.ts) |
+| `I-J1`–`I-J3`: rollback zadania, kolejność i równolegli wykonawcy | [core-jobs.int.test.ts](tests/integration/core-jobs.int.test.ts) |
+| `H-S1`: przepływ wszystkich podpiętych modułów, mail i PIN | [flow-s1.int.test.ts](tests/integration/flow-s1.int.test.ts) |
+| `H-S1`, `H-S2`: rezerwacja przez HTTP, podpisana płatność i wygaśnięcie | [booking-flow.http.test.ts](tests/http/booking-flow.http.test.ts) |
+| `H-S3`, `H-S4`: dzień otwarty, przeniesienie i zakup serii | [school-series.http.test.ts](tests/http/school-series.http.test.ts) |
+| Role, cudza szkoła i zapis ustawień; ochrona linków i anulowanie klienta | [panel.http.test.ts](tests/http/panel.http.test.ts), [manage.http.test.ts](tests/http/manage.http.test.ts) |
+| Pięć obiektów, sześć opłaconych rezerwacji i podgląd 10/14 | [seed.int.test.ts](tests/integration/seed.int.test.ts) |
+| `E-S1`: rezerwacja, płatność i bilet w przeglądarce na 390 px | [s1-browser.mjs](tests/e2e/s1-browser.mjs) |
+
+[CI](.github/workflows/ci.yml) wykonuje instalację z lockfile, typecheck, lint, dependency-cruiser, testy jednostkowe, migracje, testy integracyjne/HTTP i build Next.js. Przed oddaniem można powtórzyć build: `npm run build`. Granice modułów sprawdza `npm run deps`, a typy kontraktów i kodu są sprawdzane przez TypeScript. Nie podajemy wskaźnika pokrycia, którego nie zmierzyliśmy.
+
+## AI w projekcie
+
+Agenci pomagali w projektowaniu i pisali kod modułów, kontrakty, testy, UI oraz dokumentację. Praca szła równolegle w osobnych git worktrees po zamrożeniu nazw zdarzeń, modeli API i publicznych interfejsów. Orkiestrator scalał zmiany, podpinał porty w composition, rozwiązywał konflikty i uruchamiał bramki jakości.
+
+Ochronę przed błędnymi zmianami stanowiły trzy konkretne mechanizmy: granice importów sprawdzane przez dependency-cruiser, niezmienniki wymuszane w Postgresie oraz testy publicznych interfejsów modułów i HTTP. Przegląd integracji wykrywał problemy, których osobno działający moduł nie ujawniał: brak maila, inny zegar w feedzie i dodatkowy grant utworzony przez handler. Zespół odpowiada za reguły, wynik demo i interpretację testów; sam wygenerowany kod nie jest dowodem poprawności.
+
+W [rejestrze błędów AI](docs/ai-bledy.md) zapisaliśmy rzeczywiste pomyłki, sposób wykrycia i poprawkę: import wnętrza innego modułu, ścieżkę łamiącą build Turbopacka, pomieszane zegary, brak biletu z seeda, błędne założenie testu publikacji, niewczytywaną konfigurację światła i urządzenie, które nie wracało online. Nie przypisujemy AI hipotetycznych błędów, których nie potwierdza historia lub kod.
+
+## Następne kroki
+
+1. Integracja sandboxa PayU/P24, sterownika sprzętowego i transportu SMTP. Sprawdzenie ograniczeń TTLock dotyczących tego samego PIN-u w wielu oknach, limitu kodów i odwołania przy offline.
+2. Wykonywanie retencji danych i pełna rotacja sekretów. Produkcyjne logowanie personelu i odzyskiwanie linków mieszkańca.
+3. Zakończenie operacji personelu, kody serwisowe i obsługa zadań serwisu. Następnie check-in ze szkodą (S5) oraz raport dla gminy z dziennika zdarzeń (S9).
+4. Pilotaż jednego obiektu, procedury dostępu awaryjnego i pomiary. Przy rozszerzeniu z 5 do 40 obiektów najpierw zmierzyć koszt liczenia dostępności; w razie potrzeby dodać cache unieważniany zdarzeniami. Nie wykonaliśmy testu obciążeniowego dla 40 obiektów. Limity w pamięci procesu wymagają wspólnego magazynu przy wielu instancjach WWW; broker może przejąć publikację zdarzeń z outboxa.
+
+## Dokumenty
+
+- [Plan pracy: kontrakty, testy, demo i pytania jury](docs/plan-pracy.md).
+- [Plan implementacji](docs/plan-implementacji.md) oraz [krytyka architektury i cięcia MVP](docs/krytyka-architektury.md).
+- [Pierwotna wizja](docs/Tab_1.md) — zawiera także funkcje odłożone; aktualny zakres opisuje ten README.
+- ADR: [dwa EXCLUDE](docs/adr/0001-dwa-ograniczenia-exclude.md), [transakcje i outbox](docs/adr/0002-zdarzenia-i-outbox.md), [dwa zegary](docs/adr/0003-dwa-zegary.md), [PIN z HMAC](docs/adr/0004-pin-z-hmac.md), [Next.js i worker](docs/adr/0005-nextjs-i-worker.md).
+- [Błędy AI i ich weryfikacja](docs/ai-bledy.md), [plany pięciu obiektów](plans/demo), [makiety](http://localhost:3000/makiety).
