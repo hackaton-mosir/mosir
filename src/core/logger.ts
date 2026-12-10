@@ -1,5 +1,5 @@
 const emailPattern = /[A-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi;
-const privateKey = /^(pin|password|secret|token|authorization|cookie|database_url)$/i;
+const privateKey = /pin|password|secret|token|authorization|cookie|database.?url/i;
 export function maskEmails(value: string): string { return value.replace(emailPattern, "[email]"); }
 
 export function redact(value: unknown, seen = new WeakSet<object>()): unknown {
@@ -7,6 +7,7 @@ export function redact(value: unknown, seen = new WeakSet<object>()): unknown {
   if (!value || typeof value !== "object") return value;
   if (seen.has(value)) return "[circular]";
   seen.add(value);
+  if (value instanceof Date) return value.toISOString();
   if (value instanceof Error) return { name: value.name, message: maskEmails(value.message) };
   if (Array.isArray(value)) return value.map((item) => redact(item, seen));
   return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, privateKey.test(key) ? "[redacted]" : redact(item, seen)]));
