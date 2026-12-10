@@ -41,7 +41,7 @@ export function BookingUnavailable({ listing, error, alternatives }: Props) {
           <ul className="flex flex-col gap-2">
             {alternatives.map((alternative) => (
               <li key={alternative.start}>
-                <Link prefetch={false} href={`${listingHref}/rezerwuj?${new URLSearchParams({ start: alternative.start, slots: String(alternative.slots) })}`} className="flex min-h-16 flex-wrap items-center gap-2 rounded-xl border border-slot-free/40 p-3 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
+                <Link prefetch={false} href={`${listingHref}/rezerwuj?${new URLSearchParams({ start: alternative.start, slots: String(alternative.slots) })}`} className="flex min-h-16 flex-wrap items-center gap-2 rounded-xl border border-slot-free p-3 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
                   <span className="min-w-0 flex-1 text-sm font-semibold">{formatDateRange(alternative.start, alternative.end)}</span>
                   <span className="font-bold whitespace-nowrap text-slot-free">{formatPrice(alternative.priceGrosze / 100)}</span>
                   <ChevronRight className="size-5 shrink-0" aria-hidden />

@@ -34,11 +34,11 @@ export function BookingForm({ listing, quote }: { readonly listing: Listing; rea
   const consentError = error?.details.consent;
 
   useEffect(() => {
-    if (!error) return;
+    if (!error || pending) return;
     const field = formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]');
     field?.focus();
     field?.scrollIntoView({ block: "center", behavior: "instant" });
-  }, [error]);
+  }, [error, pending]);
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();

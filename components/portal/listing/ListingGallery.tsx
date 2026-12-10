@@ -17,8 +17,8 @@ export function ListingGallery({ facility }: { readonly facility: Facility }) {
           </CarouselItem>
         ))}
       </CarouselContent>
-      <CarouselPrevious aria-label="Poprzednie zdjęcie" className="left-3 size-11 bg-background/90" />
-      <CarouselNext aria-label="Następne zdjęcie" className="right-3 size-11 bg-background/90" />
+      <CarouselPrevious aria-label="Poprzednie zdjęcie" className="left-3 size-11 border-input bg-background/90" />
+      <CarouselNext aria-label="Następne zdjęcie" className="right-3 size-11 border-input bg-background/90" />
       <PhotoCount />
     </Carousel>
   );

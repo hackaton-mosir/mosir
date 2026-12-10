@@ -8,7 +8,7 @@ import { formatPrice } from "@/lib/format";
 /** Presentational until a server refund quote and cancellation mutation are available. */
 export function RefundDrawer({ refundGrosze, conflict = false }: { readonly refundGrosze: number; readonly conflict?: boolean }) {
   const amount = formatPrice(refundGrosze / 100);
-  return <Drawer>
+  return <Drawer autoFocus>
     <DrawerTrigger asChild>
       <Button variant="ghost" className={`${CTA_SECONDARY_CLASS} text-state-conflict`}>
         {conflict ? `Zwróć pieniądze · ${amount}` : "Anuluj"}
@@ -29,7 +29,7 @@ export function RefundDrawer({ refundGrosze, conflict = false }: { readonly refu
           {conflict ? `Potwierdź zwrot · ${amount}` : `Anuluj i zwróć · ${amount}`}
         </Button>
         <p id="refund-unavailable" className="text-center text-sm text-muted-foreground">Ta akcja będzie dostępna po podłączeniu obsługi zwrotów.</p>
-        <DrawerClose asChild><Button variant="outline" className={CTA_SECONDARY_CLASS}>Zostawiam rezerwację</Button></DrawerClose>
+        <DrawerClose asChild><Button variant="outline" className={`${CTA_SECONDARY_CLASS} border-input`}>Zostawiam rezerwację</Button></DrawerClose>
       </DrawerFooter>
     </DrawerContent>
   </Drawer>;

@@ -58,7 +58,7 @@ function FreeSlot({ slot, isSelected, onToggle }: { slot: Slot; isSelected: bool
         "flex h-16 w-full flex-col items-center justify-center rounded-[var(--radius)] border-2 text-sm transition-[transform,background-color] active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
         isSelected
           ? "border-primary bg-primary text-primary-foreground"
-          : "border-slot-free/40 bg-slot-free/10 text-foreground hover:border-slot-free",
+          : "border-slot-free bg-slot-free/10 text-foreground hover:border-slot-free",
       )}
     >
       <span className="flex items-center gap-1 text-base font-bold">
@@ -80,7 +80,7 @@ function BlockedSlot({ slot, state }: { slot: Slot; state: Exclude<SlotState, "f
       className={cn("flex h-16 w-full flex-col items-center justify-center rounded-[var(--radius)] text-sm", STATE_CLASS[state])}
     >
       <span className="text-base font-semibold">{formatTime(slot.start)}</span>
-      <span className="flex items-center gap-1 text-[11px] font-medium no-underline">
+      <span className="flex items-center gap-1 text-xs font-medium no-underline">
         <Icon className="size-3" aria-hidden />
         {STATE_LABEL[state]}
       </span>

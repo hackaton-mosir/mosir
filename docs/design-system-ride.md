@@ -14,16 +14,18 @@ Wartości pochodzą z selektora `[data-mk-variant="ride"]`. Komponenty korzystaj
 | `--secondary` / `--secondary-foreground` | `oklch(0.955 0 0)` / `oklch(0.14 0 0)` | Skróty, pola wyszukiwania i akcje poboczne |
 | `--muted` / `--muted-foreground` | `oklch(0.955 0 0)` / `oklch(0.44 0 0)` | Stonowane powierzchnie i tekst pomocniczy |
 | `--accent` / `--accent-foreground` | `oklch(0.94 0 0)` / `oklch(0.14 0 0)` | Neutralny stan najechania lub wyróżnienia |
-| `--border` / `--input` | `oklch(0.9 0 0)` / `oklch(0.88 0 0)` | Separatory i obrysy pól |
+| `--border` / `--input` | `oklch(0.9 0 0)` / `oklch(0.63 0 0)` | Separatory i obrysy pól |
 | `--ring` | `oklch(0.14 0 0)` | Fokus klawiatury |
 | `--slot-free`, `--state-ok` | `oklch(0.48 0.14 150)` | Wolny termin, potwierdzenie płatności |
 | `--slot-taken` | `oklch(0.52 0 0)` | Zajęty termin |
 | `--slot-school` | `oklch(0.47 0.13 262)` | Zajęcia i blokady szkoły |
-| `--state-hold` | `oklch(0.55 0.14 62)` | Czas na płatność i ostrzeżenia |
+| `--state-hold` | `oklch(0.52 0.14 62)` | Czas na płatność i ostrzeżenia |
 | `--state-conflict` | `oklch(0.53 0.21 27)` | Konflikt i alert krytyczny |
 | `--destructive` | `oklch(0.577 0.245 27.325)` | Błąd pola i akcja anulowania. Dziedziczy wartość z motywu bazowego shadcn |
 | `--radius` | `0.75rem` | Podstawowy promień 12 px. Skróty i przyciski ikon mogą mieć `rounded-full` |
 | `--mk-shadow` | `0 1px 0 oklch(0 0 0 / 0.06)` | Delikatna krawędź karty |
+
+Obrysy interaktywnych kontrolek używają `--input` (co najmniej 3:1 względem bieli i `--secondary`); `--border` pozostaje subtelnym separatorem. Bursztyn w produkcji jest ciemniejszy od oryginalnej makiety, aby tekst na powierzchni `/15` spełniał WCAG AA.
 
 ## Typografia i odstępy
 
