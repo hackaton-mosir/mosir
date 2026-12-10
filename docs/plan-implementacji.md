@@ -193,6 +193,7 @@ pricing   calendar   settings   plans
        └── notify, dispatch (czytają publiczne zapytania booking/access)
 ```
 
+- `access` odczytuje publiczne API `settings` przy tworzeniu grantu, aby zapamiętać długość PIN-u; późniejsze odczyty biletu i wgrywanie kodu korzystają wyłącznie z grantu.
 - Ruch „w górę” (np. kalendarz wykrył konflikt, a reagują rezerwacje) idzie przez zdarzenia podpięte w `composition.ts`.
 - **Krok potwierdzenia** to port: `booking` definiuje interfejs `ConfirmationStep`, a `payments` go implementuje i jest wstrzykiwany w `composition.ts`. Rezerwacje nie importują płatności, a płatności nie importują rezerwacji.
 
@@ -419,7 +420,7 @@ Dlaczego dwa constrainty: jeden `EXCLUDE (resource_id =, period &&)` zabroniłby
 | `access_grant` | `id`, `reservation_id`, `facility_id`, `path_name`, `status` (`pending`, `active`, `revoked`, `expired`), `key_version`, `pin_version`, `pin_length`, `pin_lookup` | indeks `(reservation_id)`; `CHECK (pin_length BETWEEN 4 AND 8)` |
 | `credential_assignment` | `id`, `grant_id`, `occurrence_id`, `access_point_id`, `device_id`, `window_start`, `window_end`, `pin_lookup`, `status` (`to_install`, `installed`, `to_remove`, `removed`), `device_code_ref` | `(grant_id, occurrence_id, access_point_id)` unikalne |
 | `sim_device` | `device_id`, `locked`, `online`, `battery_pct`, `keypad_locked_until`, `switch_on` | właściciel: sterownik `sim` |
-| `sim_code` | `id`, `device_id`, `pin`, `valid_from`, `valid_to`, `ref` | pamięć zamka; PIN jawny tak jak w prawdziwym zamku, nigdy nie trafia do API panelu |
+| `sim_code` | `id`, `device_id`, `pin_lookup`, `valid_from`, `valid_to`, `ref` | pamięć zamka; tylko HMAC PIN-u, nigdy nie trafia do API panelu |
 | `alert` | `id`, `facility_id`, `device_id`, `type`, `severity`, `status` (`open`, `acknowledged`, `resolved`), `opened_at`, `resolved_at` | `UNIQUE (device_id, type) WHERE status <> 'resolved'` (deduplikacja) |
 | `service_task` | `id`, `alert_id`, `facility_id`, `description`, `bring`, `status` | — |
 | `dev_mailbox` | `id`, `to`, `subject`, `body`, `sent_at` | tylko w dev, tu ląduje „wysłany” mail |
@@ -616,16 +617,16 @@ type WebhookResult = { externalId: string; eventId: string; status: 'paid' | 'fa
 
 ```
 raw   = HMAC_SHA256(PIN_SECRET_v{key_version}, grant_id + ":" + pin_version)
-n     = grant.pin_length                       // z ustawienia dlugosc_pinu obiektu w chwili potwierdzenia, 4–8
-pin   = (uint64_be(raw[0..8]) mod 10^n).toString().padStart(n, "0")
+n     = grant.pin_length                       // z ustawienia dlugosc_pinu obiektu przy utworzeniu grantu (hold), 4–8
+pin   = (uint32_be(raw[0..4]) mod 10^n).toString().padStart(n, "0")
 lookup = HMAC_SHA256(PIN_LOOKUP_SECRET, pin)
 ```
 
-- **Długość ustawia operator obiektu** (`dlugosc_pinu`, 4–8 cyfr, domyślnie 6). Grant zapamiętuje długość z chwili potwierdzenia, więc zmiana ustawienia nie zmienia PIN-ów już wydanych.
+- **Długość ustawia operator obiektu** (`dlugosc_pinu`, 4–8 cyfr, domyślnie 6). Grant zapamiętuje długość z chwili utworzenia rezerwacji (hold), więc zmiana ustawienia nie zmienia PIN-ów już wydanych.
 - **Słabe PIN-y** (same jednakowe cyfry, rosnące i malejące ciągi, np. `0000`, `123456`) zwiększają `pin_version`.
 - **Kolizja:** przy aktywacji grantu lock na urządzenia ścieżki (posortowane), zapytanie o `pin_lookup` aktywnych przydziałów na tych urządzeniach, a przy trafieniu `pin_version + 1` (maks. 10 prób, potem błąd). Sprawdzamy **synchronicznie przy potwierdzeniu**, bo PIN pokazujemy klientowi od razu. Wykrycie kolizji dopiero przy wgrywaniu na zamek zmieniłoby PIN, który klient już widział.
 - **Rotacja sekretu:** grant pamięta `key_version`. Nowy sekret dotyczy tylko nowych grantów, a stare PIN-y na zamkach dalej się zgadzają.
-- PIN nie leży w żadnej tabeli domeny ani w `event_log`. Bilet, mail i strona `/r/:token` wyliczają go na bieżąco. Jedyne miejsce z jawnym PIN-em to `sim_code`, czyli pamięć zamka, tak jak w prawdziwym sprzęcie.
+- PIN nie leży w żadnej tabeli domeny ani w `event_log`. Bilet, mail i strona `/r/:token` wyliczają go na bieżąco. Symulator `sim_code` przechowuje tylko HMAC PIN-u. Jawny PIN jest w bilecie i skrzynce demo `dev_mailbox`.
 
 ### Grant i przydziały
 

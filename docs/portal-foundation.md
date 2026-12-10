@@ -67,7 +67,7 @@ interface PortalError {
   error: PortalErrorCode; message: string; details: Readonly<Record<string, string>>;
 }
 type PortalErrorCode =
-  | "not_found" | "slot_taken" | "invalid_email" | "consent_required"
+  | "not_found" | "slot_taken" | "invalid_email" | "terms_required"
   | "too_many_slots" | "not_aligned" | "school_time" | "outside_operator_hours"
   | "too_soon" | "hold_expired" | "wrong_status";
 ```

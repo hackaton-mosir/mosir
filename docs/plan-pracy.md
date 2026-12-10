@@ -84,7 +84,7 @@ Zamrażamy je w pierwszej godzinie. Później zmiana wymaga ogłoszenia na czaci
 | `type_not_allowed` | 422 | Ten obiekt nie przyjmuje rezerwacji cyklicznych. |
 | `no_price` | 422 | Ten termin nie ma ceny w cenniku. |
 | `invalid_email` | 422 | Wpisz poprawny adres e-mail. |
-| `consent_required` | 422 | Zaakceptuj regulamin rezerwacji. |
+| `terms_required` | 422 | Zaakceptuj regulamin rezerwacji. |
 | `too_many_holds` | 422 | Masz już {n} nieopłacone rezerwacje. Opłać albo poczekaj, aż wygasną. |
 | `amount_mismatch` | 422 | (webhook) |
 | `facility_not_ready` | 422 | Obiekt nie jest gotowy do sprzedaży. (`details`: braki) |
@@ -137,9 +137,9 @@ type SeriesPreviewResponse = {
 
 // POST /api/v1/reservations     nagłówek Idempotency-Key: <uuid>
 type CreateReservationRequest =
-  | { type: 'single'; slug: string; start: string; slots: number; email: string; consent: true }
-  | { type: 'recurring'; slug: string; weekdays: number[]; timeFrom: string; slots: number;
-      dateFrom: string; dateTo: string; expectedStarts: string[]; email: string; consent: true };
+  | { type: 'single'; facilitySlug: string; start: string; slots: number; email: string; termsAccepted: true }
+  | { type: 'recurring'; facilitySlug: string; weekdays: number[]; timeFrom: string; slots: number;
+      dateFrom: string; dateTo: string; expectedStarts: string[]; email: string; termsAccepted: true };
 type CreateReservationResponse = {
   serverNow: string; reservationId: string; shortCode: string; status: 'held';
   holdExpiresAt: string; amount: number;
