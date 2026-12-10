@@ -8,6 +8,8 @@ Najważniejsza idea: **każda rzecz w obiekcie to obiekt z metodami.** `furtka.o
 - dać klientowi jako link w wiadomości: `{{ @button("Otwórz furtkę", furtka.open) }}`,
 - dać administratorowi jako przycisk w panelu (sekcja `actions`).
 
+Pozostałe dokumenty: [jak-dziala.md](jak-dziala.md) (silnik, linki, webhooki, integracja z kodem), [jak-pisac.md](jak-pisac.md) (dobre praktyki), [wtyczki.md](wtyczki.md) (własne sterowniki i płatności). Przykłady: [hala.yaml](hala.yaml), [basen.yaml](basen.yaml), [orlik.yaml](orlik.yaml).
+
 ## 1. Co system robi sam
 
 Tego się nie pisze. Dane bierze z CMS-u (wpisuje je dyrektor) i z ustawień platformy.
