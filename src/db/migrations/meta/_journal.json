@@ -43,6 +43,20 @@
       "when": 1796922399773,
       "tag": "0005_freezing_arclight",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1796934760789,
+      "tag": "0006_rls_lockdown",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1796935380668,
+      "tag": "0007_fk_indexes",
+      "breakpoints": true
     }
   ]
 }

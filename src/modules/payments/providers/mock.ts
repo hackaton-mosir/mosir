@@ -1,3 +1,4 @@
+import { checkoutToken } from "../checkout-token";
 import { and, eq } from "drizzle-orm";
 import { db, type DbExecutor } from "@/src/core/db";
 import { now, wallNowMs } from "@/src/core/clock";
@@ -21,7 +22,8 @@ export function createMockProvider(database: DbExecutor = db): PaymentProvider {
       // Payment id is the gateway's idempotency key, including after a lost response.
       const id = input.paymentId, externalId = `mock_${id}`;
       await database.insert(mockGatewaySession).values({ id, externalId, amount: input.amount, expiresAt: input.expiresAt, returnUrl: input.returnUrl, webhookUrl: input.webhookUrl }).onConflictDoNothing();
-      return { externalId, redirectUrl: `${getEnv().APP_URL}/dev/bramka/${id}` };
+      const path = getEnv().DEV_MODULES === "1" ? `/dev/bramka/${id}` : `/bramka/${id}.${checkoutToken(id)}`;
+      return { externalId, redirectUrl: getEnv().APP_URL + path };
     },
     verifyWebhook({ rawBody, headers }) {
       if (!verifyWebhookSignature(getEnv().MOCK_GATEWAY_SECRET, rawBody, headers.get("X-Mock-Signature"), Math.floor(wallNowMs() / 1000))) {

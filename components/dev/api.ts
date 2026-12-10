@@ -78,6 +78,8 @@ async function request<T>(path: string, schema: z.ZodType<T> | null, init: Reque
 const post = (body: unknown): RequestInit => ({ method: "POST", body: JSON.stringify(body) });
 const devicePath = (id: string, action: string) => `/dev/sim/devices/${encodeURIComponent(id)}/${action}`;
 
+const gatewayPath = (id: string) => `${id.includes(".") ? "/bramka" : "/dev/gateway"}/${encodeURIComponent(id)}`;
+
 export const devApi = {
   clock: (signal?: AbortSignal) => request("/dev/clock", ClockResponseSchema, { signal }),
   setClock: (set: string) => request("/dev/clock", ClockChangeResponseSchema, post(SetClockRequestSchema.parse({ set }))),
@@ -91,9 +93,9 @@ export const devApi = {
   connectivity: (id: string, online: boolean) => request(devicePath(id, "connectivity"), null, post(ConnectivityRequestSchema.parse({ online }))),
   battery: (id: string, pct: number) => request(devicePath(id, "battery"), null, post(BatteryRequestSchema.parse({ pct }))),
   intercom: (id: string) => request(devicePath(id, "intercom"), null, post(IntercomRequestSchema.parse({}))),
-  gatewaySession: (id: string, signal?: AbortSignal) => request(`/dev/gateway/${encodeURIComponent(id)}`, GatewaySessionResponseSchema, { signal }),
+  gatewaySession: (id: string, signal?: AbortSignal) => request(gatewayPath(id), GatewaySessionResponseSchema, { signal }),
   gatewayAction: (id: string, action: "pay" | "fail" | "resend-webhook") => request(
-    `/dev/gateway/${encodeURIComponent(id)}/${action}`, null, post(GatewayActionRequestSchema.parse({})),
+    `${gatewayPath(id)}/${action}`, null, post(GatewayActionRequestSchema.parse({})),
   ),
   mailbox: (signal?: AbortSignal) => request("/dev/mailbox", MailboxResponseSchema, { signal }),
   state: (signal?: AbortSignal) => request("/dev/state", EngineStateResponseSchema, { signal }),
