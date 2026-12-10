@@ -35,6 +35,7 @@ describe("setting values at the HTTP boundary", () => {
       },
       { type: "date_list", value: ["2026-12-24", "2026-12-25"] },
       { type: "duration", value: 15 },
+      { type: "number", value: 4 },
     ] as const;
     for (const item of cases) {
       const draft = settingToDraft(item);
@@ -43,6 +44,12 @@ describe("setting values at the HTTP boundary", () => {
     }
   });
 
+  it("rejects fractional, malformed and out-of-range PIN lengths", () => {
+    for (const value of ["", "3", "9", "4.5", "1e1", "NaN"]) {
+      expect(validateDraft({ kind: "number", value }, { min: 4, max: 8 })).toHaveProperty("value");
+    }
+    for (const value of ["4", "6", "8"]) expect(validateDraft({ kind: "number", value }, { min: 4, max: 8 })).toEqual({});
+  });
   it("shows grosze as zł and parses Polish decimals precisely", () => {
     expect(
       settingToDraft({

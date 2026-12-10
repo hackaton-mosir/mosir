@@ -21,9 +21,12 @@ test("portal reads real plans and business-clock slots then commits an idempoten
   expect((await searchListings({ query: "pływanie" })).listings[0].slug).toBe("basen-rury");
   expect((await searchListings({ distanceKm: 1 })).total).toBe(2);
   expect((await searchListings({ priceMax: 0 })).total).toBe(0);
+  expect(listings.listings.find(l => l.slug === "orlik-husarska")!.facility.pinLength).toBe(4);
+  expect(listings.listings.find(l => l.slug === "sala-rury")!.facility.pinLength).toBe(6);
   const days = await getAvailability("orlik-husarska");
   expect(days).toHaveLength(7); expect(days![0].date).toBe("2026-12-15");
   expect(days![0].slots.find(s => s.start === "2026-12-15T18:00:00.000Z")).toMatchObject({ state: "free", priceGrosze: 12000 });
+  expect(days!.find(d => d.date === "2026-12-19")!.slots.every(s => s.state === "maintenance" && s.note === "Wymiana siatek")).toBe(true);
   expect(await quote("orlik-husarska", "2026-12-15T18:00:00Z", 1)).toMatchObject({ priceGrosze: 12000 });
   const input = { slug: "orlik-husarska", start: "2026-12-15T18:00:00Z", slots: 1, email: "portal@example.test", consent: true, idempotencyKey: randomUUID() };
   const a = await createReservation(input); if ("error" in a) throw new Error(a.message);
@@ -53,7 +56,7 @@ test("expired hold is decided server-side and returns the slot to the pool witho
   expect(await quote("orlik-husarska", "2026-12-15T18:00:00Z", 1)).toHaveProperty("priceGrosze");
 });
 
-test("paid gateway yields a six-digit ticket and S3 changes one occurrence with real rebook/refund actions", async () => {
+test("paid gateway yields a four-digit ticket and S3 changes one occurrence with real rebook/refund actions", async () => {
   const { gatewayPay, createMockProvider, processWebhook } = await import("@/src/modules/payments");
   const { withCtx } = await import("@/src/core/ctx");
   const { putSetting } = await import("@/src/modules/settings");
@@ -64,7 +67,7 @@ test("paid gateway yields a six-digit ticket and S3 changes one occurrence with 
   if ("error" in held) throw new Error(held.message);
   await gatewayPay(held.paymentUrl.split("/").at(-1)!, db, async (_url, body, headers) => processWebhook(db, createMockProvider(db), body, headers));
   const ticket = (await getReservation(held.token))!;
-  expect(ticket.status).toBe("confirmed"); expect(ticket.pin).toMatch(/^\d{6}$/); expect(ticket.windows).toHaveLength(1); expect(ticket.entryPath).toHaveLength(3);
+  expect(ticket.status).toBe("confirmed"); expect(ticket.pin).toMatch(/^\d{4}$/); expect(ticket.windows).toHaveLength(1); expect(ticket.entryPath).toHaveLength(3);
   const [record] = await db.select().from(facility).where(eq(facility.slug, "sala-husarska"));
   const [admin] = await db.select().from(staffUser).where(eq(staffUser.schoolId, record.schoolId));
   await withCtx({ db, now: demoNow }, ctx => putSetting(ctx, { facilityId: record.id, key: "blokady_szkoly", value: [{ from: "2026-12-19T09:00", to: "2026-12-19T14:00", note_public: "Dzień otwarty" }], expectedVersion: 1, actor: { id: admin.id, role: "school_admin", schoolId: record.schoolId } }));

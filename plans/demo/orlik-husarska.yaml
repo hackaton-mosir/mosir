@@ -11,10 +11,12 @@ facility:
   disciplines: [piłka nożna]
   photoHue: 142
 settings:
+  dlugosc_pinu:
+    default: 4
   przerwy_serwisowe:
     default:
       - id: 10000000-0000-4000-8000-000000000001
         from: "2026-12-19T00:00"
         to: "2026-12-20T00:00"
         note_internal: Ekipa serwisowa wymienia siatki bramek.
-        note_public: Wymiana siatek — boisko zamknięte.
+        note_public: Wymiana siatek

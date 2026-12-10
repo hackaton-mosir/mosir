@@ -15,7 +15,7 @@ export async function ticket(database: AccessDatabase, reservationId: string) {
   const windows = [...new Map(assignments.map(w => [w.from.toISOString(), { from: w.from.toISOString(), to: w.to.toISOString() }])).values()];
   const model = record.model as unknown as FacilityModel;
   if (record.grant.keyVersion !== 1) throw new Error("Unsupported PIN key version");
-  return { pin: derivePin(getEnv().PIN_SECRET_V1, record.grant.id, record.grant.pinVersion), windows, entryPath: model.access.paths.find(p => p.name === record.grant.pathName)?.label ?? [] };
+  return { pin: derivePin(getEnv().PIN_SECRET_V1, record.grant.id, record.grant.pinVersion, record.grant.pinLength), windows, entryPath: model.access.paths.find(p => p.name === record.grant.pathName)?.label ?? [] };
 }
 export async function deviceStatuses(database: AccessDatabase, facilityId: string) {
   const rows = await executor(database).select({ device, locked: simDevice.locked }).from(device).leftJoin(simDevice, eq(simDevice.deviceId, device.id)).where(eq(device.facilityId, facilityId)).orderBy(device.name);

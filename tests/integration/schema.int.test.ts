@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { eq, sql } from "drizzle-orm";
 import { newId } from "@/src/core/ids";
 import { pgCode } from "@/src/core/errors";
-import { calendarEntry, staffUser, planVersion, reservation, payment, device, alert } from "@/src/db/schema";
+import { calendarEntry, staffUser, planVersion, reservation, payment, device, alert, accessGrant } from "@/src/db/schema";
 import { setupTestDb, truncateAll } from "./helpers/db";
 import { createFacility } from "./helpers/fixtures";
 
@@ -51,6 +51,18 @@ describe("calendar database invariants", () => {
   });
 });
 
+
+describe("grant PIN length database invariant", () => {
+  it("defaults legacy grants to six digits and rejects lengths outside 4–8", async () => {
+    const { facilityId } = await createFacility(db);
+    const make = (pinLength?: number) => db.insert(accessGrant).values({ id: newId(), facilityId,
+      kind: "service", pathName: "brama", status: "active", pinLookup: "lookup", pinLength }).returning();
+    expect((await make())[0].pinLength).toBe(6);
+    for (const length of [4, 8]) expect((await make(length))[0].pinLength).toBe(length);
+    for (const length of [3, 9]) expect(pgCode(await make(length).catch((e: unknown) => e)))
+      .toEqual({ code: "23514", constraint: "grant_pin_length_range" });
+  });
+});
 
 describe("partial unique indexes", () => {
   it("allows only one published plan while preserving archived versions", async () => {

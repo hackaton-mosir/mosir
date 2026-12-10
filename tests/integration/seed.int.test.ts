@@ -45,7 +45,7 @@ test("S1/S2 slot stays free and S3 has a confirmed Saturday reservation with a P
   if (!token) throw new Error("Seeded reservation has no manage token");
   const view = await withCtx({ db, now: demoNow }, (ctx) => manageView(ctx, token));
   expect(view.occurrences[0]).toMatchObject({ start: "2026-12-19T09:00:00.000Z", end: "2026-12-19T10:30:00.000Z" });
-  expect(view.ticket?.pin).toMatch(/^\d{6}$/);
+  expect(view.ticket?.pin).toMatch(/^\d{4}$/);
   const devices = await simDevices(db);
   expect(devices.find((d) => d.facilitySlug === "sala-husarska" && d.name === "side_entrance_lock"))
     .toMatchObject({ online: false, codes: [expect.objectContaining({ label: "Kod rezerwacji" })] });
@@ -53,6 +53,15 @@ test("S1/S2 slot stays free and S3 has a confirmed Saturday reservation with a P
   expect(gate.batteryPct).toBe(18);
   expect((await db.select().from(eventLog).where(eq(eventLog.type, "device.battery_reported"))).map((e) => e.payload))
     .toContainEqual({ deviceId: gate.id, pct: 18 });
+});
+
+test("Orlik Saturday maintenance exposes the public note and blocks the whole day", async () => {
+  const days = await withCtx({ db, now: demoNow }, ctx => freeSlots(ctx, demoId(100), "2026-12-19", 1));
+  expect(days[0].slots.length).toBeGreaterThan(0);
+  expect(days[0].slots.every(slot => slot.state === "maintenance" && slot.note === "Wymiana siatek")).toBe(true);
+  const grants = await db.select({ slug: facility.slug, length: accessGrant.pinLength }).from(accessGrant)
+    .innerJoin(facility, eq(facility.id, accessGrant.facilityId));
+  for (const grant of grants) expect(grant.length).toBe(["orlik-husarska", "sala-husarska"].includes(grant.slug) ? 4 : 6);
 });
 
 test("S4 preview has fourteen dates: ten free, two school events, two operator closures", async () => {

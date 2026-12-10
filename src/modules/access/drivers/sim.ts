@@ -1,3 +1,4 @@
+import { PIN_PATTERN } from "@/src/contracts/access";
 import { createHash } from "node:crypto";
 import { and, eq, sql } from "drizzle-orm";
 import type { DbExecutor } from "@/src/core/db";
@@ -19,7 +20,7 @@ export function createSimDriver(database: DbExecutor): DeviceDriver {
     id: "sim", capabilities: { timedCodes: true, maxCodes: 150, switch: true, intercom: true },
     async installCode(device, code) {
       await online(device.id);
-      if (!(code.from < code.to) || !/^\d{6}$/.test(code.pin)) throw new DomainError("validation_failed");
+      if (!(code.from < code.to) || !PIN_PATTERN.test(code.pin)) throw new DomainError("validation_failed");
       const lookup = pinLookup(getEnv().PIN_LOOKUP_SECRET, code.pin);
       const ref = code.ref ?? createHash("sha256").update(`${device.id}:${code.pin}:${code.from.toISOString()}:${code.to.toISOString()}`).digest("hex");
       const [existing] = await database.select().from(simCode).where(eq(simCode.ref, ref));

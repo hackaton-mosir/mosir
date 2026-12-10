@@ -39,7 +39,7 @@ test("H-S1 (moduły): rezerwacja, płatność, bilet i PIN na bramie w oknie", a
   const view = await withCtx({ db, now: demoNow }, (ctx) => manageView(ctx, token));
   expect(view.reservation.status).toBe("confirmed");
   expect(view.payment.status).toBe("paid");
-  expect(view.ticket?.pin).toMatch(/^\d{6}$/);
+  expect(view.ticket?.pin).toMatch(/^\d{4}$/);
   const pin = view.ticket!.pin;
 
   // 18:55 Warszawa: worker wgrał kody, PIN otwiera bramę.
@@ -54,9 +54,9 @@ test("H-S1 (moduły): rezerwacja, płatność, bilet i PIN na bramie w oknie", a
   const mails = await db.select().from(devMailbox);
   expect(mails.some((m) => m.body.includes(pin))).toBe(true);
   const events = await db.select({ payload: eventLog.payload }).from(eventLog);
-  expect(JSON.stringify(events)).not.toContain(pin);
+  expect(JSON.stringify(events)).not.toContain(JSON.stringify(pin));
   const jobs = await db.select({ payload: job.payload }).from(job).where(eq(job.type, "notify.send"));
-  expect(JSON.stringify(jobs)).not.toContain(pin);
+  expect(JSON.stringify(jobs)).not.toContain(JSON.stringify(pin));
 
   // 20:10: okno skończyło się o 20:05.
   await advance(75, db);

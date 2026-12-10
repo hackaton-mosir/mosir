@@ -6,6 +6,8 @@ import { newId } from "@/src/core/ids";
 import { lockKeys } from "@/src/core/locks";
 import { accessGrant, accessPoint, credentialAssignment, device } from "@/src/db/schema";
 import type { ServiceCodeRequest, ServiceCodeResponse } from "@/src/contracts/api/dispatch";
+import { getFacilityById } from "@/src/modules/plans";
+import { grantPinLength } from "./pin-length";
 import { choosePin } from "../domain";
 import { scheduleReconcile } from "./grants";
 import { executor, type AccessDatabase } from "./queries";
@@ -29,12 +31,15 @@ export async function issueServiceCode(ctx: Ctx, input: ServiceCodeRequest & { f
   await lockKeys(ctx, [`device:${point.device.id}`]);
   const assignments = await ctx.tx.select({ lookup: credentialAssignment.pinLookup }).from(credentialAssignment)
     .where(and(eq(credentialAssignment.deviceId, point.device.id), ne(credentialAssignment.status, "removed")));
+  const facility = await getFacilityById(ctx.tx, input.facilityId);
+  if (!facility) throw new DomainError("facility_not_ready");
+  const pinLength = await grantPinLength(ctx, input.facilityId, facility.model);
   const grantId = newId(), assignmentId = newId();
-  const choice = choosePin({ secret: getEnv().PIN_SECRET_V1, grantId, startVersion: 1,
+  const choice = choosePin({ secret: getEnv().PIN_SECRET_V1, grantId, startVersion: 1, length: pinLength,
     lookupSecret: getEnv().PIN_LOOKUP_SECRET, taken: new Set(assignments.map(row => row.lookup)) });
   const expiresAt = new Date(+ctx.now + 30 * 60_000);
   await ctx.tx.insert(accessGrant).values({ id: grantId, kind: "service", facilityId: input.facilityId,
-    pathName: point.point.name, status: "active", pinVersion: choice.pinVersion, pinLookup: choice.lookup });
+    pathName: point.point.name, status: "active", pinLength, pinVersion: choice.pinVersion, pinLookup: choice.lookup });
   await ctx.tx.insert(credentialAssignment).values({ id: assignmentId, grantId, accessPointId: point.point.id,
     deviceId: point.device.id, windowStart: ctx.now, windowEnd: expiresAt, pinLookup: choice.lookup });
   await ctx.schedule({ type: "access.window_ended", payload: { assignmentIds: [assignmentId] },

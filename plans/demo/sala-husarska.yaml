@@ -11,6 +11,8 @@ facility:
   disciplines: [siatkówka, koszykówka, badminton]
   photoHue: 28
 settings:
+  dlugosc_pinu:
+    default: 4
   blokady_szkoly:
     default:
       - id: 20000000-0000-4000-8000-000000000001

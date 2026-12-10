@@ -13,6 +13,9 @@ describe("demo plans", () => {
         school: facility.schoolId, address: facility.address, amenities: facility.amenities,
         disciplines: facility.disciplines, photoHue: facility.photoHue,
       });
+      expect(plans[facility.id].settings.dlugosc_pinu).toMatchObject({
+        type: "number", owner: "operator", limits: { min: 4, max: 8 }, default: facility.pinLength,
+      });
       const prices = plans[facility.id].settings.cennik;
       expect(prices.type).toBe("price_table");
       if (prices.type === "price_table") expect(Math.min(...prices.default.map((row) => row.price_per_hour))).toBe(facility.priceFrom * 100);

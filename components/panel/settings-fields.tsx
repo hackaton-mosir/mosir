@@ -1,5 +1,7 @@
 "use client";
 
+import { PIN_LENGTH, PIN_LENGTH_SETTING, pinCombinations } from "@/src/contracts/access";
+import type { SettingItem } from "@/src/contracts/api";
 import type { ReactNode } from "react";
 import { Plus, Trash2 } from "lucide-react";
 import { Input } from "@/components/ui/input";
@@ -51,7 +53,9 @@ export function DraftFields({
   setDraft,
   errors,
   prefix,
+  item,
 }: {
+  item: SettingItem;
   draft: SettingsDraft;
   setDraft: (value: SettingsDraft) => void;
   errors: FieldErrors;
@@ -78,6 +82,25 @@ export function DraftFields({
       )}
     </Field>
   );
+  if (draft.kind === "number") {
+    const length = Number(draft.value);
+    const isPinLength = item.key === PIN_LENGTH_SETTING;
+    return (
+      <div className="space-y-2">
+        <Field path="value" label={item.label} errors={errors} prefix={prefix}>
+          {(props) => <Input {...props} type="number" step={1} min={item.limits?.min} max={item.limits?.max}
+            value={draft.value} onChange={(event) => setDraft({ ...draft, value: event.target.value })}
+            className="h-11 max-w-xs" />}
+        </Field>
+        {isPinLength && Number.isInteger(length) && length >= PIN_LENGTH.min && length <= PIN_LENGTH.max && (
+          <p className="text-sm text-muted-foreground">
+            {pinCombinations(length).toLocaleString("pl-PL")} kombinacji. Po 5 odrzuconych próbach w 10 minut operator otrzymuje alert.
+            Zmiana dotyczy nowych rezerwacji; wydane kody zachowują długość.
+          </p>
+        )}
+      </div>
+    );
+  }
   if (draft.kind === "duration")
     return (
       <div className="max-w-xs">

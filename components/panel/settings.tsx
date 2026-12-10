@@ -90,6 +90,7 @@ function SettingEditor({
       >
         <legend className="sr-only">{item.label}</legend>
         <DraftFields
+          item={item}
           draft={draft}
           setDraft={setDraft}
           errors={errors}
@@ -108,9 +109,9 @@ function SettingEditor({
         <div className="flex flex-wrap items-center justify-between gap-3 border-t pt-4">
           <span className="text-xs text-muted-foreground">
             Wersja {item.version}
-            {item.limits?.min !== undefined && ` · min. ${item.limits.min} min`}
+            {item.limits?.min !== undefined && ` · min. ${item.limits.min}${item.type === "duration" ? " min" : ""}`}
             {item.limits?.max !== undefined &&
-              ` · maks. ${item.limits.max} min`}
+              ` · maks. ${item.limits.max}${item.type === "duration" ? " min" : ""}`}
           </span>
           <Button
             type="submit"

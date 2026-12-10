@@ -44,17 +44,18 @@ export const dateBlocksSchema = z.array(dateBlockSchema).superRefine((blocks, ct
   });
 });
 export const dateListSchema = z.array(localDateSchema).refine((dates) => new Set(dates).size === dates.length, "Daty muszą być unikalne");
+export const numberSchema = z.number().int().safe();
 export const durationSchema = z.number().int().nonnegative();
 
-type Component = "WeeklySchedule" | "DateBlocks" | "DateList" | "PriceTable" | "Duration";
+type Component = "WeeklySchedule" | "DateBlocks" | "DateList" | "PriceTable" | "Duration" | "Number";
 function register<S extends z.ZodType, C extends Component>(schema: S, component: C) {
   return {
     schema, component,
     validate(value: unknown, limits: SettingLimits = {}) {
       return schema.superRefine((parsed, ctx) => {
         if (typeof parsed === "number") {
-          if (limits.min !== undefined && parsed < limits.min) ctx.addIssue({ code: "custom", message: `Minimum: ${limits.min} min` });
-          if (limits.max !== undefined && parsed > limits.max) ctx.addIssue({ code: "custom", message: `Maksimum: ${limits.max} min` });
+          if (limits.min !== undefined && parsed < limits.min) ctx.addIssue({ code: "custom", message: `Minimum: ${limits.min}${component === "Duration" ? " min" : ""}` });
+          if (limits.max !== undefined && parsed > limits.max) ctx.addIssue({ code: "custom", message: `Maksimum: ${limits.max}${component === "Duration" ? " min" : ""}` });
         }
         if (limits.granularity !== undefined && (!Number.isInteger(limits.granularity) || limits.granularity <= 0)) {
           ctx.addIssue({ code: "custom", message: "Krok czasu musi być dodatnią liczbą całkowitą" });
@@ -86,5 +87,6 @@ export const settingTypes = {
   date_blocks: register(dateBlocksSchema, "DateBlocks"),
   date_list: register(dateListSchema, "DateList"),
   price_table: register(priceTableSchema, "PriceTable"),
+  number: register(numberSchema, "Number"),
   duration: register(durationSchema, "Duration"),
 } as const;

@@ -1,3 +1,4 @@
+import { PIN_PATTERN } from "@/src/contracts/access";
 import { and, eq, gte, sql } from "drizzle-orm";
 import type { Ctx } from "@/src/core/ctx";
 import type { Tx } from "@/src/core/db";
@@ -36,7 +37,7 @@ export async function simKeypad(ctx: Ctx, deviceId: string, pin: string): Promis
   let reason: "unknown_code" | "outside_window" | "keypad_locked" = "unknown_code";
   if (row.state.keypadLockedUntil && row.state.keypadLockedUntil > ctx.now) reason = "keypad_locked";
   else {
-    const lookup = /^\d{6}$/.test(pin) ? pinLookup(getEnv().PIN_LOOKUP_SECRET, pin) : "";
+    const lookup = PIN_PATTERN.test(pin) ? pinLookup(getEnv().PIN_LOOKUP_SECRET, pin) : "";
     const codes = await ctx.tx.select().from(simCode).where(and(eq(simCode.deviceId, deviceId), eq(simCode.pinLookup, lookup)));
     const valid = codes.find(c => c.validFrom <= ctx.now && ctx.now < c.validTo);
     if (valid) {

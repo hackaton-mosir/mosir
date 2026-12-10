@@ -1,3 +1,4 @@
+import { PIN_PATTERN } from "../access";
 import { z } from "zod";
 import { IdSchema, IntervalShape, ServerTimeShape, UtcInstantSchema } from "./common";
 
@@ -32,7 +33,7 @@ export const DispatchFeedResponseSchema = z.object({
 export const UnlockRequestSchema = z.object({ reason: z.string().trim().min(1) }).strict();
 export const ServiceCodeRequestSchema = z.object({ accessPointId: z.uuid(), reason: z.string().trim().min(1).max(1000) }).strict();
 export const ServiceCodeResponseSchema = z.object({
-  ...ServerTimeShape, grantId: z.uuid(), accessPointId: z.uuid(), pin: z.string().regex(/^\d{6}$/), expiresAt: UtcInstantSchema,
+  ...ServerTimeShape, grantId: z.uuid(), accessPointId: z.uuid(), pin: z.string().regex(PIN_PATTERN), expiresAt: UtcInstantSchema,
 });
 export type ServiceCodeRequest = z.infer<typeof ServiceCodeRequestSchema>;
 export type ServiceCodeResponse = z.infer<typeof ServiceCodeResponseSchema>;

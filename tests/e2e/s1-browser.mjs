@@ -29,10 +29,10 @@ try {
   await page.getByRole("button", { name: /Zapłać/ }).click();
   await page.waitForURL(/\/r\//, { timeout: 15_000 });
 
-  const pin = page.getByText(/^\d{3}\s?\d{3}$/).first();
+  const pin = page.getByText(/^\d{4}$/).first();
   await pin.waitFor({ timeout: 15_000 });
   const pinText = (await pin.textContent())?.replace(/\s/g, "");
-  assert.match(pinText ?? "", /^\d{6}$/, "PIN na bilecie");
+  assert.match(pinText ?? "", /^\d{4}$/, "PIN na bilecie");
   await noOverflow();
   assert.deepEqual(errors, [], "błędy strony");
   process.stdout.write(`E-S1 OK: ${page.url()} PIN ${pinText}\n`);

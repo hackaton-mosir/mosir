@@ -8,21 +8,21 @@ const input = {
 };
 
 describe("deterministic access PIN", () => {
-  it("U-A1 is six digits and follows HMAC-SHA256 uint32 BE modulo 1e6", () => {
-    const pin = derivePin(input.secret, input.grantId, 1);
-    expect(pin).toMatch(/^\d{6}$/);
-    expect(pin).toBe(derivePin(input.secret, input.grantId, 1));
-    const expected = createHmac("sha256", input.secret).update("grant-1:1").digest().readUInt32BE(0) % 1_000_000;
-    expect(pin).toBe(String(expected).padStart(6, "0"));
-    expect(derivePin(input.secret, input.grantId, 2)).not.toBe(pin);
+  it.each([4, 5, 6, 7, 8])("U-A1 derives %i digits using HMAC-SHA256 uint32 BE", (length) => {
+    const pin = derivePin(input.secret, input.grantId, 1, length);
+    expect(pin).toMatch(new RegExp(`^\\d{${length}}$`));
+    expect(pin).toBe(derivePin(input.secret, input.grantId, 1, length));
+    const expected = createHmac("sha256", input.secret).update("grant-1:1").digest().readUInt32BE(0) % 10 ** length;
+    expect(pin).toBe(String(expected).padStart(length, "0"));
+    expect(derivePin(input.secret, input.grantId, 2, length)).not.toBe(pin);
   });
-  it.each(["000000", "111111", "999999", "123456", "012345", "456789", "987654", "543210", "789012", "210987"])(
+  it.each(["000000", "111111", "999999", "123456", "012345", "456789", "987654", "543210", "789012", "210987", "0000", "1234", "4321", "7890", "0987", "11111111", "78901234", "21098765"])(
     "recognizes weak %s", (pin) => expect(isWeakPin(pin)).toBe(true),
   );
-  it.each(["482903", "013947", "882094"])("accepts nonsequential %s", (pin) => {
+  it.each(["482903", "013947", "882094", "0048", "01394", "0139472", "00481927"])("accepts nonsequential %s", (pin) => {
     expect(isWeakPin(pin)).toBe(false);
   });
-  it.each(["1234567", "12345", "abcdef", ""])("treats malformed PIN %s as weak", (pin) => {
+  it.each(["123", "482903482", "abcdef", ""])("treats malformed PIN %s as weak", (pin) => {
     expect(isWeakPin(pin)).toBe(true);
   });
   it.each([["grant-1045265", "123456"], ["grant-1637657", "111111"]])(
@@ -34,10 +34,10 @@ describe("deterministic access PIN", () => {
       expect(selected.pin).toBe(derivePin(input.secret, grantId, selected.pinVersion));
     },
   );
-  it("skips collisions and leaves the supplied lookup set untouched", () => {
-    const first = choosePin(input);
+  it.each([4, 5, 6, 7, 8])("skips collisions at length %i without mutating taken lookups", (length) => {
+    const first = choosePin({ ...input, length });
     const taken = new Set([first.lookup]);
-    const next = choosePin({ ...input, taken });
+    const next = choosePin({ ...input, taken, length });
     expect(next.pinVersion).toBeGreaterThan(first.pinVersion);
     expect(next.lookup).not.toBe(first.lookup);
     expect(next.lookup).toBe(pinLookup(input.lookupSecret, next.pin));
@@ -70,6 +70,10 @@ describe("deterministic access PIN", () => {
   it("rejects invalid versions and empty secrets", () => {
     for (const startVersion of [-1, 1.5, Number.MAX_SAFE_INTEGER]) {
       expect(() => choosePin({ ...input, startVersion })).toThrow(RangeError);
+    }
+    for (const length of [3, 9, 4.5, NaN, Infinity]) {
+      expect(() => derivePin(input.secret, input.grantId, 1, length)).toThrow(RangeError);
+      expect(() => choosePin({ ...input, length })).toThrow(RangeError);
     }
     expect(() => derivePin("", input.grantId, 1)).toThrow(RangeError);
     expect(() => pinLookup("", "482903")).toThrow(RangeError);

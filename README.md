@@ -76,7 +76,7 @@ Kolejność zegara dla wspólnego pokazu: **17:00 → 18:55 → 20:10 → S2 +15
 
 1. Na [Orliku Husarska](http://localhost:3000/o/orlik-husarska) zaznacz wtorek 15.12, **19:00–20:00**, a następnie „Rezerwuj” z ceną.
 2. Wpisz np. `mieszkaniec@example.com`, zaakceptuj regulamin i kliknij „Rezerwuj i zapłać”. Powstaje hold na 15 minut; bramka otwiera się pod `/dev/bramka/<sessionId>`.
-3. Kliknij **„Zapłać (BLIK)”**. Podpisany webhook potwierdzi płatność i rezerwację. Na `/r/<token>` pojawi się sześciocyfrowy PIN. Bilet trafi również do [/dev/poczta](http://localhost:3000/dev/poczta); zapis maila i instalację kodów wykonuje worker.
+3. Kliknij **„Zapłać (BLIK)”**. Podpisany webhook potwierdzi płatność i rezerwację. Na `/r/<token>` pojawi się PIN o długości ustawionej przez operatora (4–8 cyfr, domyślnie 6; na Orliku Husarska w demo 4). Bilet trafi również do [/dev/poczta](http://localhost:3000/dev/poczta); zapis maila i instalację kodów wykonuje worker.
 4. Na `/dev` kliknij **„S1 · wtorek 18:55”**. W [symulatorze Husarskiej](http://localhost:3000/dev/symulator?facility=orlik-husarska) wpisz PIN na „Kłódce bramy” i „Zamku zaplecza”, zatwierdzając klawiaturę. Oba zamki zwrócą „Otwarto zamek”. Okno wejścia to **[18:50, 20:05)**.
 5. Kliknij **„S1 · wtorek 20:10”** i ponownie użyj PIN-u. Zostanie odrzucony. Po końcu okna kod jest usuwany z urządzenia; przy urządzeniu offline samo okno nadal ogranicza ważność lokalnego kodu.
 
@@ -304,7 +304,7 @@ Dodanie blokady najpierw zwalnia kolidujące wpisy komercyjne i uruchamia obsłu
 
 ### Jak generujemy i unieważniamy kody
 
-Hold tworzy grant `pending`, ale nie instaluje PIN-u. Płatność aktywuje grant: sześciocyfrowy PIN wyliczamy z `HMAC-SHA256(PIN_SECRET_V1, grantId + ':' + pinVersion)`. Odrzucamy słabe PIN-y i sprawdzamy kolizje na urządzeniach ścieżki za pomocą osobnego HMAC `pin_lookup`. Kolizja zwiększa `pin_version` przed pokazaniem biletu.
+Hold tworzy grant `pending`, ale nie instaluje PIN-u. Płatność aktywuje grant: PIN o długości 4–8 cyfr (ustawia operator, domyślnie 6) wyliczamy z `HMAC-SHA256(PIN_SECRET_V1, grantId + ':' + pinVersion)`. Odrzucamy słabe PIN-y i sprawdzamy kolizje na urządzeniach ścieżki za pomocą osobnego HMAC `pin_lookup`. Kolizja zwiększa `pin_version` przed pokazaniem biletu. Długość zapisujemy jako `access_grant.pin_length` już przy holdzie; zmiana ustawienia dotyczy tylko nowych rezerwacji i nie zmienia istniejących ani wgranych kodów. Cztery cyfry to 10 000 kombinacji: przy 5 próbach / 10 min napastnik może wykonać około 720 prób dziennie, zanim zareaguje operator. Alert i czasowa blokada klawiatury ograniczają tempo, ale nie zastępują reakcji operatora.
 
 Każda para termin–punkt dostępu ma osobny `credential_assignment` z półotwartym oknem. W seedzie jest to **start − 10 min, koniec + 5 min**. Seria ma jeden PIN i wiele okien; symulator przyjmuje ten sam PIN w rozłącznych oknach. Zgodność takiej strategii z konkretnym zamkiem TTLock wymaga sprawdzenia przed integracją sprzętu.
 

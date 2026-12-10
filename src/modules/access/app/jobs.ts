@@ -23,7 +23,7 @@ export async function reconcileDevice(ctx: Ctx, input: Record<string, unknown>) 
       if (ref) await driver.removeCode(hardware, ref);
     } else {
       if (grant.keyVersion !== 1) throw new Error("Unsupported PIN key version");
-      ref = (await driver.installCode(hardware, { ref: row.id, pin: derivePin(getEnv().PIN_SECRET_V1, grant.id, grant.pinVersion), from: row.windowStart, to: row.windowEnd })).ref;
+      ref = (await driver.installCode(hardware, { ref: row.id, pin: derivePin(getEnv().PIN_SECRET_V1, grant.id, grant.pinVersion, grant.pinLength), from: row.windowStart, to: row.windowEnd })).ref;
     }
     const updated = await ctx.tx.update(credentialAssignment).set({ status: remove ? "removed" : "installed", deviceCodeRef: ref }).where(and(eq(credentialAssignment.id, row.id), eq(credentialAssignment.status, row.status))).returning();
     if (updated.length) await ctx.emit(remove ? "access.code_removed" : "access.code_installed", { deviceId: id, assignmentId: row.id, from: row.windowStart.toISOString(), to: row.windowEnd.toISOString() }, { facilityId: hardware.facilityId, subjectId: grant.reservationId ?? grant.id });

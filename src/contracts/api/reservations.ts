@@ -1,3 +1,4 @@
+import { PIN_PATTERN } from "../access";
 import { z } from "zod";
 import {
   AmountSchema, BookingTypeSchema, EmptyRequestSchema, IdSchema, IntervalSchema,
@@ -46,7 +47,7 @@ export const ManageViewSchema = z.object({
   })),
   payment: z.object({ status: PaymentStatusSchema, refundedAmount: AmountSchema }),
   ticket: z.object({
-    pin: z.string().regex(/^\d{6}$/),
+    pin: z.string().regex(PIN_PATTERN),
     windows: z.array(z.object({ from: UtcInstantSchema, to: UtcInstantSchema })),
     entryPath: z.array(z.string()),
   }).optional(),

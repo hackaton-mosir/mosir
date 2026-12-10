@@ -13,6 +13,8 @@ facility:
 booking:
   max_slots: 3
 settings:
+  dlugosc_pinu:
+    default: 6
   cennik:
     default:
       - { days: [1, 2, 3, 4, 5, 6, 7], from: "08:30", to: "22:30", price_per_hour: 9500 }

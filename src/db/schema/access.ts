@@ -1,3 +1,4 @@
+import { PIN_LENGTH } from "@/src/contracts/access";
 import { sql } from "drizzle-orm";
 import { pgTable, uuid, text, integer, jsonb, boolean, uniqueIndex, index, check } from "drizzle-orm/pg-core";
 import { facility } from "./core";
@@ -14,8 +15,8 @@ export const accessPoint = pgTable("access_point", {
 export const accessGrant = pgTable("access_grant", {
   id: uuid("id").primaryKey(), reservationId: uuid("reservation_id").references(() => reservation.id), facilityId: uuid("facility_id").notNull().references(() => facility.id), pathName: text("path_name").notNull(),
   kind: text("kind", { enum: ["reservation", "service"] }).notNull().default("reservation"),
-  status: text("status", { enum: ["pending", "active", "revoked", "expired"] }).notNull(), keyVersion: integer("key_version").notNull().default(1), pinVersion: integer("pin_version").notNull().default(1), pinLookup: text("pin_lookup").notNull(), createdAt: createdAt(),
-}, (t) => [index("grant_reservation").on(t.reservationId), check("grant_kind_reservation_check", sql`(${t.kind} = 'reservation' AND ${t.reservationId} IS NOT NULL) OR (${t.kind} = 'service' AND ${t.reservationId} IS NULL)`), check("grant_status_check", sql`${t.status} IN ('pending','active','revoked','expired')`), check("grant_version_positive", sql`${t.keyVersion} > 0 AND ${t.pinVersion} > 0`)]);
+  status: text("status", { enum: ["pending", "active", "revoked", "expired"] }).notNull(), keyVersion: integer("key_version").notNull().default(1), pinVersion: integer("pin_version").notNull().default(1), pinLength: integer("pin_length").notNull().default(PIN_LENGTH.default), pinLookup: text("pin_lookup").notNull(), createdAt: createdAt(),
+}, (t) => [check("grant_pin_length_range", sql`${t.pinLength} BETWEEN ${sql.raw(String(PIN_LENGTH.min))} AND ${sql.raw(String(PIN_LENGTH.max))}`), index("grant_reservation").on(t.reservationId), check("grant_kind_reservation_check", sql`(${t.kind} = 'reservation' AND ${t.reservationId} IS NOT NULL) OR (${t.kind} = 'service' AND ${t.reservationId} IS NULL)`), check("grant_status_check", sql`${t.status} IN ('pending','active','revoked','expired')`), check("grant_version_positive", sql`${t.keyVersion} > 0 AND ${t.pinVersion} > 0`)]);
 export const credentialAssignment = pgTable("credential_assignment", {
   id: uuid("id").primaryKey(), grantId: uuid("grant_id").notNull().references(() => accessGrant.id), occurrenceId: uuid("occurrence_id").references(() => occurrence.id),
   accessPointId: uuid("access_point_id").notNull().references(() => accessPoint.id), deviceId: uuid("device_id").notNull().references(() => device.id),
