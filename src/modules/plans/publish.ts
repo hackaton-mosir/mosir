@@ -7,6 +7,7 @@ import { lockKeys } from "@/src/core/locks";
 import { DomainError } from "@/src/core/errors";
 import { accessGrant, accessPoint, occurrence, reservation, device, facility, planVersion, resource, settingValue } from "@/src/db/schema";
 import { assignBlockIds } from "@/src/modules/settings";
+import { sameJson } from "./source";
 import type { FacilityModel } from "./types";
 
 export type PublishPlanInput = { schoolId: string; facilityId?: string; model: FacilityModel; yaml: string; createdBy?: string };
@@ -22,7 +23,7 @@ export async function publishPlan(context: Ctx | Tx, input: PublishPlanInput) {
   const resources = await tx.select({ id: resource.id }).from(resource).where(eq(resource.facilityId, facilityId));
   await lockKeys({ tx }, resources.map((row) => `resource:${row.id}`));
   const [previous] = await tx.select().from(planVersion).where(eq(planVersion.facilityId, facilityId)).orderBy(desc(planVersion.number)).limit(1);
-  if (previous && JSON.stringify((previous.compiled as unknown as FacilityModel).access) !== JSON.stringify(model.access)) {
+  if (previous && !sameJson((previous.compiled as unknown as FacilityModel).access, model.access)) {
     const active = await tx.select({ id: accessGrant.id }).from(accessGrant)
       .innerJoin(reservation, eq(reservation.id, accessGrant.reservationId))
       .innerJoin(occurrence, eq(occurrence.reservationId, reservation.id))
