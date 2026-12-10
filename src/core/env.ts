@@ -18,7 +18,7 @@ const secretKeys = ["SESSION_SECRET", "PIN_SECRET_V1", "PIN_LOOKUP_SECRET", "TOK
 export function parseEnv(source: Record<string, string | undefined> = process.env): Env {
   const values = { ...source };
   if (values.DEV_MODULES === "1") {
-    values.DATABASE_URL ??= "postgres://mosir:mosir@localhost:5433/mosir_core";
+    values.DATABASE_URL ??= "postgres://mosir:mosir@localhost:5433/mosir";
     values.APP_URL ??= "http://localhost:3000";
     for (const key of secretKeys) values[key] ??= `demo-only-${key.toLowerCase()}-change-before-deploy-0000`;
   }
