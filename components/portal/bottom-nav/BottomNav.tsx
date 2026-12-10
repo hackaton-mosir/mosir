@@ -3,13 +3,14 @@
 import { Suspense } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Compass, Search, Ticket } from "lucide-react";
+import { Compass, Map as MapIcon, Search, Ticket } from "lucide-react";
 
 import { cn } from "@/lib/utils";
 
 const ITEMS = [
   { href: "/", label: "Odkrywaj", Icon: Compass },
   { href: "/szukaj", label: "Szukaj", Icon: Search },
+  { href: "/mapa", label: "Mapa", Icon: MapIcon },
   { href: "/moje-rezerwacje", label: "Rezerwacje", Icon: Ticket },
 ] as const;
 
@@ -25,7 +26,7 @@ function CurrentNav() {
 function NavLinks({ pathname }: { pathname: string }) {
   return (
     <nav aria-label="Nawigacja główna" className="sticky bottom-0 z-20 mt-auto h-(--portal-nav-height) shrink-0 border-t border-border bg-background/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-md">
-      <div className="mx-auto grid w-full max-w-3xl grid-cols-3">
+      <div className="mx-auto grid w-full max-w-3xl grid-cols-4">
         {ITEMS.map(({ href, label, Icon }) => {
           const active = pathname === href || (href === "/moje-rezerwacje" && pathname.startsWith("/r/"));
           return (

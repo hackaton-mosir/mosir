@@ -2,14 +2,14 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { LocateFixed, LoaderCircle, MapPin, Search } from "lucide-react";
+import { ChevronUp, LocateFixed, LoaderCircle, MapPin, Search } from "lucide-react";
 import { formatDistance, formatPrice } from "@/lib/format";
 import type { Coords } from "@/lib/portal/location";
 import type { Listing } from "@/lib/portal/types";
 import { cn } from "@/lib/utils";
 import { FacilityTypeIcon } from "../icons/DisciplineIcon";
 import { CHIP_CLASS } from "../ui";
-import { FacilityMap } from "./FacilityMap";
+import { FacilityMap, FIT_PADDING, type Padding } from "./FacilityMap";
 import { MapListingCard } from "./MapListingCard";
 import { distanceKm, groupPlaces, type Place } from "./places";
 
@@ -20,17 +20,29 @@ export interface MapExplorerProps {
   readonly filterLinks: readonly MapFilterLink[];
   readonly listHref: string;
   readonly summary: string;
+  /** Static preview without overlays (home hero before it is expanded). */
+  readonly compact?: boolean;
+  /** Shows a collapse button; used when the explorer is an expanded overlay. */
+  readonly onCollapse?: () => void;
 }
 
 type LocateState = "idle" | "locating" | "denied";
 /** Ignore carousel intersections while a marker tap scrolls it programmatically. */
 const PROGRAMMATIC_SCROLL_MS = 700;
 const CARD_VISIBLE_RATIO = 0.7;
+/** Preview: brand pill on top, the search sheet overlaps the bottom. */
+const COMPACT_PADDING: Padding = { top: 104, bottom: 72, left: 40, right: 40 };
 
-export function MapExplorer({ listings, filterLinks, listHref, summary }: MapExplorerProps) {
+function facilitiesLabel(count: number): string {
+  const tens = count % 100, ones = count % 10;
+  if (count === 1) return "1 obiekt";
+  return `${count} ${ones >= 2 && ones <= 4 && (tens < 12 || tens > 14) ? "obiekty" : "obiektów"}`;
+}
+
+export function MapExplorer({ listings, filterLinks, listHref, summary, compact = false, onCollapse }: MapExplorerProps) {
   const places = useMemo(() => groupPlaces(listings), [listings]);
   const placeOf = useMemo(() => new Map(places.flatMap((p) => p.slugs.map((slug) => [slug, p.key] as const))), [places]);
-  const [selectedKey, setSelectedKey] = useState<string | undefined>(places[0]?.key);
+  const [selectedKey, setSelectedKey] = useState<string | undefined>();
   const [user, setUser] = useState<Coords>();
   const [locate, setLocate] = useState<LocateState>("idle");
   const railRef = useRef<HTMLUListElement>(null);
@@ -49,7 +61,9 @@ export function MapExplorer({ listings, filterLinks, listHref, summary }: MapExp
   useEffect(() => {
     const rail = railRef.current;
     if (!rail) return;
+    let initial = true; // the first callback reports layout, not a user swipe
     const observer = new IntersectionObserver((entries) => {
+      if (initial) { initial = false; return; }
       if (Date.now() < scrollLock.current) return;
       const visible = entries.find((e) => e.isIntersecting);
       const key = visible && placeOf.get((visible.target as HTMLElement).dataset.slug ?? "");
@@ -57,7 +71,7 @@ export function MapExplorer({ listings, filterLinks, listHref, summary }: MapExp
     }, { root: rail, threshold: CARD_VISIBLE_RATIO });
     rail.querySelectorAll("[data-slug]").forEach((card) => observer.observe(card));
     return () => observer.disconnect();
-  }, [placeOf]);
+  }, [placeOf, compact]);
 
   const requestLocation = () => {
     if (!("geolocation" in navigator)) { setLocate("denied"); return; }
@@ -70,7 +84,15 @@ export function MapExplorer({ listings, filterLinks, listHref, summary }: MapExp
   };
 
   const typeOf = (place: Place) => listings.find((l) => l.slug === place.slugs[0])?.facility.type ?? "orlik";
-  const renderMarker = (place: Place, selected: boolean) => (
+  const renderMarker = (place: Place, selected: boolean) => compact ? (
+    <span className="facility-marker-body flex flex-col items-center">
+      <span className="relative flex size-8 items-center justify-center rounded-full border-2 border-background bg-primary text-primary-foreground shadow-[0_4px_10px_-4px_oklch(0_0_0/0.5)]">
+        <FacilityTypeIcon type={typeOf(place)} className="size-4" />
+        {place.freeToday && <span className="absolute -top-0.5 -right-0.5 size-3 rounded-full border-2 border-background bg-slot-free" />}
+      </span>
+      <span className="-mt-1 size-2.5 rotate-45 rounded-[1px] border-r-2 border-b-2 border-background bg-primary" aria-hidden />
+    </span>
+  ) : (
     <span className="facility-marker-body flex flex-col items-center">
       <span className={cn(
         "relative flex h-10 items-center gap-1.5 rounded-full border-2 pr-3 pl-1.5 text-sm font-bold whitespace-nowrap shadow-[0_6px_16px_-6px_oklch(0_0_0/0.45)] transition-colors",
@@ -89,13 +111,21 @@ export function MapExplorer({ listings, filterLinks, listHref, summary }: MapExp
 
   return (
     <div className="relative min-h-0 flex-1 overflow-hidden">
-      <FacilityMap places={places} selectedKey={selectedKey} user={user} onSelect={selectPlace} renderMarker={renderMarker} className="absolute inset-0" />
+      <FacilityMap places={places} selectedKey={compact ? undefined : selectedKey} user={user} onSelect={selectPlace} renderMarker={renderMarker} className="absolute inset-0"
+        interactive={!compact} padding={compact ? COMPACT_PADDING : FIT_PADDING} />
+      {!compact && <>
 
       <header className="map-overlay-top pointer-events-none absolute inset-x-0 top-0 z-10 flex flex-col gap-2 px-4 pt-4">
         <div className="flex items-center gap-2">
+          {onCollapse && (
+            <button type="button" onClick={() => { setSelectedKey(undefined); onCollapse(); }} aria-label="Zwiń mapę"
+              className="portal-press pointer-events-auto flex size-11 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-[0_8px_24px_-12px_oklch(0_0_0/0.4)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
+              <ChevronUp className="size-5" aria-hidden />
+            </button>
+          )}
           <Link href={listHref} className="portal-press pointer-events-auto flex h-11 min-w-0 flex-1 items-center gap-2 rounded-full bg-background px-4 text-sm shadow-[0_8px_24px_-12px_oklch(0_0_0/0.4)] focus-visible:outline-2 focus-visible:outline-ring">
             <Search className="size-4 shrink-0" aria-hidden />
-            <span className="truncate"><span className="font-semibold">{listings.length} {listings.length === 1 ? "obiekt" : "obiekty"}</span> <span className="text-muted-foreground">· {summary}</span></span>
+            <span className="truncate"><span className="font-semibold">{facilitiesLabel(listings.length)}</span> <span className="text-muted-foreground">· {summary}</span></span>
           </Link>
           <button type="button" onClick={requestLocation} disabled={locate === "locating"} aria-label="Pokaż moją lokalizację"
             className="portal-press pointer-events-auto flex size-11 shrink-0 items-center justify-center rounded-full bg-background shadow-[0_8px_24px_-12px_oklch(0_0_0/0.4)] focus-visible:outline-2 focus-visible:outline-ring disabled:opacity-70">
@@ -133,6 +163,7 @@ export function MapExplorer({ listings, filterLinks, listHref, summary }: MapExp
           </div>
         )}
       </section>
+      </>}
     </div>
   );
 }

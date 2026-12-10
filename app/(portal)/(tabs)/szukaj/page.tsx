@@ -1,12 +1,12 @@
 import { Suspense } from "react";
 import Link from "next/link";
-import { CalendarClock, SearchX } from "lucide-react";
+import { CalendarClock, Map as MapIcon, SearchX } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { AppBar } from "@/components/portal/app-bar/AppBar";
 import { ListingCard } from "@/components/portal/listing-card/ListingCard";
 import { PortalShell } from "@/components/portal/portal-shell/PortalShell";
 import { SearchToolbar } from "@/components/portal/search/SearchToolbar";
-import { readSearchFilters, searchSummary } from "@/components/portal/search/query";
+import { readSearchFilters, searchHref, searchSummary } from "@/components/portal/search/query";
 import { CTA_SECONDARY_CLASS } from "@/components/portal/ui";
 import { formatDateRange, formatPrice } from "@/lib/format";
 import { searchListings } from "@/lib/portal";
@@ -30,7 +30,12 @@ async function SearchContent({ searchParams }: PageProps<"/szukaj">) {
           <CalendarClock className="size-5 shrink-0" aria-hidden /> {summary}
         </p>
         <SearchToolbar filters={filters} weekStart={today} />
-        <p className="text-sm text-muted-foreground" aria-live="polite"><strong className="text-foreground">{total}</strong> · wyniki z wolnym terminem</p>
+        <div className="flex items-center justify-between gap-3">
+          <p className="text-sm text-muted-foreground" aria-live="polite"><strong className="text-foreground">{total}</strong> · wyniki z wolnym terminem</p>
+          <Link href={searchHref(filters, "/mapa")} className="portal-press inline-flex min-h-11 shrink-0 items-center gap-2 rounded-full bg-secondary px-4 text-sm font-semibold hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring">
+            <MapIcon className="size-4" aria-hidden /> Na mapie
+          </Link>
+        </div>
       </div>
       {listings.length > 0 ? (
         <ul className="grid min-w-0 gap-4 sm:grid-cols-2">

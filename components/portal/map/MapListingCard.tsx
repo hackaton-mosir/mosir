@@ -35,7 +35,7 @@ export function MapListingCard({ listing, active, distance, onFocus }: MapListin
           <p className="text-sm"><span className="font-bold">{formatPrice(hourly)}</span><span className="text-muted-foreground">/h</span></p>
           {next && (
             <Link href={`/o/${listing.slug}/rezerwuj?${new URLSearchParams({ start: next.start })}`}
-              className="portal-press inline-flex h-9 items-center rounded-full bg-secondary px-3 text-xs font-semibold text-slot-free hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring"
+              className="portal-press inline-flex h-11 items-center rounded-full bg-secondary px-3 text-xs font-semibold text-slot-free hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring"
               aria-label={`Zarezerwuj ${listing.title}: ${formatWeekdayShort(next.start)} ${formatTime(next.start)}`}>
               {formatWeekdayShort(next.start)} {formatTime(next.start)}
             </Link>

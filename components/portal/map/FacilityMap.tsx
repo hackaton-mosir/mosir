@@ -13,9 +13,14 @@ const STYLE_URL = "https://tiles.openfreemap.org/styles/positron";
 /** Copied from node_modules/maplibre-gl/dist; bump together with the package version. */
 const WORKER_URL = "/vendor/maplibre-gl-worker-6.19.0.mjs";
 const LUBLIN: [number, number] = [22.5684, 51.2465];
-const FIT_PADDING = { top: 140, bottom: 220, left: 48, right: 48 };
+/** Clears the search overlay (~112px) + marker height on top, the card rail at the bottom, half a marker sideways. */
+export const FIT_PADDING: Padding = { top: 176, bottom: 196, left: 72, right: 72 };
 const MAX_FIT_ZOOM = 14.5;
-const FOCUS_ZOOM = 15;
+/** Never zoom out on focus; only bring a distant overview closer. */
+const FOCUS_ZOOM = 13;
+
+export interface Padding { readonly top: number; readonly bottom: number; readonly left: number; readonly right: number }
+const HANDLERS = ["dragPan", "scrollZoom", "touchZoomRotate", "doubleClickZoom", "keyboard", "boxZoom"] as const;
 
 export interface FacilityMapProps {
   readonly places: readonly Place[];
@@ -24,6 +29,10 @@ export interface FacilityMapProps {
   readonly renderMarker: (place: Place, selected: boolean) => ReactNode;
   readonly onSelect: (key: string) => void;
   readonly className?: string;
+  /** false = static preview (home hero): no gestures, no zoom buttons. */
+  readonly interactive?: boolean;
+  /** Space covered by overlays; the view refits whenever it changes. */
+  readonly padding?: Padding;
 }
 
 type Status = "loading" | "ready" | "failed";
@@ -31,7 +40,7 @@ type Status = "loading" | "ready" | "failed";
 const prefersReducedMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 /** MapLibre is loaded on demand; markers are React portals so they share the portal design tokens. */
-export function FacilityMap({ places, selectedKey, user, renderMarker, onSelect, className }: FacilityMapProps) {
+export function FacilityMap({ places, selectedKey, user, renderMarker, onSelect, className, interactive = true, padding = FIT_PADDING }: FacilityMapProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MapLibreMap | null>(null);
   const libRef = useRef<typeof import("maplibre-gl") | null>(null);
@@ -56,20 +65,22 @@ export function FacilityMap({ places, selectedKey, user, renderMarker, onSelect,
           attributionControl: false,
           dragRotate: false,
           pitchWithRotate: false,
-          ...(bounds && { bounds, fitBoundsOptions: { padding: FIT_PADDING, maxZoom: MAX_FIT_ZOOM } }),
+          ...(bounds && { bounds, fitBoundsOptions: { padding, maxZoom: MAX_FIT_ZOOM } }),
         });
         map.touchZoomRotate.disableRotation();
         map.addControl(new lib.NavigationControl({ showCompass: false }), "top-right");
-        map.addControl(new lib.AttributionControl({ compact: true }), "top-right");
-        map.on("load", () => !cancelled && setStatus("ready"));
-        map.on("error", (event) => {
-          // Tile hiccups are tolerated; only a style that never loads is fatal.
-          if (!map?.isStyleLoaded() && !cancelled) setStatus("failed");
-          console.error("[mapa] MapLibre error", event.error);
+        map.addControl(new lib.AttributionControl({ compact: true }), "bottom-right");
+        map.on("load", () => {
+          if (cancelled || !map) return;
+          // Compact attribution starts expanded; keep it as the (i) toggle so it never covers markers.
+          map.getContainer().querySelector(".maplibregl-ctrl-attrib")?.classList.remove("maplibregl-compact-show");
+          setStatus("ready");
         });
+        // Tile hiccups are tolerated; only a style that never loads is fatal (shown in the UI).
+        map.on("error", () => { if (!map?.isStyleLoaded() && !cancelled) setStatus("failed"); });
         mapRef.current = map;
-      } catch (error) {
-        console.error("[mapa] Nie udało się uruchomić mapy", error);
+      } catch {
+        // No WebGL or blocked chunk: the rail below still lists every facility.
         if (!cancelled) setStatus("failed");
       }
     })();
@@ -90,16 +101,40 @@ export function FacilityMap({ places, selectedKey, user, renderMarker, onSelect,
       next.set(place.key, element);
     }
     setHosts(next);
-    const bounds = boundsOf(places);
-    if (bounds) map.fitBounds(bounds, { padding: FIT_PADDING, maxZoom: MAX_FIT_ZOOM, duration: prefersReducedMotion() ? 0 : 600 });
     return () => markers.forEach((marker) => marker.remove());
   }, [places, status]);
+
+  const fittedPadding = useRef(padding);
+  useEffect(() => {
+    const map = mapRef.current;
+    if (status !== "ready" || !map) return;
+    map.resize(); // the container may have just switched between preview and full screen
+    // easeTo({ padding }) persists on the camera; a stale full-screen padding would not fit the preview.
+    map.setPadding({ top: 0, bottom: 0, left: 0, right: 0 });
+    // A layout switch refits instantly: a late resize would otherwise stop the camera animation.
+    const instant = fittedPadding.current !== padding || prefersReducedMotion();
+    fittedPadding.current = padding;
+    const bounds = boundsOf(places);
+    if (bounds) map.fitBounds(bounds, { padding, maxZoom: MAX_FIT_ZOOM, duration: instant ? 0 : 600 });
+    else map.jumpTo({ center: LUBLIN, zoom: 12 });
+  }, [places, padding, status]);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    if (status !== "ready" || !map) return;
+    for (const name of HANDLERS) {
+      if (interactive) map[name].enable(); else map[name].disable();
+    }
+    if (interactive) map.touchZoomRotate.disableRotation();
+  }, [interactive, status]);
 
   useEffect(() => {
     const map = mapRef.current;
     const place = places.find((p) => p.key === selectedKey);
     if (status !== "ready" || !map || !place) return;
-    map.easeTo({ center: [place.lng, place.lat], zoom: Math.max(map.getZoom(), FOCUS_ZOOM - 1), padding: FIT_PADDING, duration: prefersReducedMotion() ? 0 : 500 });
+    map.easeTo({ center: [place.lng, place.lat], zoom: Math.max(map.getZoom(), FOCUS_ZOOM), padding, duration: prefersReducedMotion() ? 0 : 500 });
+  // Refocus only on a new selection, not when the padding changes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedKey, places, status]);
 
   useEffect(() => {
@@ -109,13 +144,14 @@ export function FacilityMap({ places, selectedKey, user, renderMarker, onSelect,
     element.className = "map-user-dot";
     element.setAttribute("aria-label", "Twoja lokalizacja");
     const marker = new lib.Marker({ element }).setLngLat([user.lng, user.lat]).addTo(map);
-    map.flyTo({ center: [user.lng, user.lat], zoom: Math.max(map.getZoom(), 13), padding: FIT_PADDING, duration: prefersReducedMotion() ? 0 : 900 });
+    map.flyTo({ center: [user.lng, user.lat], zoom: Math.max(map.getZoom(), 13), padding, duration: prefersReducedMotion() ? 0 : 900 });
     return () => { marker.remove(); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user, status]);
 
   return (
-    <div className={cn("facility-map relative size-full bg-[var(--mk-map-land)]", className)}>
-      <div ref={containerRef} className="absolute inset-0" role="region" aria-label="Mapa obiektów sportowych w Lublinie" />
+    <div className={cn("facility-map relative size-full bg-[var(--mk-map-land)]", className)} data-static={interactive ? undefined : ""}>
+      <div ref={containerRef} className="size-full" role="region" aria-label="Mapa obiektów sportowych w Lublinie" />
       {status === "loading" && <div className="map-loading absolute inset-0" aria-hidden />}
       {status === "failed" && (
         <p role="status" className="absolute inset-x-4 top-1/3 mx-auto max-w-sm rounded-2xl bg-background p-4 text-center text-sm shadow-lg">
