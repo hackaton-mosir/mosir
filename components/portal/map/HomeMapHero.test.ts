@@ -2,7 +2,7 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { createElement } from "react";
 import { afterEach, expect, it, vi } from "vitest";
-import { HomeMapHero } from "./HomeMapHero";
+import { HomeMapHero, type HomeMapHeroProps } from "./HomeMapHero";
 
 afterEach(() => {
   cleanup();
@@ -13,12 +13,14 @@ it("shows an interactive map on the landing page before opening full screen", ()
   vi.stubGlobal("scrollTo", vi.fn());
   vi.stubGlobal("matchMedia", () => ({ matches: true }));
 
-  render(createElement(HomeMapHero, {
+  const props: HomeMapHeroProps = {
     listings: [],
     filterLinks: [],
     listHref: "/szukaj",
     summary: "Wszystkie obiekty",
-  }, createElement("h1", { id: "start-heading" }, "Czego szukasz?")));
+    children: createElement("h1", { id: "start-heading" }, "Czego szukasz?"),
+  };
+  render(createElement(HomeMapHero, props));
 
   const map = screen.getByRole("region", { name: "Mapa obiektów sportowych w Lublinie" });
   expect(map.closest("[data-static]")).toBeNull();
