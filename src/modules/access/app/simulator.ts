@@ -55,7 +55,10 @@ export async function simKeypad(ctx: Ctx, deviceId: string, pin: string): Promis
 }
 export async function simSetConnectivity(ctx: Ctx, deviceId: string, online: boolean) {
   const row = await hardware(ctx, deviceId);
-  if (row.state.online === online) return;
+  if (row.state.online === online && row.device.online === online) {
+    if (online) await ctx.tx.update(device).set({ lastSeenAt: ctx.now }).where(eq(device.id, deviceId));
+    return;
+  }
   await ctx.tx.update(simDevice).set({ online }).where(and(eq(simDevice.deviceId, deviceId), eq(simDevice.online, row.state.online)));
   await ctx.tx.update(device).set({ online, lastSeenAt: ctx.now }).where(eq(device.id, deviceId));
   await ctx.emit(online ? "device.online" : "device.offline", { deviceId }, { facilityId: row.device.facilityId });
