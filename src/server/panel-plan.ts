@@ -7,7 +7,6 @@ import { recomputeBlocks } from "@/src/modules/calendar";
 import { checkPlanDraft, planDictionary, planVersions, publishPlan, summarizePlan } from "@/src/modules/plans";
 import { staffActor, staffFacility } from "./panel";
 import type { Session } from "./session";
-import { schoolManagedFacility } from "./school-managed-facility";
 
 /** Current plan, history and the DSL vocabulary for the panel editor. Read-only for the MOSiR operator. */
 export async function panelPlan(ctx: Ctx, id: string, session: Session | null) {
@@ -24,7 +23,7 @@ export async function panelPlan(ctx: Ctx, id: string, session: Session | null) {
 
 /** "Sprawdź": pure validation, nothing is written. */
 export async function checkPanelPlan(ctx: Ctx, id: string, yaml: string, session: Session | null) {
-  const record = await schoolManagedFacility(ctx, id, session);
+  const record = await staffFacility(ctx, id, session, "plan.validate");
   const check = checkPlanDraft(yaml, { current: record.model });
   return { ok: check.ok, errors: check.errors, warnings: check.warnings, changedSections: check.changedSections,
     summary: check.ok ? summarizePlan(check.model) : null };
@@ -36,7 +35,7 @@ export async function checkPanelPlan(ctx: Ctx, id: string, yaml: string, session
  */
 export async function publishPanelPlan(ctx: Ctx, id: string, input: { yaml: string; expectedVersion: number }, session: Session | null) {
   const actor = staffActor(session);
-  const record = await schoolManagedFacility(ctx, id, session);
+  const record = await staffFacility(ctx, id, session, "plan.publish");
   await lockKeys(ctx, [`plan:${record.id}`]);
   const [latest] = await ctx.tx.select({ number: planVersion.number }).from(planVersion)
     .where(eq(planVersion.facilityId, record.id)).orderBy(desc(planVersion.number)).limit(1);

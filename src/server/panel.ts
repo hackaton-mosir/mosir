@@ -7,15 +7,15 @@ import { eventLog, school } from "@/src/db/schema";
 import { listFacilities } from "@/src/modules/plans";
 import { cancelByStaff, reservationFacilityId } from "@/src/modules/booking";
 import type { Session } from "./session";
-import { facilityScope, requireFacility } from "./authz";
+import { facilityScope, requireFacility, type Permission } from "./authz";
 
 export function staffActor(session: Session | null) {
   if (!session) throw new DomainError("unauthorized");
   return { id: session.userId, role: session.role, schoolId: session.schoolId };
 }
 
-export async function staffFacility(ctx: Ctx, id: string, session: Session | null) {
-  return requireFacility(ctx, staffActor(session), id, "facility.read");
+export async function staffFacility(ctx: Ctx, id: string, session: Session | null, permission: Permission = "facility.read") {
+  return requireFacility(ctx, staffActor(session), id, permission);
 }
 
 export async function panelFacilities(ctx: Ctx, session: Session | null) {
