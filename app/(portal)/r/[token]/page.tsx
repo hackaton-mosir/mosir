@@ -9,7 +9,7 @@ import { PortalShell } from "@/components/portal/portal-shell/PortalShell";
 import { StickyCta } from "@/components/portal/sticky-cta/StickyCta";
 import { CTA_CLASS } from "@/components/portal/ui";
 import { AlternativeSlots } from "@/components/portal/reservation/AlternativeSlots";
-import { reservationAlternatives } from "@/components/portal/reservation/alternatives";
+import { findAlternativeQuotes } from "@/lib/portal/alternatives";
 import { ReservationCountdown } from "@/components/portal/reservation/ReservationCountdown";
 import { ReservationTicket } from "@/components/portal/ticket/ReservationTicket";
 import { AddToCalendarButton } from "@/components/portal/ticket/AddToCalendarButton";
@@ -35,7 +35,7 @@ async function ReservationContent({ params }: PageProps<"/r/[token]">) {
   const reservationHref = `/bramka/${encodeURIComponent(token)}`;
   const totalSeconds = PAYMENT_HOLD_MINUTES * 60;
   const alternatives = r.status === "expired" || r.status === "conflicted"
-    ? reservationAlternatives(await getAvailability(r.slug) ?? [], r.slug, r.slots) : [];
+    ? findAlternativeQuotes(r.slug, await getAvailability(r.slug) ?? [], r.slots, { disjoint: true }) : [];
 
   return <PortalShell header={<AppBar title={r.status === "confirmed" ? "Bilet" : "Twoja rezerwacja"} backHref="/moje-rezerwacje" />} footer={r.status === "held" ?
     <StickyCta><Button asChild className={CTA_CLASS}><Link href={reservationHref}>Zapłać · {formatPrice(r.priceGrosze / 100)}</Link></Button></StickyCta> :
