@@ -1,0 +1,36 @@
+extends: sala-z-obsluga
+facility:
+  slug: sala-husarska
+  urlSlug: sala-gimnastyczna-sp31
+  name: Sala gimnastyczna SP 31
+  type: sala
+  school: sp-31
+  address: ul. Husarska 7, Lublin
+  description: Sala do siatkówki, koszykówki i badmintona. Wejście boczne prowadzi wyłącznie do części sportowej.
+  amenities: [Szatnia, Prysznice, Siatki, Trybuna]
+  disciplines: [siatkówka, koszykówka, badminton]
+  photoHue: 28
+settings:
+  blokady_szkoly:
+    default:
+      - id: 20000000-0000-4000-8000-000000000001
+        from: "2026-12-17T17:00"
+        to: "2026-12-17T20:00"
+        note_internal: Próba i występ uczniów szkoły.
+        note_public: Jasełka szkolne
+      - id: 20000000-0000-4000-8000-000000000002
+        from: "2027-01-14T17:00"
+        to: "2027-01-14T20:00"
+        note_internal: Międzyszkolne zawody siatkarskie.
+        note_public: Zawody szkolne
+  przerwy_serwisowe:
+    default:
+      - id: 20000000-0000-4000-8000-000000000003
+        from: "2026-12-24T00:00"
+        to: "2026-12-25T00:00"
+        note_public: Wigilia — sala zamknięta
+      - id: 20000000-0000-4000-8000-000000000004
+        from: "2026-12-31T00:00"
+        to: "2027-01-01T00:00"
+        note_public: Sylwester — sala zamknięta
+# The seed sets side_entrance_lock offline to demonstrate the side-entrance incident.

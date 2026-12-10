@@ -1,0 +1,21 @@
+extends: orlik-samoobslugowy
+facility:
+  slug: orlik-krasnicka
+  urlSlug: orlik-krasnicka
+  name: Orlik Kraśnicka
+  type: orlik
+  school: lo-9
+  address: al. Kraśnicka 26, Lublin
+  description: Boisko do piłki nożnej i koszykówki. Dostęp bez klucza, zdalne oświetlenie i domofon do dyspozytora.
+  amenities: [Oświetlenie, Kosz, Szatnia]
+  disciplines: [piłka nożna, koszykówka]
+  photoHue: 96
+settings:
+  cennik:
+    default:
+      - { days: [1, 2, 3, 4, 5, 6, 7], from: "08:00", to: "18:00", price_per_hour: 9000 }
+      - { days: [1, 2, 3, 4, 5, 6, 7], from: "18:00", to: "22:00", price_per_hour: 12000 }
+devices:
+  gate_lock: { battery: 18 }
+  lights: { driver: sim, kind: switch, bring: Bezpiecznik i miernik napięcia }
+  intercom: { driver: sim, kind: intercom, bring: Zasilacz i przewód sieciowy }

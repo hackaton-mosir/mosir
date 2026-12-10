@@ -1,0 +1,28 @@
+extends: sala-z-obsluga
+facility:
+  slug: basen-rury
+  urlSlug: basen-ix-lo
+  name: Basen IX LO
+  type: basen
+  school: lo-9
+  address: ul. Wiejska 1, Lublin
+  description: Wkrótce — basen przyszkolny z torem 25 m. Rezerwacje online będą dostępne po uruchomieniu obsługi ratownika.
+  amenities: [Tor 25 m, Prysznice, Suszarki]
+  disciplines: [pływanie]
+  photoHue: 195
+resources:
+  - { name: tor-1, capacity_label: Tor pływacki 25 m }
+booking:
+  types: []
+  slot: 60m
+  max_slots: 1
+settings:
+  cennik:
+    default:
+      - { days: [1, 2, 3, 4, 5, 6, 7], from: "08:30", to: "22:30", price_per_hour: 14000 }
+paths:
+  default:
+    points: [wejscie_boczne, szatnia, sala]
+    label:
+      - Basen w przygotowaniu. Rezerwacje są jeszcze niedostępne.
+      - Wejście będzie możliwe wyłącznie przy obecności ratownika.
