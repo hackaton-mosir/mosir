@@ -1,0 +1,188 @@
+# Dane CMS-u dla obiektów demo: karta obiektu (nazwa, adres, opis), stan urządzeń
+# i początkowe wartości ustawień. Plan obiektu (DSL) leży obok w <slug>.yaml.
+orlik-husarska:
+  card:
+    slug: orlik-husarska
+    urlSlug: orlik-husarska
+    name: Orlik przy ul. Husarskiej
+    type: orlik
+    school: sp-31
+    address: ul. Husarska 7, Lublin
+    description: Oświetlone boisko ze sztuczną trawą przy SP 31. Dostęp przez bramę, potem zaplecze sanitarne.
+    amenities: [Szatnia, Oświetlenie, Sztuczna trawa, Parking]
+    disciplines: [piłka nożna]
+    photoHue: 142
+  devices:
+    brama: {battery: 85, bring: 4 baterie AA i klucz serwisowy do kłódki}
+    zaplecze: {battery: 90, bring: 4 baterie AA i wkrętak}
+  settings:
+    dlugosc_pinu: 4
+    godziny_operatora:
+    - days: [1, 2, 3, 4, 5]
+      from: '16:00'
+      to: '22:00'
+    - days: [6, 7]
+      from: 08:00
+      to: '22:00'
+    blokady_szkoly: []
+    przerwy_serwisowe:
+    - {id: 10000000-0000-4000-8000-000000000001, from: '2026-12-19T00:00', to: '2026-12-20T00:00', note_internal: Ekipa serwisowa wymienia siatki
+        bramek., note_public: Wymiana siatek}
+    dni_wolne_od_szkoly: ['2026-12-23', '2026-12-24', '2026-12-25', '2026-12-26', '2026-12-27', '2026-12-28', '2026-12-29', '2026-12-30', '2026-12-31']
+    cennik:
+    - days: [1, 2, 3, 4, 5, 6, 7]
+      from: 08:00
+      to: '18:00'
+      price_per_hour: 8000
+    - days: [1, 2, 3, 4, 5, 6, 7]
+      from: '18:00'
+      to: '22:00'
+      price_per_hour: 12000
+    czas_na_platnosc: 15
+orlik-krasnicka:
+  card:
+    slug: orlik-krasnicka
+    urlSlug: orlik-krasnicka
+    name: Orlik Kraśnicka
+    type: orlik
+    school: lo-9
+    address: al. Kraśnicka 26, Lublin
+    description: Boisko do piłki nożnej i koszykówki. Dostęp bez klucza, zdalne oświetlenie i domofon do dyspozytora.
+    amenities: [Oświetlenie, Kosz, Szatnia]
+    disciplines: [piłka nożna, koszykówka]
+    photoHue: 96
+  devices:
+    brama: {battery: 18, bring: 4 baterie AA i klucz serwisowy do kłódki}
+    zaplecze: {battery: 90, bring: 4 baterie AA i wkrętak}
+    swiatlo: {bring: Bezpiecznik i miernik napięcia}
+    domofon: {bring: Zasilacz i przewód sieciowy}
+  settings:
+    dlugosc_pinu: 6
+    godziny_operatora:
+    - days: [1, 2, 3, 4, 5]
+      from: '16:00'
+      to: '22:00'
+    - days: [6, 7]
+      from: 08:00
+      to: '22:00'
+    blokady_szkoly: []
+    przerwy_serwisowe: []
+    dni_wolne_od_szkoly: ['2026-12-23', '2026-12-24', '2026-12-25', '2026-12-26', '2026-12-27', '2026-12-28', '2026-12-29', '2026-12-30', '2026-12-31']
+    cennik:
+    - days: [1, 2, 3, 4, 5, 6, 7]
+      from: 08:00
+      to: '18:00'
+      price_per_hour: 9000
+    - days: [1, 2, 3, 4, 5, 6, 7]
+      from: '18:00'
+      to: '22:00'
+      price_per_hour: 12000
+    czas_na_platnosc: 15
+sala-husarska:
+  card:
+    slug: sala-husarska
+    urlSlug: sala-gimnastyczna-sp31
+    name: Sala gimnastyczna SP 31
+    type: sala
+    school: sp-31
+    address: ul. Husarska 7, Lublin
+    description: Sala do siatkówki, koszykówki i badmintona. Wejście boczne prowadzi wyłącznie do części sportowej.
+    amenities: [Szatnia, Prysznice, Siatki, Trybuna]
+    disciplines: [siatkówka, koszykówka, badminton]
+    photoHue: 28
+  devices:
+    wejscie_boczne: {battery: 80, bring: 4 baterie AA i klucz do wejścia bocznego}
+    szatnia: {battery: 95, bring: 4 baterie AA i wkrętak}
+    drzwi_sali: {battery: 90, bring: 4 baterie AA i wkrętak}
+  settings:
+    dlugosc_pinu: 4
+    godziny_operatora:
+    - days: [1, 2, 3, 4, 5]
+      from: '15:00'
+      to: '22:30'
+    - days: [6, 7]
+      from: 08:30
+      to: '22:00'
+    blokady_szkoly:
+    - {id: 20000000-0000-4000-8000-000000000001, from: '2026-12-17T17:00', to: '2026-12-17T20:00', note_internal: Próba i występ uczniów szkoły.,
+      note_public: Jasełka szkolne}
+    - {id: 20000000-0000-4000-8000-000000000002, from: '2027-01-14T17:00', to: '2027-01-14T20:00', note_internal: Międzyszkolne zawody siatkarskie.,
+      note_public: Zawody szkolne}
+    przerwy_serwisowe:
+    - {id: 20000000-0000-4000-8000-000000000003, from: '2026-12-24T00:00', to: '2026-12-25T00:00', note_public: Wigilia — sala zamknięta}
+    - {id: 20000000-0000-4000-8000-000000000004, from: '2026-12-31T00:00', to: '2027-01-01T00:00', note_public: Sylwester — sala zamknięta}
+    dni_wolne_od_szkoly: ['2026-12-23', '2026-12-24', '2026-12-25', '2026-12-26', '2026-12-27', '2026-12-28', '2026-12-29', '2026-12-30', '2026-12-31']
+    cennik:
+    - days: [1, 2, 3, 4, 5, 6, 7]
+      from: 08:30
+      to: '22:30'
+      price_per_hour: 11000
+    czas_na_platnosc: 15
+sala-rury:
+  card:
+    slug: sala-rury
+    urlSlug: sala-ix-lo
+    name: Sala sportowa IX LO
+    type: sala
+    school: lo-9
+    address: ul. Wiejska 1, Lublin
+    description: Sala sportowa z koszami i stołami do tenisa stołowego, dostępna dla mieszkańców po lekcjach.
+    amenities: [Szatnia, Stoły do tenisa]
+    disciplines: [koszykówka, tenis stołowy]
+    photoHue: 210
+  devices:
+    wejscie_boczne: {battery: 80, bring: 4 baterie AA i klucz do wejścia bocznego}
+    szatnia: {battery: 95, bring: 4 baterie AA i wkrętak}
+    drzwi_sali: {battery: 90, bring: 4 baterie AA i wkrętak}
+  settings:
+    dlugosc_pinu: 6
+    godziny_operatora:
+    - days: [1, 2, 3, 4, 5]
+      from: '15:00'
+      to: '22:30'
+    - days: [6, 7]
+      from: 08:30
+      to: '22:00'
+    blokady_szkoly: []
+    przerwy_serwisowe: []
+    dni_wolne_od_szkoly: ['2026-12-23', '2026-12-24', '2026-12-25', '2026-12-26', '2026-12-27', '2026-12-28', '2026-12-29', '2026-12-30', '2026-12-31']
+    cennik:
+    - days: [1, 2, 3, 4, 5, 6, 7]
+      from: 08:30
+      to: '22:30'
+      price_per_hour: 9500
+    czas_na_platnosc: 15
+basen-rury:
+  card:
+    slug: basen-rury
+    urlSlug: basen-ix-lo
+    name: Basen IX LO
+    type: basen
+    school: lo-9
+    address: ul. Wiejska 1, Lublin
+    description: Wkrótce — basen przyszkolny z torem 25 m. Rezerwacje online będą dostępne po uruchomieniu obsługi ratownika.
+    amenities: [Tor 25 m, Prysznice, Suszarki]
+    disciplines: [pływanie]
+    photoHue: 195
+  devices:
+    wejscie_boczne: {battery: 80, bring: 4 baterie AA i klucz do wejścia bocznego}
+    szatnia: {battery: 95, bring: 4 baterie AA i wkrętak}
+    drzwi_basenu: {battery: 90, bring: 4 baterie AA i wkrętak}
+  settings:
+    dlugosc_pinu: 6
+    godziny_operatora:
+    - days: [1, 2, 3, 4, 5]
+      from: '15:00'
+      to: '22:30'
+    - days: [6, 7]
+      from: 08:30
+      to: '22:00'
+    blokady_szkoly: []
+    przerwy_serwisowe: []
+    dni_wolne_od_szkoly: ['2026-12-23', '2026-12-24', '2026-12-25', '2026-12-26', '2026-12-27', '2026-12-28', '2026-12-29', '2026-12-30', '2026-12-31']
+    cennik:
+    - days: [1, 2, 3, 4, 5, 6, 7]
+      from: 08:30
+      to: '22:30'
+      price_per_hour: 14000
+    czas_na_platnosc: 15

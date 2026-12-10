@@ -1,5 +1,5 @@
 /**
- * Facility calendar editor: pure rules behind /panel/obiekty/[id]/kalendarz.
+ * Facility calendar editor: pure rules behind /panel/obiekty/[id]/grafiki.
  *
  * The calendar is three settings layered on the fixed weekly school plan:
  * school days off (date list), school blocks and maintenance blocks (date

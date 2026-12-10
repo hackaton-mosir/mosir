@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * Staff calendar on /panel/obiekty/[id]/kalendarz. The school director marks
+ * Staff calendar on /panel/obiekty/[id]/grafiki. The school director marks
  * school time and days off, the MOSiR operator marks maintenance; both see
  * the whole picture. Main view: school year; `?tydzien=<monday>` opens a week.
  * Saving writes the changed facility settings with optimistic versions; the
@@ -20,7 +20,8 @@ import {
   type WeekView as WeekData,
 } from "@/src/contracts/api";
 import { api, facilityPath } from "../api";
-import { conflictMessage } from "../settings-values";
+import { conflictMessage, isPlanData } from "../settings-values";
+import { SettingCard } from "../settings";
 import { localDate } from "../calendar-values";
 import { ErrorState, FacilityHeading, FacilityNav, LoadingState } from "../shared";
 import { useResource } from "../use-resource";
@@ -81,13 +82,29 @@ export function FacilityCalendarScreen({ id }: { id: string }) {
   const settings = useResource(`${facilityPath(id)}/settings`, SettingsResponseSchema);
   return (
     <>
-      <FacilityHeading id={id} title="Kalendarz obiektu">
-        <p className="text-muted-foreground">Kiedy obiekt jest wolny dla mieszkańców, a kiedy zajmuje go szkoła lub serwis.</p>
+      <FacilityHeading id={id} title="Grafiki i dane obiektu">
+        <p className="text-muted-foreground">Kiedy obiekt jest wolny dla mieszkańców, a kiedy zajmuje go szkoła lub serwis. Niżej dane, o które prosi plan obiektu.</p>
       </FacilityHeading>
-      <FacilityNav id={id} active="kalendarz" />
+      <FacilityNav id={id} active="grafiki" />
       {settings.error !== undefined && <ErrorState error={settings.error} retry={settings.refresh} />}
       {settings.data ? <CalendarData id={id} settings={settings.data} refreshSettings={settings.refresh} /> : !settings.error && <LoadingState />}
+      {settings.data && <PlanData id={id} settings={settings.data} refresh={settings.refresh} />}
     </>
+  );
+}
+
+/** Extra schedules and fields declared by the plan (extra_schedules, extra_fields). */
+function PlanData({ id, settings, refresh }: { id: string; settings: SettingsResponse; refresh: () => void }) {
+  const items = settings.items.filter((item) => isPlanData(item.key));
+  if (!items.length) return null;
+  return (
+    <section aria-labelledby="plan-data" className="mt-10 max-w-4xl space-y-4">
+      <div>
+        <h2 id="plan-data" className="mk-heading text-2xl">Dodatkowe grafiki i pola</h2>
+        <p className="text-sm text-muted-foreground">Plan obiektu korzysta z tych danych w regułach (np. dyżury ratowników, limity). Zmiana działa od razu, bez publikowania planu.</p>
+      </div>
+      {items.map((item) => <SettingCard key={`${id}-${item.key}-${item.version}`} item={item} id={id} refresh={refresh} />)}
+    </section>
   );
 }
 

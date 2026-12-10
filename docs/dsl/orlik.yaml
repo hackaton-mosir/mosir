@@ -1,0 +1,85 @@
+# Orlik samoobsługowy.
+# Gra za darmo z limitem tygodniowym, turnieje płatne po akceptacji, mecze ligi blokują boisko.
+
+spaces:
+  boisko:
+    slot: 60m
+    season: 1 apr - 31 oct
+    closed_during: [liga]
+    devices: [brama, reflektory]
+    sell:
+      residents: { payment: free }
+      organizers: { slot: 4h, approval: true }
+
+devices:
+  brama:      { type: lock,  driver: ttlock,     accepts: pin }
+  reflektory: { type: light, driver: relay-http, only: dark }
+
+payment: przelewy24
+
+extra_schedules:
+  liga: { label: Mecze ligi szkolnej }
+
+extra_fields:
+  weekly_limit: { type: number, default: 2, label: Darmowe rezerwacje na tydzień }
+
+webhooks:
+  pogoda:
+    receive:
+      level: number
+      from: datetime
+      to: datetime
+
+actions:
+  festyn:
+    label: Otwórz boisko na festyn
+    who: admin
+    ask:
+      until: { type: datetime, label: Do kiedy }
+    do:
+      - boisko.block: { from: now, until: input.until, reason: Festyn szkolny }
+      - brama.hold_open
+      - reflektory.on
+      - wait: { until: input.until }
+      - brama.lock
+      - reflektory.off
+
+rules:
+  - name: Limit darmowego grania
+    when: booking.requested
+    if: customer.group == residents and bookings.where(customer = customer, week = booking.week).count >= weekly_limit
+    do:
+      - booking.reject: { reason: "Wykorzystałeś limit {{ weekly_limit }} darmowych rezerwacji w tym tygodniu." }
+
+  - name: Brama i światło na mecz ligi
+    when: liga.started
+    do:
+      - brama.hold_open
+      - reflektory.on
+
+  - name: Koniec meczu
+    when: liga.ended
+    do:
+      - brama.lock
+
+  - name: Burza
+    when: pogoda.received
+    if: pogoda.level >= 2
+    do:
+      - bookings.where(space = boisko, from = pogoda.from, to = pogoda.to).cancel: { refund: 100%, reason: Ostrzeżenie przed burzą. }
+      - boisko.block: { from: pogoda.from, until: pogoda.to, reason: Burza }
+
+messages:
+  ticket:
+    subject: "Orlik {{ booking.start | date }}, {{ booking.start | time }}"
+    body: |
+      Kod do bramy: {{ @code(ticket.code) }}
+      {{ @button("Przedłuż o godzinę", booking.extend(by = 1h)) }}
+      {{ @button("Nie przyjdę", booking.cancel) }}
+
+  cancelled:
+    subject: "Odwołane: {{ facility.name }}, {{ booking.start | date }}"
+    body: |
+      {{ booking.cancel_reason }}
+      {% if booking.price > 0 %}{{ booking.price | money }} wróci na Twoje konto.{% endif %}
+      {{ @button("Wybierz inny termin", booking.move) }}

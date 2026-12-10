@@ -1,6 +1,9 @@
 import { z } from "zod";
 import type { SettingItem } from "@/src/contracts/api";
 
+/** Settings declared by the facility plan (extra_schedules, extra_fields) live in "Grafiki i dane". */
+export const isPlanData = (key: string) => key.startsWith("grafik_") || key.startsWith("pole_");
+
 const days = z
   .array(z.number().int().min(1).max(7))
   .min(1, "Wybierz co najmniej jeden dzień.");

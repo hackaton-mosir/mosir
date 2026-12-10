@@ -15,7 +15,7 @@ page.on("pageerror", (error) => errors.push(error.message));
 const login = async (userId) => {
   assert.equal((await page.request.post(`${base}/api/v1/panel/session`, { data: { userId } })).status(), 200, "staff login");
 };
-const calendar = `${base}/panel/obiekty/sala-husarska/kalendarz`;
+const calendar = `${base}/panel/obiekty/sala-husarska/grafiki`;
 const schoolBlocks = async () => {
   const body = await (await page.request.get(`${base}/api/v1/panel/facilities/sala-husarska/settings`)).json();
   return body.items.find((item) => item.key === body.calendar.keys.schoolBlocks[0]).value;

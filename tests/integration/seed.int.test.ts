@@ -47,9 +47,9 @@ test("S1/S2 slot stays free and S3 has a confirmed Saturday reservation with a P
   expect(view.occurrences[0]).toMatchObject({ start: "2026-12-19T09:00:00.000Z", end: "2026-12-19T10:30:00.000Z" });
   expect(view.ticket?.pin).toMatch(/^\d{4}$/);
   const devices = await simDevices(db);
-  expect(devices.find((d) => d.facilitySlug === "sala-husarska" && d.name === "side_entrance_lock"))
+  expect(devices.find((d) => d.facilitySlug === "sala-husarska" && d.name === "wejscie_boczne"))
     .toMatchObject({ online: false, codes: [expect.objectContaining({ label: "Kod rezerwacji" })] });
-  const gate = devices.find((d) => d.facilitySlug === "orlik-krasnicka" && d.name === "gate_lock")!;
+  const gate = devices.find((d) => d.facilitySlug === "orlik-krasnicka" && d.name === "brama")!;
   expect(gate.batteryPct).toBe(18);
   const [batteryAlert] = await db.select().from(alert).where(and(eq(alert.deviceId, gate.id), eq(alert.type, "LOW_BATTERY"), eq(alert.status, "open")));
   expect(batteryAlert.status).toBe("open");

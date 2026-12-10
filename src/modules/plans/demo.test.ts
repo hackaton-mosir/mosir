@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { FACILITIES } from "@/lib/mock/facilities";
 import { eachLocalDay, weekdayOf } from "@/src/core/time";
-import { loadDemoPlans } from "./demo";
+import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { DemoPlanError, loadDemoPlans } from "./demo";
 
 const plans = loadDemoPlans();
 describe("demo plans", () => {
@@ -52,7 +55,7 @@ describe("demo plans", () => {
     expect(occurrences).toHaveLength(14);
     expect(blockedDates).toEqual(["2026-12-17", "2026-12-24", "2026-12-31", "2027-01-14"]);
     expect(occurrences.length - blockedDates.length).toBe(10);
-    expect(model.access.devices.find((device) => device.name === "side_entrance_lock")?.kind).toBe("lock");
+    expect(model.access.devices.find((device) => device.name === "wejscie_boczne")?.kind).toBe("lock");
     const hours = model.settings.godziny_operatora;
     if (hours.type !== "weekly_schedule") throw new Error("Expected hours");
     const minutes = (time: string) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3));
@@ -63,13 +66,34 @@ describe("demo plans", () => {
   });
   it("S6–S8 has battery 18%, technician supplies, light switch and intercom", () => {
     const { devices } = plans["orlik-krasnicka"].access;
-    expect(devices.find((device) => device.name === "gate_lock")).toMatchObject({ battery: 18, kind: "lock" });
-    expect(devices.find((device) => device.name === "gate_lock")?.bring).toContain("baterie");
-    expect(devices.find((device) => device.name === "lights")?.kind).toBe("switch");
-    expect(devices.find((device) => device.name === "intercom")?.kind).toBe("intercom");
+    expect(devices.find((device) => device.name === "brama")).toMatchObject({ battery: 18, kind: "lock" });
+    expect(devices.find((device) => device.name === "brama")?.bring).toContain("baterie");
+    expect(devices.find((device) => device.name === "swiatlo")?.kind).toBe("switch");
+    expect(devices.find((device) => device.name === "domofon")?.kind).toBe("intercom");
   });
   it("keeps pool sales disabled", () => {
     expect(plans["basen-rury"].booking.types).toEqual([]);
     expect(plans["basen-rury"].description.toLowerCase()).toContain("wkrótce");
+  });
+});
+
+describe("demo plan loading", () => {
+  const demo = (files: Record<string, string>) => {
+    const root = mkdtempSync(join(tmpdir(), "mosir-plans-"));
+    mkdirSync(join(root, "demo"));
+    for (const [name, text] of Object.entries(files)) writeFileSync(join(root, "demo", name), text);
+    return root;
+  };
+  const cms = "hala:\n  card: { slug: hala, urlSlug: hala, name: Hala, type: sala, school: sp-31, address: X, description: '', amenities: [], disciplines: [], photoHue: 0 }\n";
+
+  it("stops the seed with the file, line and reason when a demo plan is invalid", () => {
+    const root = demo({ "cms.yaml": cms, "hala.yaml": "spaces:\n  hala: { slot: 50m }\n" });
+    expect(() => loadDemoPlans(root)).toThrow(DemoPlanError);
+    expect(() => loadDemoPlans(root)).toThrow(/hala\.yaml:2:\d+ slot: wielokrotność 15 minut/);
+  });
+
+  it("refuses a demo plan without its facility card in cms.yaml", () => {
+    const root = demo({ "cms.yaml": cms, "basen.yaml": "spaces:\n  basen: { slot: 60m }\n" });
+    expect(() => loadDemoPlans(root)).toThrow("Brak karty obiektu basen w plans/demo/cms.yaml");
   });
 });
