@@ -61,5 +61,6 @@ export async function currentAndNext(ctx: Ctx, facilityId: string) {
 export async function reservationContact(db: DbExecutor, reservationId: string) {
   const [row] = await db.select({ reservation, facility }).from(reservation).innerJoin(facility, eq(facility.id, reservation.facilityId)).where(eq(reservation.id, reservationId));
   if (!row) throw new DomainError("not_found");
-  return { email: row.reservation.email, facility: row.facility, occurrences: await occurrencesFor(db, reservationId) };
+  return { email: row.reservation.email, facility: row.facility, occurrences: await occurrencesFor(db, reservationId),
+    amount: row.reservation.priceAmount, shortCode: shortCode(row.reservation.id) };
 }

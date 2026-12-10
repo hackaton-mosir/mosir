@@ -12,6 +12,11 @@ export const hash = (value: string) => createHash("sha256").update(value).digest
 export const manageToken = (row: Pick<ReservationRow, "id" | "idempotencyKey">) =>
   createHmac("sha256", env.TOKEN_PEPPER).update(`booking:manage:v1:${row.id}:${row.idempotencyKey}`).digest("base64url");
 export const tokenHash = (token: string) => hash(token + env.TOKEN_PEPPER);
+/** Odtwarza link zarządzania (np. do maila), bez przechowywania tokenu w bazie. */
+export async function manageTokenFor(db: DbExecutor, reservationId: string): Promise<string | null> {
+  const [row] = await db.select({ id: reservation.id, idempotencyKey: reservation.idempotencyKey }).from(reservation).where(eq(reservation.id, reservationId));
+  return row ? manageToken(row) : null;
+}
 export async function findByToken(ctx: Ctx, token: string): Promise<ReservationRow> {
   if (!/^[A-Za-z0-9_-]{43}$/.test(token)) throw new DomainError("not_found");
   const [row] = await ctx.tx.select().from(reservation).where(eq(reservation.manageTokenHash, tokenHash(token)));

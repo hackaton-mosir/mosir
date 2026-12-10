@@ -4,7 +4,7 @@ export { expireDue, onPaymentSucceeded, holdExpired, occurrenceEnded, onCalendar
 export { manageView, weekView, currentAndNext, reservationContact } from "./app/queries";
 export { rebook, refundOccurrence, conflictDeadline } from "./app/conflicts";
 export { cancel } from "./app/cancel";
-export { findByToken } from "./db";
+export { findByToken, manageTokenFor } from "./db";
 export { setConfirmationStep, setTicketProvider, setPaymentStatusProvider } from "./app/ports";
 export type { ConfirmationStep, TicketProvider, PaymentStatusProvider } from "./app/ports";
 import { onPaymentSucceeded, holdExpired, occurrenceEnded, onCalendarConflict } from "./app/lifecycle";

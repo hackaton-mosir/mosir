@@ -5,7 +5,7 @@ import type { EventHandler } from "@/src/core/events";
 import { getEnv } from "@/src/core/env";
 import { job } from "@/src/db/schema/core";
 import { payment } from "@/src/db/schema/payments";
-import { reservationContact, reservationTicket, getMailTransport } from "./providers";
+import { reservationContact, reservationTicket, getMailTransport, getManageTokenProvider } from "./providers";
 import { renderMail, type MailKind } from "./templates";
 
 const JobPayloadSchema = z.object({
@@ -22,7 +22,8 @@ async function getManageToken(ctx: Ctx, reservationId: string): Promise<string |
   const [stored] = await ctx.tx.select({ payload: job.payload }).from(job).where(and(eq(job.type, "notify.send"),
     sql`${job.payload}->>'reservationId' = ${reservationId}`, sql`${job.payload}->>'manageToken' IS NOT NULL`))
     .orderBy(job.createdAt).limit(1);
-  return typeof stored?.payload.manageToken === "string" ? stored.payload.manageToken : undefined;
+  if (typeof stored?.payload.manageToken === "string") return stored.payload.manageToken;
+  return (await getManageTokenProvider()?.(ctx.tx, reservationId)) ?? undefined;
 }
 async function enqueue(ctx: Ctx, kind: MailKind, reservationId: string, opts: {
   occurrenceIds?: string[]; runAt?: Date; occurrenceStart?: string; key?: string;

@@ -14,6 +14,10 @@ let transport: MailTransport = new DevInboxTransport();
 
 export function setReservationContactProvider(provider: ReservationContactProvider): void { contactProvider = provider; }
 export function setTicketProvider(provider: TicketProvider): void { ticketProvider = provider; }
+export type ManageTokenProvider = (db: DbExecutor, reservationId: string) => Promise<string | null>;
+let manageTokenProvider: ManageTokenProvider | undefined;
+export function setManageTokenProvider(provider: ManageTokenProvider): void { manageTokenProvider = provider; }
+export function getManageTokenProvider(): ManageTokenProvider | undefined { return manageTokenProvider; }
 export function setMailTransport(value: MailTransport): void { transport = value; }
 export function getMailTransport(): MailTransport { return transport; }
 export function reservationContact(db: DbExecutor, reservationId: string): Promise<ReservationContact | null> {

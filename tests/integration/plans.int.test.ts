@@ -36,6 +36,6 @@ test("publication rejects access changes while a future pending grant exists, ev
   const model = { ...record.model, access: { ...record.model.access, valid: { beforeMinutes: 20, afterMinutes: 5 } } };
   const input = { schoolId: record.schoolId, facilityId: record.id, model, yaml: "changed access" };
   await expect(withCtx({ db, now }, (ctx) => publishPlan(ctx, input))).rejects.toMatchObject({ code: "paths_in_use" });
-  await db.update(accessGrant).set({ status: "revoked" }).where(eq(accessGrant.id, grantId));
+  await db.update(accessGrant).set({ status: "revoked" }).where(eq(accessGrant.reservationId, held.reservationId));
   await expect(withCtx({ db, now }, (ctx) => publishPlan(ctx.tx, input))).resolves.toMatchObject({ facilityId: record.id });
 });
