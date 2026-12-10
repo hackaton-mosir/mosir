@@ -1,0 +1,51 @@
+# Local hackathon demo only. All credentials below are public demo values.
+x-app: &app
+  image: mosir-demo
+  build: .
+  environment: &demo-env
+    DATABASE_URL: postgres://mosir:mosir@postgres:5432/mosir_core
+    APP_URL: http://localhost:3000
+    DEV_MODULES: "1"
+    SESSION_SECRET: demo-only-session-secret-change-before-deploy
+    PIN_SECRET_V1: demo-only-pin-secret-v1-change-before-deploy
+    PIN_LOOKUP_SECRET: demo-only-pin-lookup-secret-change-before-deploy
+    TOKEN_PEPPER: demo-only-token-pepper-change-before-deploy
+    MOCK_GATEWAY_SECRET: demo-only-gateway-secret-change-before-deploy
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: mosir
+      POSTGRES_PASSWORD: mosir
+      POSTGRES_DB: mosir_core
+    ports:
+      - "5433:5432"
+    volumes:
+      - mosir_core_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U mosir -d mosir_core"]
+      interval: 2s
+      timeout: 3s
+      retries: 20
+  migrate:
+    <<: *app
+    command: ["sh", "-c", "npm run db:migrate && npm run db:seed"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+  web:
+    <<: *app
+    command: ["npm", "run", "start"]
+    ports:
+      - "3000:3000"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+  worker:
+    <<: *app
+    command: ["npm", "run", "worker"]
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+volumes:
+  mosir_core_data:
