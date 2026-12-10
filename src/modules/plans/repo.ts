@@ -22,8 +22,8 @@ async function loadVersion(db: DbExecutor, planVersionId: string): Promise<Facil
   const hit = cache.get(planVersionId);
   if (hit) return hit;
   const [row] = await db.select({ compiled: planVersion.compiled }).from(planVersion).where(eq(planVersion.id, planVersionId));
-  if (!row) throw new Error(`Brak wersji planu ${planVersionId}`);
-  const model = row.compiled as unknown as FacilityModel;
+  // facility_current_plan_fk: a facility can only point at a plan version that exists.
+  const model = row!.compiled as unknown as FacilityModel;
   cache.set(planVersionId, model);
   return model;
 }

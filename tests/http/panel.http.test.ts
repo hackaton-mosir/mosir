@@ -61,6 +61,20 @@ test("settings enforce owner, expectedVersion, current price and editable flags"
   expect(await responseBody(await update(request(path, "PUT", input, { cookie: operator, origin: "https://external.example" }), params({ id, key: "cennik" })), 403)).toMatchObject({ error: "forbidden" });
 });
 
+test("plan extra_fields and extra_schedules become settings the director edits without publishing the plan", async () => {
+  const id = fixture.seed.facilities["orlik-krasnicka"];
+  const director = await loginHttp(fixture.seed.users.lo9);
+  const result = SettingsResponseSchema.parse(await responseBody(await settings(request(`panel/facilities/${id}/settings`, "GET", undefined, { cookie: director }), params({ id }))));
+  const limit = result.items.find((item) => item.key === "pole_dzienny_limit")!;
+  expect(limit).toMatchObject({ type: "number", owner: "school", editable: true, value: 2 });
+  const path = `panel/facilities/${id}/settings/pole_dzienny_limit`;
+  expect(await responseBody(await update(request(path, "PUT", { value: 3, expectedVersion: limit.version }, { cookie: director }), params({ id, key: "pole_dzienny_limit" })))).toMatchObject({ version: limit.version + 1 });
+
+  const pool = fixture.seed.facilities["basen-rury"];
+  const pools = SettingsResponseSchema.parse(await responseBody(await settings(request(`panel/facilities/${pool}/settings`, "GET", undefined, { cookie: director }), params({ id: pool }))));
+  expect(pools.items.find((item) => item.key === "grafik_ratownicy")).toMatchObject({ type: "date_blocks", label: "Dyżury ratowników", value: [] });
+});
+
 test("week view serializes occurrences and contains no customer details", async () => {
   const held = await reserveHttp();
   const id = fixture.seed.facilities["orlik-husarska"];

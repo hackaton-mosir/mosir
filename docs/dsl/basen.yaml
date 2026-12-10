@@ -1,0 +1,92 @@
+# Basen szkolny.
+# Mieszkańcy kupują miejsce na torze, kluby cały tor. Bez ratownika basen jest zamknięty.
+
+spaces:
+  basen:
+    slot: 60m
+    parts: 6                       # tory
+    open_during: [ratownicy]       # tylko gdy jest ratownik
+    devices: [kolowrot, szafki]
+    sell:
+      residents:
+        places: 8                  # 8 osób na torze
+        ask:
+          age: { type: number, label: Wiek }
+          with_guardian: { type: toggle, label: Z opiekunem }
+      clubs:
+        only_parts: [1, 2]
+        recurring: true
+        payment: invoice
+
+devices:
+  kolowrot: { type: turnstile, driver: gunnebo, accepts: qr }
+  szafki:   { type: locker,    driver: metra }
+
+payment: payu
+
+extra_schedules:
+  ratownicy: { label: Dyżury ratowników }
+
+webhooks:
+  karta_miejska:                   # kod QR do kołowrotu z miejskiego systemu biletowego
+    curl: |
+      curl -X POST https://bilety.lublin.eu/api/v2/passes
+        -H "X-Api-Key: {{ secrets.karta_miejska_key }}"
+        -d '{"email": "{{ customer.email }}", "valid_from": "{{ booking.start }}", "valid_to": "{{ booking.end }}"}'
+    response:
+      qr: text
+    timeout: 5s
+
+actions:
+  zla_woda:
+    label: Zły wynik badania wody
+    who: admin
+    ask:
+      until: { type: date, label: Do kiedy zamknąć basen }
+    do:
+      - bookings.where(space = basen, date = today..input.until).cancel: { refund: 100%, reason: Wyniki badania wody nie pozwalają otworzyć basenu. }
+      - basen.block: { from: now, until: input.until, reason: Badanie wody }
+      - dispatcher.alert: { text: "Basen zamknięty do {{ input.until | date }} po badaniu wody." }
+
+  ewakuacja:
+    label: Otwórz wszystko (ewakuacja)
+    who: staff
+    do:
+      - kolowrot.hold_open
+      - dispatcher.alert: { text: "Ewakuacja basenu uruchomiona z panelu." }
+
+rules:
+  - name: Bilet z karty miejskiej
+    when: booking.confirmed
+    do:
+      - karta_miejska.send
+      - set: { ticket.code: karta_miejska.qr }
+
+  - name: Dzieci do 13 lat tylko z opiekunem
+    when: booking.requested
+    if: booking.answers.age < 13 and not booking.answers.with_guardian
+    do:
+      - booking.reject: { reason: Dzieci poniżej 13 lat wchodzą tylko z opiekunem. }
+
+  - name: Ratownik zszedł z dyżuru, a basen jest zajęty
+    when: ratownicy.ended
+    if: basen.is_booked
+    do:
+      - dispatcher.alert: { text: "Na basenie są ludzie, a dyżur ratownika się skończył." }
+
+messages:
+  ticket:
+    subject: "Basen {{ booking.start | date }}, {{ booking.start | time }}"
+    body: |
+      Cześć {{ customer.name }}!
+
+      Pokaż ten kod przy kołowrocie:
+      {{ @qr(ticket.code) }}
+      {{ @wallet }}
+
+      Szafkę dostaniesz przy wejściu. Gdy zgubisz opaskę:
+      {{ @button("Otwórz moją szafkę", szafki.open) }}
+
+      {% if booking.answers.age < 13 %}Pamiętaj o opiekunie.{% endif %}
+      {{ @calendar }}
+      {{ @button("Odwołaj", booking.cancel) }}

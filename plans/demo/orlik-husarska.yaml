@@ -1,22 +1,16 @@
-extends: orlik-samoobslugowy
-facility:
-  slug: orlik-husarska
-  urlSlug: orlik-husarska
-  name: Orlik przy ul. Husarskiej
-  type: orlik
-  school: sp-31
-  address: ul. Husarska 7, Lublin
-  description: Oświetlone boisko ze sztuczną trawą przy SP 31. Dostęp przez bramę, potem zaplecze sanitarne.
-  amenities: [Szatnia, Oświetlenie, Sztuczna trawa, Parking]
-  disciplines: [piłka nożna]
-  photoHue: 142
-settings:
-  dlugosc_pinu:
-    default: 4
-  przerwy_serwisowe:
-    default:
-      - id: 10000000-0000-4000-8000-000000000001
-        from: "2026-12-19T00:00"
-        to: "2026-12-20T00:00"
-        note_internal: Ekipa serwisowa wymienia siatki bramek.
-        note_public: Wymiana siatek
+# Orlik samoobsługowy. Nazwa, adres, godziny, ceny i blokady są w CMS-ie (cms.yaml w demo).
+# Wejście kodem PIN z biletu: najpierw brama, potem zaplecze sanitarne.
+
+spaces:
+  boisko:
+    label: Całe boisko
+    slot: 60m
+    devices: [brama, zaplecze]
+    sell:
+      residents: {}
+
+devices:
+  brama:    { type: lock, driver: ttlock, accepts: pin }
+  zaplecze: { type: lock, driver: ttlock, accepts: pin }
+
+payment: przelewy24

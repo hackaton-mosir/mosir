@@ -72,3 +72,62 @@ export const MonthlyReportResponseSchema = z.object({
   utilisationChangePp: z.number().nullable(), bookedHoursChangePct: z.number().nullable(),
 });
 export type MonthlyReport = z.infer<typeof MonthlyReportResponseSchema>;
+
+// Plan obiektu (DSL): edytor w panelu. Błędy i ostrzeżenia niosą linię i kolumnę w YAML-u planu.
+export const PlanErrorSchema = z.object({
+  code: z.string(), line: z.number().int().positive(), column: z.number().int().positive(),
+  message: z.string(),
+});
+const WeekRuleSchema = z.object({ days: z.array(z.number().int()), from: z.string(), to: z.string() });
+export const PlanSummarySchema = z.object({
+  name: z.string(), type: z.enum(["orlik", "sala", "basen"]), slug: z.string(), template: z.string().nullable(),
+  resources: z.array(z.object({ name: z.string(), capacityLabel: z.string() })),
+  booking: z.object({
+    types: z.array(z.enum(["single", "recurring"])), slotMinutes: z.number(), granularityMinutes: z.number(),
+    maxSlots: z.number(), leadMinutes: z.number(), horizonDays: z.number(), holdMinutes: z.number(),
+    holdSettingKey: z.string().optional(), cancelUntilHours: z.number(), maxActiveHoldsPerEmail: z.number(),
+    recurring: z.object({ horizonDays: z.number(), minOccurrences: z.number() }),
+  }),
+  schoolWeekly: z.array(WeekRuleSchema), schoolSettingKeys: z.array(z.string()),
+  operatorHoursSettingKey: z.string(), pricingSettingKey: z.string(),
+  settings: z.array(z.object({ key: z.string(), label: z.string(), type: z.string(), owner: z.enum(["school", "operator"]) })),
+  devices: z.array(z.object({ name: z.string(), driver: z.string(), kind: z.string(), battery: z.number().optional() })),
+  paths: z.array(z.object({ name: z.string(), points: z.array(z.object({ name: z.string(), device: z.string() })), label: z.array(z.string()) })),
+  activePath: z.string(), valid: z.object({ beforeMinutes: z.number(), afterMinutes: z.number() }),
+  rules: z.array(z.object({ name: z.string(), when: z.string() })),
+  actions: z.array(z.object({ name: z.string(), label: z.string(), who: z.enum(["customer", "admin", "staff"]) })),
+  webhooks: z.array(z.object({ name: z.string(), dir: z.enum(["in", "out"]) })),
+  extraSchedules: z.array(z.object({ name: z.string(), label: z.string() })),
+  messages: z.array(z.string()),
+});
+export const PlanVersionItemSchema = z.object({
+  number: z.number().int().positive(), status: z.enum(["draft", "published", "archived"]),
+  publishedAt: UtcInstantSchema.nullable(), createdBy: z.string().nullable(), yaml: z.string(),
+});
+export const PlanDictionarySchema = z.array(z.object({
+  name: z.string(), description: z.string(), required: z.boolean(),
+  fields: z.array(z.object({ name: z.string(), type: z.string(), required: z.boolean() })),
+}));
+export const PlanResponseSchema = z.object({
+  ...ServerTimeShape, facilityId: IdSchema, canPublish: z.boolean(),
+  current: PlanVersionItemSchema, versions: z.array(PlanVersionItemSchema),
+  template: z.object({ name: z.string(), yaml: z.string() }).nullable(),
+  summary: PlanSummarySchema, dictionary: PlanDictionarySchema,
+});
+export const PlanCheckRequestSchema = z.object({ yaml: z.string().max(100_000) }).strict();
+export const PlanCheckResponseSchema = z.object({
+  ...ServerTimeShape, ok: z.boolean(), errors: z.array(PlanErrorSchema), warnings: z.array(PlanErrorSchema),
+  summary: PlanSummarySchema.nullable(), changedSections: z.array(z.string()),
+});
+export const PlanPublishRequestSchema = z.object({
+  yaml: z.string().max(100_000), expectedVersion: z.number().int().positive(),
+}).strict();
+export const PlanPublishResponseSchema = z.object({
+  ...ServerTimeShape, number: z.number().int().positive(), changedSections: z.array(z.string()),
+});
+export type PlanError = z.infer<typeof PlanErrorSchema>;
+export type PlanSummary = z.infer<typeof PlanSummarySchema>;
+export type PlanVersionItem = z.infer<typeof PlanVersionItemSchema>;
+export type PlanDictionary = z.infer<typeof PlanDictionarySchema>;
+export type PlanResponse = z.infer<typeof PlanResponseSchema>;
+export type PlanCheckResponse = z.infer<typeof PlanCheckResponseSchema>;

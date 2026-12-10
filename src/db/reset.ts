@@ -1,5 +1,5 @@
 import { access } from "node:fs/promises";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { resolve } from "node:path";
 import { db, closeDb } from "@/src/core/db";
 import { getEnv } from "@/src/core/env";
@@ -15,7 +15,7 @@ export async function resetDb(): Promise<void> {
   const seedPath = fileURLToPath(new URL("./seed/index.ts", import.meta.url));
   const exists = await access(seedPath).then(() => true, () => false);
   if (exists) {
-    const seed = await import(seedPath) as { runSeed: () => Promise<void> };
+    const seed = await import(pathToFileURL(seedPath).href) as { runSeed: () => Promise<void> };
     await seed.runSeed();
   }
 }

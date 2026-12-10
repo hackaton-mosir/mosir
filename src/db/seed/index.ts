@@ -59,8 +59,8 @@ export async function runSeed(database: Db = db): Promise<void> {
   // Install codes before taking the side entrance offline; existing codes remain in its memory.
   await runDueJobs(await now(database), { db: database });
   const devices = await simDevices(database);
-  const sideEntrance = devices.find((d) => d.facilitySlug === "sala-husarska" && d.name === "side_entrance_lock");
-  const gate = devices.find((d) => d.facilitySlug === "orlik-krasnicka" && d.name === "gate_lock");
+  const sideEntrance = devices.find((d) => d.facilitySlug === "sala-husarska" && d.name === "wejscie_boczne");
+  const gate = devices.find((d) => d.facilitySlug === "orlik-krasnicka" && d.name === "brama");
   if (!sideEntrance || !gate) throw new Error("Missing demo incident devices");
   await withCtx({ db: database, now: demoNow }, async (ctx) => {
     await simSetConnectivity(ctx, sideEntrance.id, false);

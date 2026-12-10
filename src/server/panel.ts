@@ -41,6 +41,7 @@ const descriptions: Record<string, [FeedEvent["severity"], string]> = {
   "occurrence.rebooked": ["success", "Termin rezerwacji zmieniony."],
   "occurrence.completed": ["info", "Termin rezerwacji zakończony."],
   "settings.changed": ["info", "Ustawienia obiektu zmienione."],
+  "plan.published": ["info", "Opublikowano nową wersję planu obiektu."],
   "calendar.conflict_detected": ["warning", "Blokada koliduje z rezerwacją."],
   "credentials.accepted": ["success", "Kod dostępu zaakceptowany."],
   "credentials.rejected": ["warning", "Próba wejścia odrzucona."],
