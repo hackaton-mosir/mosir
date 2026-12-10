@@ -1,6 +1,5 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { resolve } from "node:path";
-import { fileURLToPath } from "node:url";
 import { loadPlan } from "./loader";
 import type { FacilityModel, PlanError } from "./types";
 
@@ -11,8 +10,8 @@ export class DemoPlanError extends Error {
   }
 }
 
-/** Node-only seed boundary. Templates and plans are read from this repository, independent of cwd. */
-export function loadDemoPlans(plansDirectory = fileURLToPath(new URL("../../../plans/", import.meta.url))): Record<string, FacilityModel> {
+/** Node-only seed boundary. PLANS_DIR overrides the repository-root default. */
+export function loadDemoPlans(plansDirectory = process.env.PLANS_DIR ?? resolve(process.cwd(), "plans")): Record<string, FacilityModel> {
   const templatesDirectory = resolve(plansDirectory, "templates");
   const demoDirectory = resolve(plansDirectory, "demo");
   const templates: Record<string, string> = {};
