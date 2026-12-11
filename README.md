@@ -426,7 +426,7 @@ Portal jest projektowany najpierw na telefon (dolny pasek, bilet z PIN-em). Od 1
 - Sprzedaż wejść na basen („wkrótce”), karnety, faktury i podział płatności między graczy.
 - Procentowe zwroty zależne od czasu. Dostępny jest pełny zwrot za anulowany lub kolidujący termin; w serii może to stanowić część sumy całej płatności.
 - Anulowanie nieopłaconych lub zakończonych rezerwacji przez personel. Panel anuluje opłacone aktywne lub kolidujące terminy z wymaganym powodem i pełnym zwrotem, także po terminie anulowania dostępnym klientowi. API `POST /api/v1/panel/reservations/:id/cancel` przyjmuje `{ reason, occurrenceIds? }`; brak listy oznacza wszystkie pozostałe aktywne lub kolidujące terminy.
-- CEL, Monaco, broker i mikroserwisy. Edytor planu w panelu pracuje na tekście YAML (widoki opisane wyżej), bez osobnego modelu danych dla bloków i przepływów.
+- CEL, Monaco, broker i mikroserwisy. Edytor planu w panelu pracuje na tekście YAML (widoki opisane wyżej), bez osobnego modelu danych dla przepływów.
 - TOTP 2FA operatorów i współdzielony limit wszystkich tras HTTP (reset hasła oraz odzyskiwanie linków mają limity w Postgresie).
 
 ## Bezpieczeństwo
