@@ -21,6 +21,9 @@ const mutationBodies: Record<string, unknown> = {
   "PUT panel/facilities/[id]/settings/[key]": { value: [], expectedVersion: 0 },
   "POST panel/facilities/[id]/plan/validate": { yaml: "" },
   "POST panel/facilities/[id]/plan/publish": { yaml: "", expectedVersion: 1 },
+  "POST panel/facilities/[id]/plan/blocks": { yaml: "" },
+  "POST panel/facilities/[id]/plan/blocks/apply": { yaml: "", workspace: { blocks: { languageVersion: 0, blocks: [] } } },
+  "POST panel/facilities/[id]/plan/flow": { yaml: "" },
   "POST dispatch/facilities/[slug]/service-codes": { accessPointId: "00000000-0000-4000-8000-000000000001", reason: "Test" },
   "POST panel/reservations/[id]/cancel": { reason: "Test" },
 };
