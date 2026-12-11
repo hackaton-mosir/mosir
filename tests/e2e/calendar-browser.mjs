@@ -1,5 +1,5 @@
 // Staff calendar: resets the local demo, the SP 31 director marks a school range and saves it,
-// the week view shows hours, the operator only gets maintenance. Resets the demo again at the end.
+// the week view shows hours, the operator sees a read-only calendar. Resets the demo again at the end.
 // BASE_URL=http://localhost:3000 node tests/e2e/calendar-browser.mjs
 import assert from "node:assert/strict";
 import { chromium } from "playwright";
@@ -54,13 +54,29 @@ try {
   await page.getByRole("button", { name: "Rok szkolny" }).click();
   await page.getByRole("heading", { name: "Zaznaczenie" }).waitFor();
 
-  // The operator edits maintenance only.
+  // School manages maintenance; the operator only reads.
+  assert.equal(await page.getByRole("radio", { name: "Przerwa techniczna" }).count(), 1);
+  await page.goto(`${base}/panel/obiekty/sala-husarska/plan`);
+  await page.getByLabel("Plan obiektu w YAML").waitFor();
+  assert.equal(await page.getByLabel("Plan obiektu w YAML").isEditable(), true);
+  assert.equal(await page.getByRole("button", { name: "Opublikuj", exact: true }).count(), 1);
   await login(OPERATOR);
   await page.goto(calendar);
-  await page.getByRole("heading", { name: "Zaznaczenie" }).waitFor();
+  await page.getByText("Ustawienia ustala szkoła. Podgląd kalendarza tylko do odczytu.").waitFor();
   assert.equal(await page.getByRole("radio", { name: "Dzień wolny od lekcji" }).count(), 0);
-  assert.equal(await page.getByRole("radio", { name: "Przerwa techniczna" }).count(), 1);
+  assert.equal(await page.getByRole("radio", { name: "Przerwa techniczna" }).count(), 0);
+  assert.equal(await page.getByRole("button", { name: "Zapisz", exact: true }).count(), 0);
+  await page.goto(`${base}/panel/obiekty/sala-husarska/ustawienia`);
+  await page.getByText("Ustawienia ustala szkoła. Podgląd tylko do odczytu.").first().waitFor();
+  assert.equal(await page.getByRole("button", { name: "Zapisz zmiany" }).count(), 0);
+  assert.equal(await page.locator("fieldset:not(:disabled)").count(), 0);
+  await page.goto(`${base}/panel/obiekty/sala-husarska/plan`);
+  await page.getByLabel("Plan obiektu w YAML").waitFor();
+  assert.equal(await page.getByLabel("Plan obiektu w YAML").isEditable(), false);
+  assert.equal(await page.getByRole("button", { name: "Sprawdź", exact: true }).isDisabled(), true);
+  assert.equal(await page.getByRole("button", { name: "Opublikuj", exact: true }).count(), 0);
   assert.deepEqual(errors, []);
+  process.stdout.write("Calendar and settings ownership OK: school edits, operator reads\n");
 } finally {
   await page.request.post(`${base}/api/v1/dev/reset`).catch(() => undefined);
   await browser.close();

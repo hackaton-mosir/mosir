@@ -32,13 +32,13 @@ export async function hold(ctx: Ctx, raw: CreateReservationRequest, options: { i
   const [existing] = await ctx.tx.select().from(reservation).where(eq(reservation.idempotencyKey, idempotencyKey));
   if (existing) return response(ctx, existing);
   let record = await getFacilityBySlug(ctx.tx, input.facilitySlug);
-  if (!record) throw new DomainError("not_found");
+  if (!record || record.disabledAt) throw new DomainError("not_found");
   const resource = await firstResource(ctx.tx, record.id, record.model.resources[0]?.name);
   const email = input.email.trim().toLowerCase();
   const emailHash = hash(email);
   await lockKeys(ctx, [`email:${emailHash}`, `resource:${resource.id}`]);
   record = await getFacilityBySlug(ctx.tx, input.facilitySlug);
-  if (!record) throw new DomainError("not_found");
+  if (!record || record.disabledAt) throw new DomainError("not_found");
   const values = await getSettingValues(ctx.tx, record.id);
   await expireDue(ctx, resource.id);
   const [active] = await ctx.tx.select({ total: count() }).from(reservation)

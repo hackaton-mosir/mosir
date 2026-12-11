@@ -18,6 +18,8 @@ Pełna dokumentacja: `docs/dsl/` w repo (`jezyk.md`, `jak-pisac.md`, `jak-dziala
 5. **Nie wymyślaj.** Sekcje, rodzaje urządzeń, sterowniki, metody, zdarzenia, filtry i wstawki są w słowniku. Walidator odrzuca resztę i podpowiada poprawną nazwę.
 6. **Zmiana wejścia przy aktywnych kodach jest odrzucana** (`paths_in_use`): urządzenia przestrzeni i ich kolejność. Uprzedź o tym, zanim to zaproponujesz.
 
+Wszystkie ustawienia i dodatkowe grafiki edytuje `school_admin` własnej szkoły. `owner` w dodatkowych deklaracjach pozostaje dla zgodności ze starszymi planami (np. grafik ratowników `owner: operator`); nie daje operatorowi prawa zapisu. Wbudowane godziny dostępności (`godziny_dostepnosci`) i przerwy serwisowe należą do szkoły.
+
 ## Sekcje
 
 ```yaml
@@ -69,7 +71,7 @@ Każda nazwa w planie jest unikalna i odwołujesz się do niej wprost: `brama`, 
    - w panelu: edytor „Plan obiektu (DSL)” sprawdza na bieżąco;
    - przez API: `POST /api/v1/panel/facilities/{id}/plan/validate` z `{ "yaml": "..." }`.
 4. **Napraw błędy i przeczytaj ostrzeżenia** (np. masowe odwołanie bez wiadomości).
-5. **Opisz zmianę po ludzku:** co zobaczy klient i administrator. Publikuje operator MOSiR przyciskiem „Opublikuj”.
+5. **Opisz zmianę po ludzku:** co zobaczy klient i administrator. Publikuje dyrektor = administrator obiektu (`school_admin`) swojej szkoły przyciskiem „Opublikuj”. Operator MOSiR ma podgląd tylko do odczytu.
 
 ## Przykład: orlik z limitem i bramą z linku
 

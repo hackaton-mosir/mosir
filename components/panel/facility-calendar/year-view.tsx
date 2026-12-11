@@ -34,6 +34,7 @@ import { dayLabel, monthLabel, plural, rangeLabel, WEEKDAYS_SHORT } from "./labe
 type Choice = "school" | "free" | "maintenance" | "reset";
 const CHOICES: Record<Role, { key: Choice; label: string }[]> = {
   school: [
+    { key: "maintenance", label: "Przerwa techniczna" },
     { key: "school", label: "Zajęte przez szkołę" },
     { key: "free", label: "Dzień wolny od lekcji" },
     { key: "reset", label: "Przywróć stały plan" },
@@ -111,8 +112,7 @@ export function YearView({
   );
 
   const rows = listExceptions(draft, today);
-  const ownsRow = (row: (typeof rows)[number]) =>
-    role === "school" ? row.type === "dayOff" || row.kind === "school" : role === "operator" && row.type === "block" && row.kind === "maintenance";
+  const canEditExceptions = role === "school";
 
   return (
     <div className="grid gap-4 xl:grid-cols-[1fr_360px]">
@@ -198,7 +198,7 @@ export function YearView({
                       <span className="text-muted-foreground"> · {row.block.note_public}</span>
                     )}
                   </span>
-                  {ownsRow(row) && (
+                  {canEditExceptions && (
                     <Button
                       variant="ghost"
                       size="icon-lg"

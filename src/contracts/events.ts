@@ -6,6 +6,19 @@ type CodeEvent = { deviceId: string; assignmentId: string; from: string; to: str
 type DeviceEvent = { deviceId: string };
 type AlertEvent = { alertId: string; type: string; deviceId: string | null };
 export interface EventMap {
+  "staff.invited": { staffUserId: string };
+  "staff.invite_resent": { staffUserId: string };
+  "staff.assignment_changed": { staffUserId: string };
+  "staff.disabled": { staffUserId: string };
+  "staff.enabled": { staffUserId: string };
+  "staff.password_set": { staffUserId: string };
+  "staff.password_reset_requested": { staffUserId: string };
+  "school.created": { schoolId: string };
+  "facility.onboarded": { facilityId: string };
+  "facility.disabled": { facilityId: string };
+  "facility.enabled": { facilityId: string };
+  "staff.login_locked": { staffUserId: string };
+  "staff.logged_in": { staffUserId: string };
   "incident.checked_in": { reservationId: string; occurrenceId: string };
   "incident.damage_reported": { reportId: string; reservationId: string; occurrenceId: string };
   "settings.changed": { key: string; version: number; owner: "school" | "operator" };

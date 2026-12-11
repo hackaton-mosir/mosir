@@ -23,7 +23,7 @@ const schoolDistricts: Record<string, string> = { "sp-31": "Czechów", "lo-9": "
 
 export async function publicFacility(ctx: Ctx, slug: string): Promise<FacilityRecord> {
   const record = await getFacilityBySlug(ctx.tx, slug);
-  if (!record) throw new DomainError("not_found");
+  if (!record || record.disabledAt) throw new DomainError("not_found");
   return record;
 }
 
@@ -49,7 +49,7 @@ async function facilityCard(ctx: Ctx, record: FacilityRecord, date?: string): Pr
 }
 
 export async function facilitiesView(ctx: Ctx, query: FacilitiesQuery) {
-  const records = (await listFacilities(ctx.tx)).filter((record) => !query.type || record.model.type === query.type);
+  const records = (await listFacilities(ctx.tx)).filter((record) => !record.disabledAt && (!query.type || record.model.type === query.type));
   const items: FacilityCard[] = [];
   // A transaction owns one pg connection; execute its queries sequentially.
   for (const record of records) items.push(await facilityCard(ctx, record, query.date));

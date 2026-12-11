@@ -18,10 +18,15 @@ export const school = pgTable("school", {
 export const staffUser = pgTable("staff_user", {
   id: uuid("id").primaryKey(), email: text("email").notNull().unique(), name: text("name").notNull(),
   role: text("role", { enum: ["operator", "school_admin"] }).notNull(), schoolId: uuid("school_id").references(() => school.id), createdAt: createdAt(),
-}, (t) => [check("staff_role_check", sql`${t.role} IN ('operator','school_admin')`)]);
+  passwordHash: text("password_hash"), sessionVersion: integer("session_version").notNull().default(1),
+  disabledAt: instant("disabled_at"), failedLogins: integer("failed_logins").notNull().default(0),
+  lockedUntil: instant("locked_until"), lastLoginAt: instant("last_login_at"),
+}, (t) => [check("staff_role_check", sql`${t.role} IN ('operator','school_admin')`),
+  check("staff_operator_school_check", sql`${t.role} <> 'operator' OR ${t.schoolId} IS NULL`)]);
 export const facility = pgTable("facility", {
   id: uuid("id").primaryKey(), schoolId: uuid("school_id").notNull().references(() => school.id), slug: text("slug").notNull().unique(), name: text("name").notNull(),
   type: text("type", { enum: ["orlik", "sala", "basen"] }).notNull(), address: text("address").notNull(), lat: doublePrecision("lat"), lng: doublePrecision("lng"),
+  disabledAt: instant("disabled_at"),
   timezone: text("timezone").notNull().default("Europe/Warsaw"), description: text("description").notNull().default(""), photoPath: text("photo_path"),
   amenities: text("amenities").array().notNull().default(sql`'{}'::text[]`), currentPlanVersionId: uuid("current_plan_version_id"), createdAt: createdAt(),
 }, (t) => [check("facility_type_check", sql`${t.type} IN ('orlik','sala','basen')`)]);

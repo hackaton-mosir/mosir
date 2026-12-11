@@ -1,0 +1,45 @@
+import { readFileSync } from "node:fs";
+import { and, eq, sql } from "drizzle-orm";
+import { expect, test } from "vitest";
+import { planVersion, settingValue } from "@/src/db/schema";
+import { withCtx } from "@/src/core/ctx";
+import { getSettings } from "@/src/modules/settings";
+import { setupTestDb } from "./helpers/db";
+import { demoNow, seedDemoStructure } from "./helpers/demo";
+
+const db = setupTestDb();
+const migration = readFileSync("src/db/migrations/0009_school_owned_settings.sql", "utf8").split("--> statement-breakpoint");
+
+test("data migration preserves availability history and upgrades persisted compiled plans", async () => {
+  const seed = await seedDemoStructure(db);
+  const facilityId = seed.facilities["orlik-husarska"];
+  const [published] = await db.select().from(planVersion).where(eq(planVersion.facilityId, facilityId));
+  const old = structuredClone(published.compiled);
+  const settings = old.settings as Record<string, Record<string, unknown>>;
+  settings.godziny_operatora = { ...settings.godziny_dostepnosci, key: "godziny_operatora", owner: "operator" };
+  delete settings.godziny_dostepnosci;
+  for (const key of ["cennik", "przerwy_serwisowe", "czas_na_platnosc", "dlugosc_pinu"]) settings[key].owner = "operator";
+  (old.calendar as Record<string, unknown>).operatorHoursSettingKey = "godziny_operatora";
+  const schedules = (old.dsl as { schedules: Record<string, Record<string, unknown>> }).schedules;
+  schedules.opening_hours.owner = schedules.maintenance.owner = "operator";
+  schedules.opening_hours.settingKey = "godziny_operatora";
+  schedules.maintenance.label = "Przerwy operatora";
+  await db.update(planVersion).set({ compiled: old }).where(eq(planVersion.id, published.id));
+  await db.update(settingValue).set({ key: "godziny_operatora" }).where(eq(settingValue.key, "godziny_dostepnosci"));
+  const [original] = await db.select().from(settingValue).where(and(eq(settingValue.key, "godziny_operatora"), eq(settingValue.facilityId, facilityId))).limit(1);
+  await db.insert(settingValue).values({ ...original, id: crypto.randomUUID(), version: 2, value: [{ days: [6], from: "10:00", to: "18:00" }] });
+  const before = await db.select().from(settingValue);
+  for (const statement of migration) await db.execute(sql.raw(statement));
+  const after = await db.select().from(settingValue);
+  expect(after.sort((a, b) => a.id.localeCompare(b.id))).toEqual(before.map(row => ({ ...row, key: row.key === "godziny_operatora" ? "godziny_dostepnosci" : row.key })).sort((a, b) => a.id.localeCompare(b.id)));
+  const [updated] = await db.select().from(planVersion).where(eq(planVersion.id, published.id));
+  expect(updated.compiled.calendar).toMatchObject({ operatorHoursSettingKey: "godziny_dostepnosci" });
+  expect(updated.compiled.settings).not.toHaveProperty("godziny_operatora");
+  expect(updated.compiled.settings).toMatchObject({ godziny_dostepnosci: { key: "godziny_dostepnosci", owner: "school" }, cennik: { owner: "school" }, przerwy_serwisowe: { owner: "school" }, czas_na_platnosc: { owner: "school" }, dlugosc_pinu: { owner: "school" } });
+  expect(updated.compiled.dsl).toMatchObject({ schedules: { opening_hours: { owner: "school", settingKey: "godziny_dostepnosci" }, maintenance: { owner: "school" } } });
+  expect(updated.yaml).toBe(published.yaml);
+  const items = await withCtx({ db, now: demoNow }, ctx => getSettings(ctx, facilityId, { role: "school_admin", schoolId: seed.schools["sp-31"] }));
+  expect(items.find(item => item.key === "godziny_dostepnosci")).toMatchObject({ editable: true, version: 2, value: [{ days: [6], from: "10:00", to: "18:00" }] });
+  for (const statement of migration) await db.execute(sql.raw(statement));
+  expect((await db.select().from(planVersion).where(eq(planVersion.id, published.id)))[0]).toEqual(updated);
+});

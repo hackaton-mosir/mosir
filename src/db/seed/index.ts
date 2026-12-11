@@ -11,7 +11,7 @@ import { reservation, school } from "@/src/db/schema";
 import { hold } from "@/src/modules/booking";
 import { ensureSimDevices, simDevices, simSetBattery, simSetConnectivity } from "@/src/modules/access";
 import { createMockProvider, createPaymentSession, gatewayPay, processWebhook } from "@/src/modules/payments";
-import { demoId, demoNow, seedDemoStructure } from "./structure";
+import { demoId, demoNow, seedDemoStructure, ensureDemoStaffPasswords } from "./structure";
 import { seedNovemberHistory } from "./history";
 
 // Times are Warsaw local times; ISO instants below are UTC (one hour earlier).
@@ -35,6 +35,7 @@ export async function runSeed(database: Db = db): Promise<void> {
       const [history] = await database.select({ total: count() }).from(reservation)
         .where(inArray(reservation.idempotencyKey, [`s9-history:${demoId(5000)}`]));
       if (!history.total) await seedNovemberHistory(database);
+      await ensureDemoStaffPasswords(database);
       return; // docker compose up on an existing demo volume
     }
     throw new Error("Demo database is partially populated; run npm run db:reset (DEV_MODULES=1).");

@@ -37,7 +37,7 @@ DSL to program obiektu, a panel to jego dane. Ten sam podział znacie z motywów
 
 ```yaml
 settings:
-  godziny_operatora:   { type: weekly_schedule, label: "Kiedy można rezerwować" }
+  godziny_dostepnosci:   { type: weekly_schedule, label: "Kiedy można rezerwować" }
   blokady_szkoly:      { type: date_blocks, label: "Zajęcia szkolne i wydarzenia" }
   cennik:              { type: price_table, label: "Cennik" }
   czas_na_platnosc:    { type: duration, label: "Czas na płatność", default: 15m, min: 5m, max: 30m }
@@ -53,12 +53,12 @@ Treści (opis, regulamin, ogłoszenia) wystawiamy przez API jako headless CMS do
 
 ## Tenanci, role i kto co edytuje
 
-MOSiR prowadzi platformę i zakłada na niej konta. Szkoły ogłaszają na niej swoje obiekty. Plan i panel obiektu należą do szkoły, a prowadzi je **administrator obiektu**, czyli osoba wskazana przez szkołę, której konto zakłada superadmin MOSiR. Hierarchia tenantów: **MOSiR (platforma) → Szkoła → Obiekt**.
+Operator MOSiR (`operator`) dopuszcza szkoły i obiekty do platformy i zakłada konta administratorów. Dyrektor szkoły i administrator obiektu to jedna rola: `school_admin`. Szkoły ogłaszają na niej swoje obiekty. Plan i panel obiektu należą do szkoły, a prowadzi je **administrator obiektu**, czyli osoba wskazana przez szkołę, której konto zakłada superadmin MOSiR. Hierarchia tenantów: **MOSiR (platforma) → Szkoła → Obiekt**.
 
 | Rola | Plan (DSL) | Ustawienia w panelu | Operacje |
 | --- | --- | --- | --- |
-| Superadmin MOSiR | Szablony planów, podgląd wszystkich planów | Podgląd wszystkich | Szkoły i konta administratorów obiektów, aktualności portalu, retencja danych. Od etapu dyspozytora: zdalne otwarcie, kody serwisowe, alerty |
-| Administrator obiektu (wskazany przez szkołę) | Pisze i publikuje plany obiektów swojej szkoły | Wszystkie ustawienia swoich obiektów | Rezerwacje, zwroty i zdarzenia swoich obiektów, ogłoszenia, komunikaty |
+| Superadmin / operator MOSiR | Podgląd wszystkich planów, bez edycji i publikacji | Podgląd wszystkich | Szkoły i konta administratorów obiektów, aktualności portalu, retencja danych. Od etapu dyspozytora: zdalne otwarcie, kody serwisowe, alerty |
+| Dyrektor = administrator obiektu (`school_admin`) | Pisze i publikuje plany obiektów swojej szkoły | Wszystkie ustawienia swoich obiektów | Rezerwacje, zwroty i zdarzenia swoich obiektów, ogłoszenia, komunikaty |
 | Rezerwujący (bez konta) | Brak | Brak | Rezerwacje, płatności, kod dostępu, zarządzanie z linku |
 
 Rezerwujący nie ma konta. Przy każdej rezerwacji podaje tylko e-mail, żeby trzymać jak najmniej danych. Konto `user` (historia rezerwacji, dane klubu do faktur) może dojść później jako osobny moduł. Gmina nie ma roli w MVP. Raport pilotażu (S9) przygotowuje superadmin, kiedy dojdzie moduł raportów.
@@ -113,7 +113,7 @@ paths:
 
 calendar:
   school:   [settings.blokady_szkoly, { days: mon-fri, from: "08:00", to: "15:00" }]
-  operator: settings.godziny_operatora
+  operator: settings.godziny_dostepnosci
 
 booking:
   types: [single]                           # Orlik sprzedaje tylko rezerwacje jednorazowe

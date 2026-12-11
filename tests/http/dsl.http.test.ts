@@ -24,10 +24,10 @@ const SLUG = "orlik-husarska";
 const published = readFileSync(resolve(process.cwd(), `plans/demo/${SLUG}.yaml`), "utf8");
 
 async function staff() {
-  return { id: fixture.seed.facilities[SLUG], director: await loginHttp(fixture.seed.users.sp31), operator: await loginHttp(fixture.seed.users.operator) };
+  return { id: fixture.seed.facilities[SLUG], director: await loginHttp(fixture.seed.users.sp31) };
 }
-async function publishYaml(id: string, operator: string, yaml: string, expectedVersion: number) {
-  return responseBody(await publish(request(`panel/facilities/${id}/plan/publish`, "POST", { yaml, expectedVersion }, { cookie: operator }), params({ id })));
+async function publishYaml(id: string, director: string, yaml: string, expectedVersion: number) {
+  return responseBody(await publish(request(`panel/facilities/${id}/plan/publish`, "POST", { yaml, expectedVersion }, { cookie: director }), params({ id })));
 }
 async function settingsOf(id: string, cookie: string) {
   const body = SettingsResponseSchema.parse(await responseBody(await settings(request(`panel/facilities/${id}/settings`, "GET", undefined, { cookie }), params({ id }))));
@@ -44,9 +44,9 @@ async function slotStates(date: string) {
 }
 
 test("a schedule the plan closes during blocks bookings as soon as the director fills it in", async () => {
-  const { id, director, operator } = await staff();
+  const { id, director } = await staff();
   const yaml = published.replace("    slot: 60m\n", "    slot: 60m\n    closed_during: [liga]\n") + "\nextra_schedules:\n  liga: { label: Mecze ligi szkolnej }\n";
-  expect(await publishYaml(id, operator, yaml, 1)).toMatchObject({ number: 2, changedSections: ["spaces", "extra_schedules"] });
+  expect(await publishYaml(id, director, yaml, 1)).toMatchObject({ number: 2, changedSections: ["spaces", "extra_schedules"] });
 
   expect(await slotStates("2026-12-16")).toMatchObject({ "17:00": "free", "18:00": "free", "19:00": "free", "20:00": "free" });
 
@@ -59,16 +59,16 @@ test("a schedule the plan closes during blocks bookings as soon as the director 
 });
 
 test("republishing keeps what the director entered and adds settings and devices the new plan declares", async () => {
-  const { id, director, operator } = await staff();
+  const { id, director } = await staff();
   const withLimit = `${published.trimEnd()}\nextra_fields:\n  limit: { type: number, default: 2, label: Rezerwacje dziennie }\n`;
-  await publishYaml(id, operator, withLimit, 1);
+  await publishYaml(id, director, withLimit, 1);
   const limit = (await settingsOf(id, director)).pole_limit;
   expect(limit).toMatchObject({ value: 2, version: 1 });
   await putSetting(id, director, "pole_limit", 5, limit.version);
 
   const withTurnstile = `${withLimit.replace("devices: [brama, zaplecze]", "devices: [kolowrot, brama, zaplecze]")
     .replace("devices:\n", "devices:\n  kolowrot: { type: turnstile, driver: gunnebo, accepts: qr }\n")}  oplata: { type: money, default: 10zł, label: Opłata za światło }\n`;
-  expect(await publishYaml(id, operator, withTurnstile, 2)).toMatchObject({ number: 3, changedSections: ["spaces", "devices", "extra_fields"] });
+  expect(await publishYaml(id, director, withTurnstile, 2)).toMatchObject({ number: 3, changedSections: ["spaces", "devices", "extra_fields"] });
 
   const after = await settingsOf(id, director);
   expect(after.pole_limit).toMatchObject({ value: 5, version: 2 });

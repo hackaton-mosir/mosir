@@ -8,6 +8,7 @@ const envSchema = z.object({
   DATABASE_POOL_MAX: z.string().regex(/^\d+$/).refine((value) => Number(value) >= 1 && Number(value) <= 50, "Expected 1-50").default("10"),
   DEV_MODULES: z.enum(["0", "1"]).default("0"),
   SESSION_SECRET: secret,
+  SESSION_SECRET_PREVIOUS: secret.optional(),
   PIN_SECRET_V1: secret,
   PIN_LOOKUP_SECRET: secret,
   TOKEN_PEPPER: secret,

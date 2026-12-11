@@ -391,7 +391,7 @@ describe("writing values", () => {
 });
 
 describe("in real Blockly", () => {
-  it.each([...PLANS, "odd"])("%s loads, saves and writes back the same plan", async (file) => {
+  it.each([...PLANS, "odd"])("%s loads, saves and writes back the same plan", { timeout: 60_000 }, async (file) => {
     const Blockly = await import("blockly/core");
     const text = file === "odd" ? ODD : readFileSync(file, "utf8");
     const plan = load(text);

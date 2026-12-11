@@ -1,9 +1,9 @@
 import { dateBlocksSchema } from "./registry";
-import type { DateBlock, DateBlockInput, SettingOwner } from "./types";
+import type { DateBlock, DateBlockInput } from "./types";
 
-/** Operators own commercial settings; school administrators own only their school's settings. */
-export function canEdit(role: "operator" | "school_admin", owner: SettingOwner): boolean {
-  return role === "operator" ? owner === "operator" : owner === "school";
+/** Only school administrators edit settings, including legacy operator-owned DSL extras. */
+export function canEdit(role: "operator" | "school_admin"): boolean {
+  return role === "school_admin";
 }
 
 /** Preserve known ids on edit; replace client-invented ids with server-generated ones. */

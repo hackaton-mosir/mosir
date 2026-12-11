@@ -17,7 +17,8 @@ Szkolne baseny, sale i Orliki stoją puste po 15:00. Szkoła zostaje właścicie
 |------|--------------------|
 | Mieszkaniec / grupa | przegląda wolne sloty, rezerwuje, płaci (mock), dostaje kod, robi check-in |
 | Klub sportowy (trener) | rezerwacja cykliczna na semestr, kod cykliczny, zmiana pojedynczego terminu |
-| Dyrektor szkoły | zarządza warstwą szkolną kalendarza (lekcje, remont, dzień otwarty); widzi kto wchodził |
+| Dyrektor szkoły = administrator obiektu (`school_admin`) | zarządza obiektami swojej szkoły: pisze i publikuje plan, ustala ceny, godziny dostępności, przerwy serwisowe, czas na płatność, długość PIN-u i blokady szkolne; widzi kto wchodził |
+| Operator MOSiR (`operator`) | dopuszcza szkoły i obiekty do platformy, tworzy konta administratorów; ustawienia i plany wszystkich obiektów tylko odczytu |
 | Dyspozytor MOSiR | jeden panel na 5 obiektów: kalendarze, zamki, baterie, alerty, domofon, światło, zdalne otwarcie |
 | Serwis MOSiR | dostaje zadania z alertów (bateria < 20%, naruszenie, offline) |
 | Gmina | raport miesięczny pilotażu (godziny, wykorzystanie, przychód, incydenty) |
@@ -59,7 +60,7 @@ Kanoniczne statusy rezerwacji: `PENDING_PAYMENT → CONFIRMED → CHECKED_IN →
 5. **5 błędnych prób** na urządzeniu → alert dla dyspozytora + zdarzenie w logu (+ czasowa blokada klawiatury).
 6. **Bateria < 20%** → alert w dashboardzie + zadanie dla serwisu.
 7. **Światło** włączane na czas rezerwacji, gaszone 5 min po końcu (S8: koniec 21:00 → off 21:05).
-8. **RODO:** minimum danych osobowych, OAuth (Google/Apple), żadnych danych kart, logi z okresem retencji.
+8. **RODO:** minimum danych osobowych; mieszkańcy i kluby bez kont — e-mail przy rezerwacji i link zarządzania `/r/<token>`. „Moje rezerwacje” wysyła linki mailem. Żadnych danych kart, logi z okresem retencji.
 9. Strefa czasowa: `Europe/Warsaw`; w bazie UTC.
 
 ## Scenariusze jury (S1 + S2 = minimum)

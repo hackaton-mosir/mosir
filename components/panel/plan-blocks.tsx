@@ -32,10 +32,12 @@ type Gap = { line: number; column: number; message: string };
  * Rules and actions of the plan as Scratch-like blocks. The server turns the plan into blocks and back,
  * so the text stays the one source of truth: every edit here rewrites the `rules` and `actions` sections.
  */
-export function PlanBlocks({ facilityId, yaml, visible, onApplied, onOpenText }: {
+export function PlanBlocks({ facilityId, yaml, visible, readOnly = false, onApplied, onOpenText }: {
   facilityId: string;
   yaml: string;
   visible: boolean;
+  /** Shows the blocks without the toolbox; nothing is written back. */
+  readOnly?: boolean;
   onApplied: (result: PlanBlocksApplyResponse) => void;
   onOpenText: (line: number, column: number) => void;
 }) {
@@ -105,9 +107,9 @@ export function PlanBlocks({ facilityId, yaml, visible, onApplied, onOpenText }:
         setGap(null);
         for (const def of plan.defs) delete B.Blocks[def.type];
         B.common.defineBlocksWithJsonArray(plan.defs);
-        const ws = workspace.current ?? inject(B, host.current!, plan.toolbox, () => saveSoonRef.current());
+        const ws = workspace.current ?? inject(B, host.current!, readOnly ? null : plan.toolbox, () => saveSoonRef.current());
         workspace.current = ws;
-        ws.updateToolbox(plan.toolbox as never);
+        if (!readOnly) ws.updateToolbox(plan.toolbox as never);
         B.Events.disable();
         try { B.serialization.workspaces.load(plan.workspace, ws, { recordUndo: false }); } finally { B.Events.enable(); }
         ws.clearUndo();
@@ -119,7 +121,7 @@ export function PlanBlocks({ facilityId, yaml, visible, onApplied, onOpenText }:
       }
     })();
     return () => { cancelled = true; };
-  }, [visible, yaml, facilityId]);
+  }, [visible, yaml, facilityId, readOnly]);
 
   // Blockly measures its container; a hidden tab has none, so resize when it shows again.
   useEffect(() => {
@@ -144,7 +146,7 @@ export function PlanBlocks({ facilityId, yaml, visible, onApplied, onOpenText }:
     <div className="space-y-2">
       {loadError !== undefined && <ErrorState error={loadError} retry={() => { synced.current = null; setLoadError(undefined); }} />}
       <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
-        <span>Przeciągaj bloki z lewej. Każda zmiana od razu trafia do planu (sekcje rules i actions).</span>
+        <span>{readOnly ? "Podgląd reguł i akcji jako bloki (tylko do odczytu)." : "Przeciągaj bloki z lewej. Każda zmiana od razu trafia do planu (sekcje rules i actions)."}</span>
         <span className="inline-flex items-center gap-1.5">
           {saving && <Loader2 className="size-3.5 animate-spin" aria-hidden />}
           {errors > 0 && <span className="rounded-full bg-red-100 px-2 py-0.5 font-semibold text-red-900">{errors} {errors === 1 ? "problem" : "problemy"} na blokach</span>}
@@ -155,14 +157,14 @@ export function PlanBlocks({ facilityId, yaml, visible, onApplied, onOpenText }:
   );
 }
 
-function inject(B: BlocklyModule, el: HTMLElement, toolbox: unknown, changed: () => void): WorkspaceSvg {
+function inject(B: BlocklyModule, el: HTMLElement, toolbox: unknown | null, changed: () => void): WorkspaceSvg {
   const theme = B.Theme.defineTheme("mosir", {
     name: "mosir", base: B.Themes.Classic, startHats: true,
     fontStyle: { family: "inherit", weight: "600", size: 11 },
     componentStyles: { workspaceBackgroundColour: "#fafafa", toolboxBackgroundColour: "#f4f4f5", flyoutBackgroundColour: "#e4e4e7", flyoutOpacity: 0.95 },
   });
   const ws = B.inject(el, {
-    toolbox: toolbox as never, theme, renderer: "zelos", trashcan: true, sounds: false,
+    ...(toolbox ? { toolbox: toolbox as never } : { readOnly: true }), theme, renderer: "zelos", trashcan: true, sounds: false,
     grid: { spacing: 24, length: 2, colour: "#e4e4e7", snap: true },
     zoom: { controls: true, wheel: false, startScale: 0.8, maxScale: 1.6, minScale: 0.4, scaleSpeed: 1.15 },
     move: { scrollbars: true, drag: true, wheel: true },
