@@ -60,7 +60,7 @@ async function HomeContent() {
           <Link href="/szukaj?time_from=17%3A00" className="flex size-11 shrink-0 items-center justify-center rounded-full bg-secondary hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring" aria-label="Zobacz wszystkie wolne terminy wieczorem"><ArrowUpRight className="size-5" aria-hidden /></Link>
         </div>
         {nearby.listings.length > 0 ? (
-          <ul className="mk-scroll-x flex gap-3 overflow-x-auto px-4 pb-1 sm:grid sm:grid-cols-2 sm:overflow-visible lg:grid-cols-3 lg:gap-5 lg:px-0">
+          <ul className="mk-scroll-x flex gap-4 overflow-x-auto scroll-px-4 px-4 pb-1 sm:grid sm:grid-cols-2 sm:gap-3 sm:overflow-visible lg:grid-cols-3 lg:gap-5 lg:px-0">
             {nearby.listings.slice(0, 6).map((listing) => <li key={listing.slug} className="w-[300px] max-w-[calc(100vw-32px)] min-w-0 shrink-0 sm:w-auto"><ListingCard listing={listing} className="h-full" /></li>)}
           </ul>
         ) : <p className="px-4 text-muted-foreground">Brak wolnych terminów wieczorem. <Link className="inline-flex min-h-11 items-center font-semibold text-foreground underline" href="/szukaj">Sprawdź inne godziny</Link></p>}
