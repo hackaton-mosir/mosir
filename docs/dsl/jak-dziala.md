@@ -114,6 +114,14 @@ Interpreter reguł wywołuje `runDslMailStep(ctx, krok, { model, facilityId, res
 
 Każdy mail do klienta ma stopkę z linkiem zarządzania `/r/<token>` (po nim anonimizacja usuwa kopie ze skrzynki dev). Wstawki: `@code`, `@barcode`, `@qr`, `@link`, `@button`, `@divider`, `@dates`, `@map`, `@calendar` mają wersję tekstową i HTML. Dopóki nie ma tabeli `action_link`, `@link` i `@button` prowadzą do strony zarządzania rezerwacją. `@photo` i `@wallet` na razie nic nie wstawiają.
 
+## 4a. Silnik reguł (`src/server/plan-rules.ts`)
+
+Zdarzenia systemu (`reservation.confirmed`, `reservation.cancelled`, `occurrence.ended`, `lock.opened`, `credentials.rejected`, `intercom.called`) i timery planują trwałe zadanie `plan.rules`. Reguły nie działają w transakcji, która wyemitowała zdarzenie: wolny webhook ani błąd reguły nie cofną płatności. Błąd kroku oznacza błąd zadania, a kolejka je ponawia; kroki mają klucze idempotencji `<przebieg>:<reguła>:<krok>`.
+
+- `booking.confirmed|started|ended|cancelled`, `<czas> before|after booking` (timery przy potwierdzeniu, sprawdzane przy odpaleniu), `every <dzień> HH:MM` (planowane przy publikacji planu, każde uruchomienie planuje następne), zdarzenia urządzeń `opened|failed|rang`.
+- Kroki: poczta (`customer|admin|dispatcher.notify`, `ticket.resend`), `dispatcher.alert` (mail do operatorów), `<urządzenie>.open|pass` (zdalne otwarcie), `booking.cancel`, `bookings.where(…).cancel`, `<webhook>.send` (pola odpowiedzi dostępne dalej jako `webhook.pole`, przy błędzie `on_error` z `error` albo mail do dyspozytora), `<akcja>.run`, `if`, `choose`, `wait: <czas>` na najwyższym poziomie `do`.
+- Jeszcze nie: decyzje `booking.requested|pricing` (nie są podpięte pod rezerwację), `set`, `space.block`, metody świateł i zamykania, `wait: { until }`, webhooki przychodzące, przyciski akcji admina w panelu. Takie kroki są pomijane z wpisem w logu.
+
 ## 5. Webhooki
 
 **Przychodzące.**
@@ -122,8 +130,10 @@ Każdy mail do klienta ma stopkę z linkiem zarządzania `/r/<token>` (po nim an
 - Idempotencja: nagłówek `X-Event-Id`; powtórzenia są ignorowane.
 - Treść jest walidowana zadeklarowanymi polami. Odpowiedź to `202`, a reguły wykonują się w kolejce.
 
-**Wychodzące.**
-- Szablon `request` albo `curl` jest renderowany w chwili `send`, a `secrets.*` wstawiane dopiero wtedy (nigdy nie trafiają do logów).
+**Wychodzące** (`src/modules/webhooks`, sekrety w `src/modules/secrets`).
+- Szablon `request` albo `curl` jest renderowany w chwili `send` (`renderWebhookRequest`), a `secrets.*` wstawiane dopiero wtedy. Wartości są odszyfrowywane tylko na czas wysyłki (`resolveSecrets`); w odpowiedziach panelu i komunikatach błędów są maskowane (`maskSecrets`), do dziennika trafia tylko nazwa sekretu.
+- Sekrety leżą w tabeli `facility_secret`: AES-256-GCM, klucz z `SECRETS_KEY` (albo wyprowadzony z `TOKEN_PEPPER`), dane uwierzytelniające szyfru to id obiektu i nazwa. Zmiana klucza nie psuje wysyłki po cichu: sekret zaszyfrowany starym kluczem jest traktowany jak brakujący, a panel prosi o ponowne wpisanie.
+- Przed połączeniem adres jest sprawdzany (`assertPublicDestination`): każdy adres IP, na który wskazuje host, musi być publiczny. Przekierowania nie są śledzone (`redirect: manual`), bo mogłyby prowadzić do sieci wewnętrznej.
 - Z `curl` obsługiwane są `-X`, `-H`, `-d` / `--data` i adres. Inne opcje walidator odrzuca.
 - Odpowiedź JSON jest czytana po nazwach pól z `response` (albo po `path:` dla zagnieżdżonych: `numer: { type: text, path: data.id }`).
 - Wymuszony `timeout`, ponowienia z kluczem idempotencji w nagłówku `Idempotency-Key`.
@@ -134,7 +144,8 @@ Każdy mail do klienta ma stopkę z linkiem zarządzania `/r/<token>` (po nim an
 | --- | --- |
 | urządzenie offline przy `open` z linku | komunikat z kodem zapasowym i alert do dyspozytora |
 | urządzenie offline przy wgrywaniu kodów | ponawianie w tle (jak dziś `reconcileDevice`) i alert, gdy do startu zostało mniej niż 30 minut |
-| webhook nie odpowiada | ponowienia, potem `on_error` albo alert; reguła się zatrzymuje |
+| webhook nie odpowiada | ponowienia (sieć, 429, 5xx; ten sam `Idempotency-Key`), potem `on_error` albo alert; reguła się zatrzymuje |
+| brakuje sekretu albo zmienił się klucz szyfrowania | żądanie nie jest wysyłane; błąd `missing_secret` z nazwą sekretu |
 | reguła decyzyjna za wolna | decyzja domyślna i alert |
 | plan z błędem | nie da się go opublikować; działa poprzednia wersja |
 | zmiana grafiku w CMS-ie koliduje z rezerwacjami | wbudowane zachowanie: szkoła wygrywa, rezerwacje odwołane ze zwrotem |

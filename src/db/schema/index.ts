@@ -11,3 +11,4 @@ export * from "./notify";
 export * from "./incidents";
 export * from "./recovery";
 export * from "./auth";
+export * from "./secrets";

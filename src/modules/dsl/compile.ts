@@ -18,7 +18,12 @@ const CMS_SECTIONS: Record<string, string> = {
   settings: "Ustawienia (ceny, godziny, blokady) są w CMS-ie. Własne pola deklaruj w extra_fields.",
 };
 
-export function compileDsl(text: string): CompileResult {
+export type CompileOptions = {
+  /** Secret names set in the CMS for the facility; with it, every `secrets.x` without a value is a warning. */
+  secrets?: readonly string[];
+};
+
+export function compileDsl(text: string, options: CompileOptions = {}): CompileResult {
   const errors: DslError[] = [];
   const warnings: DslError[] = [];
   const src = new Source(text);
@@ -40,12 +45,15 @@ export function compileDsl(text: string): CompileResult {
 
   const u: Unit = {
     src, root, errors, error, warn, kinds: new Map(), devices: {}, deviceOwner: new Map(), webhooks: {}, actionsIn: {}, messageNames: new Set(),
+    ...(options.secrets ? { knownSecrets: new Set(options.secrets) } : {}),
     unknownKeys: (obj, allowed, path) => {
       for (const key of Object.keys(obj)) if (!allowed.includes(key)) error([...path, key], `Nieznana opcja „${key}”. Dostępne: ${allowed.join(", ")}.`, 0, true);
     },
   };
-  const { spaces, schedules, fields, payment, messagesIn, pendingOnError, askSpec } = compileSections(u);
-  const { ctxFor, bookingRoots, checkExpr, checkText, parseSteps } = createChecks(u);
+  const { spaces, schedules, fields, payment, messagesIn, pendingOnError, pendingTemplates, askSpec } = compileSections(u);
+  const { ctxFor, bookingRoots, checkExpr, checkText, checkWebhooks, parseSteps } = createChecks(u);
+  // Before any step: `send` checks what the request reads against the place it is called from.
+  checkWebhooks(pendingTemplates);
   const { kinds, devices, webhooks, unknownKeys, actionsIn } = u;
 
   // ------------------------------------------------------------ actions

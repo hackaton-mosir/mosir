@@ -5,8 +5,14 @@ import {
 } from "./catalog";
 import type { AskSpec, DeviceSpec, FieldSpec, ScheduleSpec, SellSpec, SpaceSpec, WebhookSpec } from "./model";
 
-type OutWebhook = Extract<WebhookSpec, { dir: "out" }>;
 import { NAME, RESERVED, isObj, parseCurl, parseDuration, type NameKind, type Path, type Unit } from "./source";
+
+type OutWebhook = Extract<WebhookSpec, { dir: "out" }>;
+/** A piece of request text: `base` is where it starts inside the YAML value at `path`. */
+export type WebhookText = { text: string; path: Path; base: number; part: "url" | "header" | "body" };
+export type PendingWebhook = { name: string; spec: OutWebhook; texts: WebhookText[]; http: boolean; urlPath: Path };
+/** HTTP token characters (RFC 9110). */
+const HEADER_NAME = /^[A-Za-z0-9!#$%&'*+.^_`|~-]+$/;
 
 const FIELD_HINT: Record<FieldSpec["type"], string> = {
   number: "default: liczba, np. 2.", money: "default: kwota, np. 20zł albo 12.50zł.",
@@ -176,6 +182,7 @@ export function compileSections(u: Unit) {
 
   // ------------------------------------------------------------ webhooks
   const pendingOnError: { name: string; spec: OutWebhook; raw: unknown }[] = [];
+  const pendingTemplates: PendingWebhook[] = [];
   for (const [name, raw] of Object.entries(webhooksIn)) {
     const path = ["webhooks", name];
     if (!isObj(raw)) { error(path, "Webhook: receive: {…} albo request/curl + response."); continue; }
@@ -193,21 +200,44 @@ export function compileSections(u: Unit) {
     }
     unknownKeys(raw, ["request", "curl", "headers", "body", "response", "timeout", "retry", "on_error"], path);
     let method = "POST"; let url = ""; let headers: Record<string, string> = {}; let body: unknown;
+    /** Every piece of request text with `{{ }}` and where it stands, checked once all names are known. */
+    const texts: WebhookText[] = [];
     if (typeof raw.curl === "string") {
       if (raw.request !== undefined) error([...path, "request"], "Użyj albo request, albo curl.");
       const parsed = parseCurl(raw.curl);
       if ("error" in parsed) error([...path, "curl"], parsed.error);
-      else ({ method, url, headers, body } = parsed);
+      else {
+        ({ method, url, headers, body } = parsed);
+        // Positions inside the curl text: the token as written, or its start when shell escapes changed it.
+        const at = (text: string) => Math.max(0, (raw.curl as string).indexOf(text));
+        const curlPath = [...path, "curl"];
+        texts.push({ text: url, path: curlPath, base: at(url), part: "url" });
+        for (const value of Object.values(headers)) texts.push({ text: value, path: curlPath, base: at(value), part: "header" });
+        if (typeof body === "string") texts.push({ text: body, path: curlPath, base: at(body), part: "body" });
+      }
     } else if (typeof raw.request === "string") {
-      const m = /^(GET|POST|PUT|PATCH|DELETE)\s+(https?:\/\/\S+)$/.exec(raw.request.trim());
+      // Spaces are allowed only inside {{ }}, so `POST https://api.pl/{{ booking.id }}` is one address.
+      const m = /^(GET|POST|PUT|PATCH|DELETE)\s+(https?:\/\/(?:\{\{[^}]*\}\}|\S)+)$/.exec(raw.request.trim());
       if (!m) error([...path, "request"], "request: METODA adres, np. POST https://api.example.pl/zlecenia.");
-      else { method = m[1]; url = m[2]; }
+      else { method = m[1]; url = m[2]; texts.push({ text: url, path: [...path, "request"], base: raw.request.indexOf(url), part: "url" }); }
       if (raw.headers !== undefined) {
         if (!isObj(raw.headers)) error([...path, "headers"], "headers: mapa nagłówek → wartość.");
-        else headers = Object.fromEntries(Object.entries(raw.headers).map(([k, v]) => [k, String(v)]));
+        else headers = Object.fromEntries(Object.entries(raw.headers).map(([k, v]) => {
+          texts.push({ text: String(v), path: [...path, "headers", k], base: 0, part: "header" });
+          return [k, String(v)];
+        }));
       }
       body = raw.body;
+      const walk = (value: unknown, at: Path): void => {
+        if (typeof value === "string") texts.push({ text: value, path: at, base: 0, part: "body" });
+        else if (Array.isArray(value)) value.forEach((item, i) => walk(item, [...at, i]));
+        else if (isObj(value)) for (const [k, item] of Object.entries(value)) walk(item, [...at, k]);
+      };
+      walk(body, [...path, "body"]);
     } else { error(path, "Webhook wychodzący potrzebuje request albo curl.", 0, true); continue; }
+    for (const header of Object.keys(headers)) {
+      if (!HEADER_NAME.test(header)) error(typeof raw.curl === "string" ? [...path, "curl"] : [...path, "headers", header], `Nagłówek „${header}”: litery, cyfry i -, np. X-Api-Key.`, 0, typeof raw.curl !== "string");
+    }
     const response: Record<string, { type: string; path?: string }> = {};
     if (raw.response !== undefined) {
       if (!isObj(raw.response)) error([...path, "response"], "response: mapa pole → typ.");
@@ -221,12 +251,13 @@ export function compileSections(u: Unit) {
     if (timeoutMs === null || timeoutMs > 30_000) error([...path, "timeout"], "timeout: np. 5s (najwyżej 30s).");
     const retry = raw.retry === undefined ? 2 : Number(raw.retry);
     if (!Number.isInteger(retry) || retry < 0 || retry > 5) error([...path, "retry"], "retry: liczba od 0 do 5.");
-    const spec: OutWebhook = { dir: "out", method, url, headers, body, response, timeoutMs: timeoutMs ?? 10_000, retry, onError: [] };
+    const spec: OutWebhook = { dir: "out", method, url, headers, body, response, timeoutMs: timeoutMs ?? 10_000, retry, onError: [], secrets: [], uses: [] };
     webhooks[name] = spec;
+    pendingTemplates.push({ name, spec, texts, http: url.startsWith("http://"), urlPath: typeof raw.curl === "string" ? [...path, "curl"] : [...path, "request"] });
     if (raw.on_error !== undefined) pendingOnError.push({ name, spec, raw: raw.on_error });
   }
 
-  return { spaces, schedules, fields, payment, messagesIn, pendingOnError, askSpec };
+  return { spaces, schedules, fields, payment, messagesIn, pendingOnError, pendingTemplates, askSpec };
 
   function sellOptions(o: Record<string, unknown>, path: Path, base: Partial<SellSpec>): Partial<SellSpec> {
     const out: Partial<SellSpec> = { ...base };

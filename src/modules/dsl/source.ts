@@ -47,10 +47,14 @@ export class Source {
       if (!exact || !offset || !isScalar(node)) return { line: start.line, column: start.col };
       const scalar = node as Scalar;
       if (scalar.type === "BLOCK_LITERAL" || scalar.type === "BLOCK_FOLDED") {
-        const before = String(scalar.value).slice(0, offset);
-        const line = start.line + 1 + (before.match(/\n/g)?.length ?? 0);
+        const value = String(scalar.value);
+        const before = value.slice(0, offset);
+        const index = before.match(/\n/g)?.length ?? 0;
+        const line = start.line + 1 + index;
         const raw = this.lines[line - 1];
-        const indent = raw.length - raw.trimStart().length;
+        // The block's own indentation: lines indented deeper keep their extra spaces in the value.
+        const own = value.split("\n")[index];
+        const indent = raw.length - raw.trimStart().length - (own.length - own.trimStart().length);
         return { line, column: indent + 1 + before.length - (before.lastIndexOf("\n") + 1) };
       }
       const quoted = scalar.type === "QUOTE_DOUBLE" || scalar.type === "QUOTE_SINGLE" ? 1 : 0;
@@ -89,6 +93,8 @@ export type Unit = {
   webhooks: Record<string, WebhookSpec>;
   actionsIn: Record<string, unknown>;
   messageNames: Set<string>;
+  /** Secret names the CMS holds for this facility; absent when the plan is checked without a facility. */
+  knownSecrets?: ReadonlySet<string>;
 };
 
 export function isObj(v: unknown): v is Record<string, unknown> {
@@ -102,6 +108,7 @@ export function describe(trigger: string): string {
     case "action": return "akcja administratora nie ma rezerwacji; dane z formularza są w input";
     case "message": return "wiadomość";
     case "webhook.error": return "obsługa błędu webhooka";
+    case "webhook.request": return "treść webhooka";
     case "booking.requested": return "rezerwacja jeszcze nie ma biletu";
     default: return trigger;
   }

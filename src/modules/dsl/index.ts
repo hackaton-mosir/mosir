@@ -1,5 +1,6 @@
 /** Facility DSL: language core (parsing, validation, compilation). Pure; no database access. */
 export { compileDsl, parseCurl, parseDuration } from "./compile";
+export type { CompileOptions } from "./compile";
 export * from "./catalog";
 export type * from "./model";
 export { parseExpr, printExpr, evaluate, evalArgs, chainOf, chainsIn, truthy, valuesEqual, isHost, UNKNOWN, ExprError, EvalError } from "./expr";

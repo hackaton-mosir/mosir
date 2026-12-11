@@ -4,13 +4,13 @@ import { DomainError } from "@/src/core/errors";
 import { getFacilityById, getFacilityBySlug } from "@/src/modules/plans";
 
 export type StaffActor = { id: string; role: "operator" | "school_admin"; schoolId: string | null };
-export type Permission = "facility.onboard" | "staff.manage" | "facility.read" | "facility.settings.write"
+export type Permission = "facility.onboard" | "staff.manage" | "facility.read" | "facility.settings.write" | "facility.secrets.write"
   | "plan.validate" | "plan.publish" | "plan.read" | "reservation.read" | "reservation.cancel" | "report.read"
   | "dispatch.feed" | "dispatch.alerts" | "dispatch.unlock" | "dispatch.service_codes" | "incident.read";
 const permissions: Record<StaffActor["role"], readonly Permission[]> = {
   operator: ["facility.onboard", "staff.manage", "facility.read", "plan.read", "reservation.read", "report.read",
     "dispatch.feed", "dispatch.alerts", "dispatch.unlock", "dispatch.service_codes", "incident.read"],
-  school_admin: ["facility.read", "facility.settings.write", "plan.validate", "plan.publish", "plan.read",
+  school_admin: ["facility.read", "facility.settings.write", "facility.secrets.write", "plan.validate", "plan.publish", "plan.read",
     "reservation.read", "reservation.cancel", "report.read", "incident.read"],
 };
 export function can(actor: StaffActor, permission: Permission): boolean { return permissions[actor.role].includes(permission); }

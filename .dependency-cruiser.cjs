@@ -5,6 +5,8 @@ const moduleGraph = {
   calendar: [],
   settings: [],
   dsl: [],
+  secrets: [],
+  webhooks: ["dsl"],
   plans: ["settings", "dsl"],
   booking: ["pricing", "calendar", "settings", "plans"],
   payments: ["plans"],

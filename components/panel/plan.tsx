@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
-import { AlertTriangle, BookOpen, Bot, CheckCircle2, Download, FileCode2, History, Loader2, LockKeyhole, RotateCcw, Rocket, ScanSearch, Sparkles, Workflow } from "lucide-react";
+import { AlertTriangle, BookOpen, Bot, CheckCircle2, Download, FileCode2, History, KeyRound, Loader2, LockKeyhole, RotateCcw, Rocket, ScanSearch, Sparkles, Workflow } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -22,6 +22,7 @@ import { ErrorState, FacilityHeading, FacilityNav, LoadingState } from "./shared
 import { PlanEditor, type PlanEditorHandle } from "./plan-editor";
 import { PlanForms } from "./plan-forms";
 import { PlanFlow } from "./plan-flow";
+import { PlanIntegrations } from "./plan-integrations";
 import { cn } from "@/lib/utils";
 
 import { Dictionary, SECTION_LABELS, Summary } from "./plan-summary";
@@ -80,6 +81,20 @@ function PlanWorkspace({ id, data, refresh }: { id: string; data: PlanResponse; 
       if (ticket === request.current) setChecking(false);
     }
   }
+  // The published plan is checked once on open too: warnings (e.g. a secret without a value) show without editing.
+  useEffect(() => {
+    if (!data.canPublish) return;
+    const timer = setTimeout(() => void runCheck(data.current.yaml), 0);
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once per loaded version (the workspace is keyed by it).
+  }, []);
+  // Unpublished edits live only in this tab; leaving asks first.
+  useEffect(() => {
+    if (!dirty) return;
+    const warn = (event: BeforeUnloadEvent) => { event.preventDefault(); };
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [dirty]);
   // Live check while typing; the button forces an immediate run.
   useEffect(() => {
     if (!data.canPublish || !dirty) return;
@@ -161,7 +176,7 @@ function PlanWorkspace({ id, data, refresh }: { id: string; data: PlanResponse; 
         {mode === "dane" && <PlanForms yaml={draft} onChange={setDraft} readOnly={!data.canPublish} />}
         {/* The text editor stays mounted, so jumping to an error line works from the other views. */}
         <div className={mode === "yaml" ? "" : "hidden"}>
-          <PlanEditor ref={editor} value={draft} onChange={setDraft} errors={errors} readOnly={!data.canPublish} label="Plan obiektu w YAML" />
+          <PlanEditor ref={editor} value={draft} onChange={setDraft} errors={errors} warnings={warnings} readOnly={!data.canPublish} label="Plan obiektu w YAML" />
         </div>
         {checkError !== undefined && <ErrorState error={checkError} retry={() => void runCheck(draft)} />}
         {errors.length > 0 && (
@@ -197,6 +212,7 @@ function PlanWorkspace({ id, data, refresh }: { id: string; data: PlanResponse; 
         <Tabs value={tab} onValueChange={setTab}>
           <TabsList className="w-full">
             <TabsTrigger value="podglad"><Sparkles className="size-4" aria-hidden /> Co mówi plan</TabsTrigger>
+            <TabsTrigger value="integracje"><KeyRound className="size-4" aria-hidden /> Integracje</TabsTrigger>
             <TabsTrigger value="historia"><History className="size-4" aria-hidden /> Historia</TabsTrigger>
             <TabsTrigger value="slownik"><BookOpen className="size-4" aria-hidden /> Słownik</TabsTrigger>
           </TabsList>
@@ -206,6 +222,10 @@ function PlanWorkspace({ id, data, refresh }: { id: string; data: PlanResponse; 
                 {status === "errors" ? "Popraw błędy, a pokażemy, jak obiekt będzie działał." : "Sprawdzamy plan…"}
               </p>
             )}
+          </TabsContent>
+          <TabsContent value="integracje" className="mt-4">
+            <PlanIntegrations facilityId={data.facilityId} yaml={draft} webhooks={(summary ?? data.summary).webhooks}
+              draftValid={!dirty || !!fresh?.ok} onSecretsChanged={() => { if (data.canPublish) void runCheck(draft); }} />
           </TabsContent>
           <TabsContent value="historia" className="mt-4">
             <ol className="space-y-2">
@@ -246,7 +266,7 @@ function PlanWorkspace({ id, data, refresh }: { id: string; data: PlanResponse; 
             {changed.length ? changed.map((section) => <span key={section} className="rounded-full bg-amber-200 px-2.5 py-1 text-xs font-semibold text-amber-950">{SECTION_LABELS[section] ?? section}</span>)
               : <span className="text-sm text-muted-foreground">Zmiany nie wpływają na działanie obiektu (np. komentarze).</span>}
           </div>
-          {changed.includes("access") && (
+          {changed.includes("devices") && (
             <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-900">
               Zmiana urządzeń lub ścieżek zostanie odrzucona, jeśli obiekt ma aktywne kody na przyszłe terminy.
             </p>

@@ -5,10 +5,13 @@ import {
 import { ExprError, chainOf, chainsIn, tryParseExpr, type Chain, type Node } from "./expr";
 import type { Step } from "./model";
 import { TemplateError, isTemplated, tryParseTemplate, walkTemplate } from "./template";
-import { capital, describe, isObj, parseDuration, type Ctx, type Path, type Unit } from "./source";
+import { NAME, capital, describe, isObj, parseDuration, type Ctx, type Path, type Unit } from "./source";
+import type { PendingWebhook } from "./sections";
 
 export function createChecks(u: Unit) {
-  const { src, errors, error, warn, unknownKeys, kinds, devices, deviceOwner, webhooks, actionsIn, messageNames } = u;
+  const { src, errors, error, warn, unknownKeys, kinds, devices, deviceOwner, webhooks, actionsIn, messageNames, knownSecrets } = u;
+  /** Each missing secret is reported once, at its first use. */
+  const missingReported = new Set<string>();
   // ------------------------------------------------------------ expression checks
   const always = new Set<string>([...kinds.keys(), "now", "today", "sunset", "facility", "bookings", "admin", "dispatcher"]);
   const bookingRoots = ["booking", "customer", "ticket"];
@@ -28,6 +31,16 @@ export function createChecks(u: Unit) {
       return;
     }
     const first = segments[0];
+    if (name === "secrets") {
+      if (!first) here(chain.at, "Podaj nazwę sekretu: secrets.nazwa.");
+      else if (first.args || segments.length > 1) here(first.at, "Sekret to jedna wartość: secrets.nazwa, bez metod i właściwości.");
+      else if (!NAME.test(first.name)) here(first.at, `Nazwa sekretu „${first.name}”: małe litery, cyfry i _.`);
+      else if (knownSecrets && !knownSecrets.has(first.name) && !missingReported.has(first.name)) {
+        missingReported.add(first.name);
+        warn(path, `Sekret „${first.name}” nie jest ustawiony w CMS-ie (Plan obiektu → Integracje). Bez niego webhook się nie wyśle.`, base + first.at, key);
+      }
+      return;
+    }
     if (name === "input" && first && !ctx.inputs.has(first.name)) here(first.at, `Akcja nie ma pola „${first.name}” w ask.`);
     if (!first) return;
     const prop = (allowed: readonly string[], what: string) => {
@@ -66,18 +79,52 @@ export function createChecks(u: Unit) {
   };
 
   /** Text with {{ }} and {% %}: every name, filter and embed must exist where the text is used. */
-  const checkText = (value: unknown, path: Path, ctx: Ctx, customerFacing: boolean): string | null => {
+  const checkText = (value: unknown, path: Path, ctx: Ctx, customerFacing: boolean, base = 0): string | null => {
     if (value === null || value === undefined) { error(path, "Brakuje tekstu."); return null; }
     const source = String(value);
     if (!isTemplated(source)) return source;
     const parts = tryParseTemplate(source);
-    if (parts instanceof TemplateError) { error(path, `Szablon: ${parts.message}.`, parts.at); return null; }
+    if (parts instanceof TemplateError) { error(path, `Szablon: ${parts.message}.`, base + parts.at); return null; }
     walkTemplate(parts, {
-      expr: (node) => { for (const chain of chainsIn(node)) checkChain(chain, ctx, path, 0, false); },
-      filter: (f) => { if (!FILTERS.includes(f.name)) error(path, `Nieznany filtr „${f.name}”. Dostępne: ${FILTERS.join(", ")}.`, f.at); },
-      embed: (embed) => checkEmbed(embed, path, ctx, customerFacing),
+      expr: (node) => { for (const chain of chainsIn(node)) checkChain(chain, ctx, path, base, false); },
+      filter: (f) => { if (!FILTERS.includes(f.name)) error(path, `Nieznany filtr „${f.name}”. Dostępne: ${FILTERS.join(", ")}.`, base + f.at); },
+      embed: (embed) => {
+        if (ctx.trigger === "webhook.request") error(path, `Wstawki (@${embed.name}) działają tylko w wiadomościach. W webhooku wstaw wartość, np. {{ ticket.code }}.`, base + embed.at);
+        else checkEmbed(embed, path, ctx, customerFacing);
+      },
     });
     return source;
+  };
+
+  /**
+   * Url, headers and body of outgoing webhooks: names must exist, `secrets.*` only here, and only over https.
+   * Records the secrets and booking names each request reads, so `send` can be checked where it is called.
+   */
+  const checkWebhooks = (pending: PendingWebhook[]) => {
+    const ctx = ctxFor("webhook.request", [...bookingRoots, "secrets"]);
+    for (const { spec, texts, http, urlPath } of pending) {
+      const secrets = new Set<string>(); const uses = new Set<string>();
+      let secretInUrl = false;
+      for (const { text, path, base, part } of texts) {
+        if (checkText(text, path, ctx, false, base) === null || !isTemplated(text)) continue;
+        const parts = tryParseTemplate(text) as Exclude<ReturnType<typeof tryParseTemplate>, TemplateError>;
+        const visit = (node: Node) => {
+          for (const chain of chainsIn(node)) {
+            if (chain.root === "secrets" && chain.segments.length === 1 && NAME.test(chain.segments[0].name)) {
+              secrets.add(chain.segments[0].name);
+              if (part === "url") secretInUrl = true;
+            }
+            if (bookingRoots.includes(chain.root)) uses.add(chain.root);
+          }
+        };
+        walkTemplate(parts, { expr: visit, filter: (f) => f.args.forEach(visit), embed: () => {} });
+      }
+      spec.secrets = [...secrets].sort();
+      spec.uses = bookingRoots.filter((root) => uses.has(root));
+      if (http && secrets.size) error(urlPath, "Webhook z sekretami musi iść przez https://, inaczej klucz poleci otwartym tekstem.");
+      else if (http) warn(urlPath, "Adres http:// wysyła dane bez szyfrowania. Użyj https://.");
+      if (secretInUrl) warn(urlPath, "Sekret w adresie trafia do logów serwerów po drodze. Jeśli dostawca pozwala, przenieś go do nagłówka.");
+    }
   };
 
   /** A reference a customer may trigger: `furtka.open`, `booking.extend(by = 30m)`, `wejscie`. */
@@ -227,6 +274,11 @@ export function createChecks(u: Unit) {
       if (!spec.customer && !(chain.root === "booking")) { error(at, `Akcja klienta nie może wywołać „${key}”.`, 0, keyed); return null; }
       if (isDevice && !deviceOwner.has(chain.root)) error(at, `Urządzenie „${chain.root}” nie należy do żadnej przestrzeni.`, 0, keyed);
     }
+    const hook = kinds.get(chain.root) === "webhook" ? webhooks[chain.root] : undefined;
+    if (hook?.dir === "out") {
+      const missing = hook.uses.filter((root) => !ctx.roots.has(root));
+      if (missing.length) error(at, `Webhook „${chain.root}” używa ${missing.map((root) => `${root}.*`).join(", ")}, a tu tego nie ma (${describe(ctx.trigger)}).`, 0, keyed);
+    }
     if (kinds.get(chain.root) === "action") {
       const act = actionsIn[chain.root];
       if (isObj(act) && act.who === "customer" && !ctx.roots.has("booking")) error(at, `Akcja „${chain.root}” działa w kontekście rezerwacji klienta; tu jej nie ma.`, 0, keyed);
@@ -255,5 +307,5 @@ export function createChecks(u: Unit) {
     return { k: "call", target: key.slice(0, last.at - 1), method: last.name, args, line };
   };
 
-  return { ctxFor, bookingRoots, checkExpr, checkText, parseSteps };
+  return { ctxFor, bookingRoots, checkExpr, checkText, checkWebhooks, parseSteps };
 }

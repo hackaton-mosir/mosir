@@ -61,6 +61,8 @@ Każda nazwa w planie jest unikalna i odwołujesz się do niej wprost: `brama`, 
 - Urządzenie należy do jednej przestrzeni. Urządzenie bez `accepts` otwiera się tylko metodą (link, przycisk, reguła).
 - Wartości z przecinkiem albo dwukropkiem w mapach flow (`{ reason: … }`) bierz w cudzysłów.
 - Nazwa reguły to zdanie opisujące skutek („Mieszkaniec ma limit rezerwacji dziennie”), nie „reguła 1”.
+- Klucze i tokeny API tylko jako `{{ secrets.nazwa }}` w `request`/`curl`, `headers` i `body` webhooka wychodzącego, nigdy wpisane w plan. Wartość wpisuje dyrektor w panelu (Plan obiektu → Integracje). Brak wartości to ostrzeżenie „Sekret „x” nie jest ustawiony w CMS-ie”, nie błąd. Sekrety tylko przez `https://`, najlepiej w nagłówku.
+- Webhook, którego treść czyta `booking.*`, `customer.*` albo `ticket.*`, można wysłać (`- nazwa.send`) tylko z reguły dotyczącej rezerwacji albo akcji `who: customer`. W webhooku nie ma wstawek `@…`.
 
 ## Jak pracujesz
 

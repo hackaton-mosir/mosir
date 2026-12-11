@@ -22,6 +22,9 @@ const mutationBodies: Record<string, unknown> = {
   "POST panel/facilities/[id]/plan/validate": { yaml: "" },
   "POST panel/facilities/[id]/plan/publish": { yaml: "", expectedVersion: 1 },
   "POST panel/facilities/[id]/plan/flow": { yaml: "" },
+  "PUT panel/facilities/[id]/secrets/[name]": { value: "x" },
+  "DELETE panel/facilities/[id]/secrets/[name]": undefined,
+  "POST panel/facilities/[id]/webhooks/[name]/test": { yaml: "" },
   "POST dispatch/facilities/[slug]/service-codes": { accessPointId: "00000000-0000-4000-8000-000000000001", reason: "Test" },
   "POST panel/reservations/[id]/cancel": { reason: "Test" },
 };
@@ -51,7 +54,7 @@ test.each(cases)("school SP 31 cannot access IX LO: $method $template", async ({
       entityId = reported.reportId;
     }
   }
-  const variables = { id: entityId, slug, key: "blokady_szkoly" };
+  const variables = { id: entityId, slug, key: "blokady_szkoly", name: "token" };
   const path = template.replace(/\[([^\]]+)\]/g, (_, key: keyof typeof variables) => variables[key]);
   const query = template.endsWith("/reservations") ? "?from=2026-12-15&to=2026-12-22" : "";
   const caseKey = `${method} ${template}`;

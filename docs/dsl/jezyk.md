@@ -154,6 +154,25 @@ webhooks:
 
 albo to samo jako `curl: |` z komendą wklejoną z dokumentacji dostawcy. Metoda: `- sprzatanie.send`. Potem pola odpowiedzi: `sprzatanie.numer`. Opcje: `timeout` (10s), `retry` (2), `on_error` (własne kroki; domyślnie alert do dyspozytora).
 
+W adresie, nagłówkach i treści działają te same nazwy co w wiadomościach (`facility`, `booking`, `customer`, `ticket`, pola z `extra_fields`) i filtry (`date`, `time`, `money`, `upper`, `lower`, `default`). Wstawek `@…` nie ma: webhook dostaje wartości, nie HTML. Czasy idą jako ISO 8601 (`2026-12-15T17:30:00.000Z`), `| date` daje `2026-12-15`, `| time` daje `17:30`, a `| money` daje złote z kropką (`125.50`). Treść podana jako mapa jest wysyłana jako JSON (`Content-Type: application/json`).
+
+Walidator sprawdza:
+- każdą nazwę w `{{ }}` adresu, nagłówków i treści, tak jak w wiadomościach;
+- że webhook używający `booking`, `customer` albo `ticket` jest wysyłany (`.send`) tylko tam, gdzie te nazwy istnieją (np. nie z `every day 06:30` ani z akcji administratora);
+- że sekrety idą tylko przez `https://`;
+- że każdy `secrets.nazwa` ma wartość w CMS-ie (brak to uwaga, nie błąd: plan można opublikować i dopiero potem wkleić klucz).
+
+#### Sekrety (`secrets.*`)
+
+Klucze, tokeny i hasła do API nie trafiają do planu. Dyrektor wpisuje je w panelu: **Plan obiektu → Integracje → Sekrety** (nazwa, np. `czystosc_token`, i wartość). W planie wstawia się je jako `{{ secrets.czystosc_token }}`, wyłącznie w `request`/`curl`, `headers` i `body` webhooka wychodzącego. W regułach, akcjach i wiadomościach `secrets` nie istnieje.
+
+- Nazwa: małe litery, cyfry i `_`, zaczyna się od litery.
+- Wartość jest szyfrowana (AES-256-GCM, związana z obiektem i nazwą). Panel pokazuje najwyżej 4 ostatnie znaki długiej wartości; odczytać jej nie można, można ją tylko podmienić albo usunąć.
+- Każda zmiana trafia do dziennika zdarzeń obiektu jako `secret.changed` z nazwą, nigdy z wartością.
+- Sekretu w adresie (`?key={{ secrets.x }}`) lepiej unikać: adresy trafiają do logów serwerów po drodze. Walidator o tym przypomina.
+
+Przycisk **Wyślij testowo** przy webhooku w tej samej zakładce wysyła jedno prawdziwe żądanie z planu w edytorze (także nieopublikowanego) z przykładową rezerwacją na jutro i prawdziwymi sekretami. Pokazuje wysłane żądanie (z sekretami zamienionymi na `[sekret]`), status i odczytane pola `response`. Adresy w sieci wewnętrznej (localhost, 10.x, 192.168.x, 169.254.x itp.) są blokowane, a przekierowania nie są śledzone.
+
 ### `actions`
 
 Nazwana sekwencja kroków, którą ktoś uruchamia ręcznie.

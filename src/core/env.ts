@@ -18,6 +18,8 @@ const envSchema = z.object({
   PIN_LOOKUP_SECRET: secret,
   TOKEN_PEPPER: secret,
   MOCK_GATEWAY_SECRET: secret,
+  /** Encrypts facility secrets (`secrets.*` in plans). Optional: without it the key is derived from TOKEN_PEPPER. */
+  SECRETS_KEY: secret.optional(),
   /** Resend web API key; without it mail stays in the dev inbox (/dev/poczta). Empty counts as missing. */
   RESEND_API_KEY: z.string().optional().transform((value) => value?.trim() || undefined),
   /** Sender; `onboarding@resend.dev` works without a verified domain (delivers only to the account owner). */

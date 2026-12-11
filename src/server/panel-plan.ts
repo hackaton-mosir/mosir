@@ -5,6 +5,7 @@ import { lockKeys } from "@/src/core/locks";
 import { planVersion } from "@/src/db/schema";
 import { recomputeBlocks } from "@/src/modules/calendar";
 import { checkPlanDraft, planDictionary, planVersions, publishPlan, summarizePlan } from "@/src/modules/plans";
+import { secretNames } from "@/src/modules/secrets";
 import { staffActor, staffFacility } from "./panel";
 import type { Session } from "./session";
 
@@ -24,7 +25,7 @@ export async function panelPlan(ctx: Ctx, id: string, session: Session | null) {
 /** "Sprawdź": pure validation, nothing is written. */
 export async function checkPanelPlan(ctx: Ctx, id: string, yaml: string, session: Session | null) {
   const record = await staffFacility(ctx, id, session, "plan.validate");
-  const check = checkPlanDraft(yaml, { current: record.model });
+  const check = checkPlanDraft(yaml, { current: record.model, secrets: await secretNames(ctx.tx, record.id) });
   return { ok: check.ok, errors: check.errors, warnings: check.warnings, changedSections: check.changedSections,
     summary: check.ok ? summarizePlan(check.model) : null };
 }
@@ -40,7 +41,8 @@ export async function publishPanelPlan(ctx: Ctx, id: string, input: { yaml: stri
   const [latest] = await ctx.tx.select({ number: planVersion.number }).from(planVersion)
     .where(eq(planVersion.facilityId, record.id)).orderBy(desc(planVersion.number)).limit(1);
   if (latest!.number !== input.expectedVersion) throw new DomainError("plan_version_conflict");
-  const check = checkPlanDraft(input.yaml, { current: record.model });
+  // A missing secret is a warning, not an error: the director may publish first and paste the key afterwards.
+  const check = checkPlanDraft(input.yaml, { current: record.model, secrets: await secretNames(ctx.tx, record.id) });
   if (!check.ok) throw new DomainError("plan_invalid", { errors: check.errors });
   const published = await publishPlan(ctx, { schoolId: record.schoolId, facilityId: record.id, model: check.model, yaml: input.yaml, createdBy: actor.id });
   await recomputeBlocks(ctx, record.id);

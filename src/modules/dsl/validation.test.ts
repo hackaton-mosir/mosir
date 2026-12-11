@@ -44,6 +44,8 @@ const swap = (from: string, to: string) => {
   return PLAN.replace(from, to);
 };
 const add = (extra: string) => PLAN + extra;
+/** The outgoing webhook's request line; cases append options right after it. */
+const REQ = "    request: POST https://serwis.example.pl/zgloszenia\n";
 /** One rule; `steps` are lines under `do:` without indentation. */
 const rule = (when: string, steps: string[], extra = "") =>
   add(`rules:\n  - name: Test\n    when: ${when}\n${extra}    do:\n${steps.map((s) => `      ${s}\n`).join("")}`);
@@ -203,6 +205,24 @@ describe.each<[string, Case[]]>([
     ["message with a bad name", add("messages:\n  Bilet: Cześć\n"), "Bilet:", /Nazwa wiadomości: małe litery/],
     ["messages as a list", add("messages: [ticket]\n"), "messages:", /messages: mapa nazwa → treść/],
   ]],
+  ["webhook requests and secrets", [
+    ["unknown name in a header", swap(REQ, `${REQ}    headers: { X-Obiekt: "{{ obiektt.name }}" }\n`), "X-Obiekt", /Nieznana nazwa „obiektt”/],
+    ["unknown booking property in the body", swap(REQ, `${REQ}    body: { od: "{{ booking.koniec }}" }\n`), "od:", /nie ma właściwości „koniec”/],
+    ["unknown name deep in a body list", swap(REQ, `${REQ}    body:\n      pozycje:\n        - { nazwa: "{{ kasa.x }}" }\n`), "nazwa:", /Nieznana nazwa „kasa”/],
+    ["unknown name in the address", swap("request: POST https://serwis.example.pl/zgloszenia", "request: POST https://serwis.example.pl/{{ obiekt.id }}"), "request: POST", /Nieznana nazwa „obiekt”/],
+    ["unknown filter in a curl body", swap(REQ, "    curl: |\n      curl https://serwis.example.pl -d '{\"a\": \"{{ facility.name | shout }}\"}'\n"), "curl https", /Nieznany filtr „shout”/],
+    ["form input in a webhook", swap(REQ, `${REQ}    body: { ile: "{{ input.ile }}" }\n`), "ile:", /„input” nie istnieje w tym miejscu \(treść webhooka\)/],
+    ["embed in a webhook", swap(REQ, `${REQ}    body: { kod: "{{ @qr(ticket.code) }}" }\n`), "kod:", /Wstawki \(@qr\) działają tylko w wiadomościach/],
+    ["template that does not close", swap(REQ, `${REQ}    headers: { Authorization: "Bearer {{ secrets.token" }\n`), "Authorization", /Szablon: Niezamknięte \{\{/],
+    ["secrets without a name", swap(REQ, `${REQ}    headers: { Authorization: "Bearer {{ secrets }}" }\n`), "Authorization", /Podaj nazwę sekretu/],
+    ["secret with a property", swap(REQ, `${REQ}    headers: { Authorization: "Bearer {{ secrets.token.value }}" }\n`), "Authorization", /Sekret to jedna wartość/],
+    ["secret with a capital letter", swap(REQ, `${REQ}    headers: { Authorization: "Bearer {{ secrets.Token }}" }\n`), "Authorization", /Nazwa sekretu „Token”: małe litery/],
+    ["secret sent over http", swap(REQ, `    request: POST http://serwis.example.pl/zgloszenia\n    headers: { Authorization: "Bearer {{ secrets.token }}" }\n`), "request: POST http:", /musi iść przez https/],
+    ["header name with a space", swap(REQ, `${REQ}    headers: { "X Api": a }\n`), "X Api", /Nagłówek „X Api”: litery, cyfry i -/],
+    ["header name with a space in curl", swap(REQ, "    curl: |\n      curl -H 'X Api: a' https://serwis.example.pl\n"), "curl: |", /Nagłówek „X Api”/],
+    ["booking webhook sent from a schedule", swap(REQ, `${REQ}    body: { od: "{{ booking.end }}" }\n`) + "rules:\n  - name: Test\n    when: every day 06:00\n    do:\n      - zglos.send\n", "- zglos.send", /Webhook „zglos” używa booking\.\*, a tu tego nie ma \(harmonogram/],
+    ["ticket webhook sent from an admin action", swap(REQ, `${REQ}    body: { kod: "{{ ticket.code }}", klient: "{{ customer.name }}" }\n`) + "  wyslij:\n    label: Wyślij\n    do: [zglos.send]\n", "do: [zglos.send]", /używa customer\.\*, ticket\.\*/],
+  ]],
   ["steps", [
     ["steps as a single word", add("rules:\n  - name: Test\n    when: booking.ended\n    do: furtka.open\n"), "do: furtka", /Reguła potrzebuje kroków w do/],
     ["action steps as a word", action("    label: X\n    do: furtka.open\n"), "do: furtka", /do: lista kroków/],
@@ -302,6 +322,13 @@ describe("positions", () => {
     expect(result.ok ? null : result.errors[0]).toMatchObject({ line, column: "      {{ booking.".length + 1 });
   });
 
+  it("errors on a deeper-indented line of a block text keep that line's own indentation", () => {
+    const yaml = add("messages:\n  ticket:\n    body: |\n      Lista:\n        - {{ booking.koniec }}\n");
+    const result = compileDsl(yaml);
+    const line = yaml.split("\n").findIndex((l) => l.includes("booking.koniec")) + 1;
+    expect(result.ok ? null : result.errors[0]).toMatchObject({ line, column: "        - {{ booking.".length + 1 });
+  });
+
   it("errors in a quoted value point inside the quotes", () => {
     const yaml = rule("booking.ended", ["- admin.notify: { text: \"Koniec {{ booking.koniec }}\" }"]);
     const result = compileDsl(yaml);
@@ -318,5 +345,54 @@ describe("positions", () => {
     // Two filters on one line: listed left to right.
     expect(result.ok ? [] : result.errors.filter((e) => e.message.startsWith("Nieznany filtr")).map((e) => e.message))
       .toEqual([expect.stringContaining("„zz”"), expect.stringContaining("„yy”")]);
+  });
+});
+
+describe("webhook requests and secrets", () => {
+  /** The fixture's spare device always warns; these tests are about the other warnings. */
+  const warningsOf = (yaml: string, options?: Parameters<typeof compileDsl>[1]) => compileDsl(yaml, options).warnings.filter((w) => !w.message.includes("„brama”"));
+  const withSecret = (headers: string, extra = "") => swap("    request: POST https://serwis.example.pl/zgloszenia\n",
+    `    request: POST https://serwis.example.pl/zgloszenia\n    headers: ${headers}\n${extra}`);
+
+  it("records the secrets and booking names a request reads", () => {
+    const yaml = withSecret("{ Authorization: \"Bearer {{ secrets.token }}\", X-Klucz: \"{{ secrets.klucz | default('') }}\" }",
+      "    body: { od: \"{{ booking.end }}\", kto: \"{% if customer.group == clubs %}{{ customer.name }}{% endif %}\", ile: 3 }\n");
+    const result = compileDsl(yaml);
+    expect(result.ok ? result.model.webhooks.zglos : result.errors).toMatchObject({ secrets: ["klucz", "token"], uses: ["booking", "customer"] });
+  });
+
+  it("an address may hold a placeholder with spaces", () => {
+    const yaml = swap("request: POST https://serwis.example.pl/zgloszenia", "request: POST https://serwis.example.pl/{{ facility.name }}/zgloszenia");
+    expect(compileDsl(yaml)).toMatchObject({ ok: true, model: { webhooks: { zglos: { url: "https://serwis.example.pl/{{ facility.name }}/zgloszenia" } } } });
+  });
+
+  it("a booking webhook can be sent from a booking rule", () => {
+    const yaml = withSecret("{ X-Od: \"{{ booking.end }}\" }") + "rules:\n  - name: Test\n    when: booking.ended\n    do: [zglos.send]\n";
+    expect(compileDsl(yaml).ok).toBe(true);
+  });
+
+  it("without the CMS list no secret is reported; with it, each missing one once, where it is first used", () => {
+    const yaml = withSecret("{ Authorization: \"Bearer {{ secrets.token }}\", X-Kopia: \"{{ secrets.token }}\", X-Inny: \"{{ secrets.inny }}\" }");
+    expect(warningsOf(yaml)).toEqual([]);
+    expect(compileDsl(yaml, { secrets: ["inny"] }).ok).toBe(true);
+    const line = yaml.split("\n").findIndex((l) => l.includes("secrets.token")) + 1;
+    const text = yaml.split("\n")[line - 1];
+    expect(warningsOf(yaml, { secrets: ["inny"] })).toEqual([{ line, column: text.indexOf("secrets.token") + "secrets.".length + 1, severity: "warning",
+      message: "Sekret „token” nie jest ustawiony w CMS-ie (Plan obiektu → Integracje). Bez niego webhook się nie wyśle." }]);
+    expect(warningsOf(yaml, { secrets: ["inny", "token"] })).toEqual([]);
+  });
+
+  it("a secret inside a pasted curl points at its place in the curl text", () => {
+    const yaml = swap("    request: POST https://serwis.example.pl/zgloszenia\n",
+      "    curl: |\n      curl https://serwis.example.pl \\\n        -H \"X-Api-Key: {{ secrets.klucz }}\"\n");
+    const line = yaml.split("\n").findIndex((l) => l.includes("secrets.klucz")) + 1;
+    expect(warningsOf(yaml, { secrets: [] }).map((w) => [w.line, w.column])).toEqual([[line, yaml.split("\n")[line - 1].indexOf("klucz") + 1]]);
+  });
+
+  it("warns about plain http and about a secret in the address", () => {
+    const http = swap("request: POST https://", "request: POST http://");
+    expect(warningsOf(http).map((w) => w.message)).toEqual([expect.stringMatching(/http:\/\/ wysyła dane bez szyfrowania/)]);
+    const inUrl = swap("request: POST https://serwis.example.pl/zgloszenia", "request: POST https://serwis.example.pl/zgloszenia?key={{ secrets.klucz }}");
+    expect(warningsOf(inUrl).map((w) => w.message)).toEqual([expect.stringMatching(/Sekret w adresie trafia do logów/)]);
   });
 });

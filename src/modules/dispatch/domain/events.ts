@@ -43,6 +43,7 @@ export function describeEvent(event: { type: string; payload: Record<string, unk
     case "access.code_installed": return { text: "Wgrano kod na zamek", severity: "info" };
     case "access.code_removed": return { text: "Usunięto kod z zamka", severity: "info" };
     case "settings.changed": return { text: "Zmieniono ustawienia obiektu", severity: "info" };
+    case "secret.changed": return { text: "Zmieniono sekret integracji obiektu", severity: "info" };
     case "calendar.conflict_detected": return { text: "Nowa blokada koliduje z rezerwacją", severity: "warning" };
     case "dev.clock_changed": return { text: "Przestawiono zegar demo", severity: "info" };
     case "job.failed": return { text: "Zadanie systemowe wymaga interwencji", severity: "error" };

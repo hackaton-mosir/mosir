@@ -37,6 +37,10 @@ export type WebhookSpec =
   | {
     dir: "out"; method: string; url: string; headers: Record<string, string>; body?: unknown;
     response: Record<string, { type: string; path?: string }>; timeoutMs: number; retry: number; onError: Step[];
+    /** Names after `secrets.` in url, headers and body: values the CMS must hold before the webhook can be sent. */
+    secrets: string[];
+    /** Booking names (booking, customer, ticket) the request reads; every `send` must stand where they exist. */
+    uses: string[];
   };
 
 export type ActionSpec = { label: string; who: "customer" | "admin" | "staff"; ask: Record<string, AskSpec>; steps: Step[] };

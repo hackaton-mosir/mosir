@@ -39,7 +39,8 @@ export function summarizePlan(model: FacilityModel): PlanSummary {
     valid: model.access.valid,
     rules: model.dsl.rules.map((rule) => ({ name: rule.name, when: rule.when })),
     actions: Object.entries(model.dsl.actions).map(([name, action]) => ({ name, label: action.label, who: action.who })),
-    webhooks: Object.entries(model.dsl.webhooks).map(([name, hook]) => ({ name, dir: hook.dir })),
+    // Plans compiled before secrets were tracked have no list; they are read as using none.
+    webhooks: Object.entries(model.dsl.webhooks).map(([name, hook]) => ({ name, dir: hook.dir, secrets: hook.dir === "out" ? hook.secrets ?? [] : [] })),
     extraSchedules: Object.entries(model.dsl.schedules).filter(([, s]) => !s.builtin).map(([name, s]) => ({ name, label: s.label })),
     messages: Object.keys(model.dsl.messages),
   };
@@ -66,11 +67,14 @@ export type PlanDraftCheck =
   | { ok: true; model: FacilityModel; errors: []; warnings: PlanError[]; changedSections: string[] }
   | { ok: false; errors: PlanError[]; warnings: PlanError[]; changedSections: [] };
 
-/** Validates a plan typed in the panel against the facility card it will be published for. */
-export function checkPlanDraft(yaml: string, options: { current: FacilityModel }): PlanDraftCheck {
+/**
+ * Validates a plan typed in the panel against the facility card it will be published for.
+ * With `secrets` (names set in the CMS) every `secrets.x` without a value is a warning.
+ */
+export function checkPlanDraft(yaml: string, options: { current: FacilityModel; secrets?: readonly string[] }): PlanDraftCheck {
   // Telemetry and service notes of devices belong to the CMS; carry them over so a publish keeps them.
   const devices = Object.fromEntries(options.current.access.devices.map(({ name, battery, bring }) => [name, { battery, bring }]));
-  const result = loadPlan(yaml, { card: cardOf(options.current), seed: { devices } });
+  const result = loadPlan(yaml, { card: cardOf(options.current), seed: { devices }, ...(options.secrets ? { secrets: options.secrets } : {}) });
   if (!result.ok) return { ok: false, errors: result.errors, warnings: result.warnings, changedSections: [] };
   return { ok: true, model: result.model, errors: [], warnings: result.warnings, changedSections: changedSections(options.current, result.model) };
 }

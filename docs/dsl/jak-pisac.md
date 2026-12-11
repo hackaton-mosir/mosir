@@ -88,7 +88,9 @@ Walidator ostrzega, gdy w `bookings.where(…)` z metodą zmieniającą brakuje 
 
 ## 6. Webhooki
 
-- Klucze tylko w `secrets.*` (wpisane w CMS-ie). Nigdy w planie.
+- Klucze tylko w `secrets.*` (wpisane w panelu: Plan obiektu → Integracje). Nigdy w planie.
+- Sekret w nagłówku (`Authorization`, `X-Api-Key`), nie w adresie.
+- Przed publikacją kliknij **Wyślij testowo** przy webhooku. Sprawdzisz klucz, adres i odczyt pól `response` bez czekania na prawdziwą rezerwację.
 - Ustaw krótki `timeout`, jeśli od odpowiedzi zależy bilet (np. kod z karty miejskiej). Klient czeka na bilet.
 - Deklaruj w `response` tylko pola, których używasz.
 - Przy przychodzących deklaruj wszystkie wymagane pola. To Twoja walidacja wejścia.

@@ -148,6 +148,7 @@ rules:
       headers: { Authorization: "Bearer {{ secrets.serwis }}" }, body: '{"obiekt": "{{ facility.name }}"}',
       response: { numer: { type: "text", path: "data.id" }, termin: { type: "datetime" } }, timeoutMs: 5000, retry: 0,
       onError: [{ k: "call", target: "admin", method: "notify", args: { text: "Serwis nie odpowiada: {{ error }}" }, line: expect.any(Number) }],
+      secrets: ["serwis"], uses: [],
     });
   });
 

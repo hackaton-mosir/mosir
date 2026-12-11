@@ -13,7 +13,7 @@ const DATA_SECTIONS: { key: string; hint: string }[] = [
   { key: "payment", hint: "przelewy24" },
   { key: "extra_schedules", hint: "liga: { label: Mecze ligi szkolnej }" },
   { key: "extra_fields", hint: "limit: { type: number, default: 2, label: Darmowe rezerwacje na tydzień }" },
-  { key: "webhooks", hint: "pogoda:\n  receive: { level: number, from: datetime, to: datetime }" },
+  { key: "webhooks", hint: "pogoda:\n  receive: { level: number, from: datetime, to: datetime }\nsprzatanie:\n  request: POST https://api.example.pl/zlecenia\n  headers: { Authorization: \"Bearer {{ secrets.token }}\" }" },
 ];
 const MESSAGE_NAME = /^[a-z][a-z0-9_]*$/;
 

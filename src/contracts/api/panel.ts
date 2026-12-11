@@ -101,7 +101,8 @@ export const PlanSummarySchema = z.object({
   activePath: z.string(), valid: z.object({ beforeMinutes: z.number(), afterMinutes: z.number() }),
   rules: z.array(z.object({ name: z.string(), when: z.string() })),
   actions: z.array(z.object({ name: z.string(), label: z.string(), who: z.enum(["customer", "admin", "staff"]) })),
-  webhooks: z.array(z.object({ name: z.string(), dir: z.enum(["in", "out"]) })),
+  /** Outgoing webhooks list the `secrets.*` names their request reads. */
+  webhooks: z.array(z.object({ name: z.string(), dir: z.enum(["in", "out"]), secrets: z.array(z.string()) })),
   extraSchedules: z.array(z.object({ name: z.string(), label: z.string() })),
   messages: z.array(z.string()),
 });
@@ -130,6 +131,27 @@ export const PlanPublishRequestSchema = z.object({
 export const PlanPublishResponseSchema = z.object({
   ...ServerTimeShape, number: z.number().int().positive(), changedSections: z.array(z.string()),
 });
+// Sekrety obiektu (`secrets.*` w planie). Wartość tylko wchodzi do serwera; z powrotem wraca najwyżej `hint`.
+export const SecretNameSchema = z.string().regex(/^[a-z][a-z0-9_]{0,63}$/, "Nazwa: małe litery, cyfry i _, zaczyna się od litery.");
+export const SecretItemSchema = z.object({
+  name: z.string(), hint: z.string().nullable(), updatedAt: UtcInstantSchema, updatedBy: z.string().nullable(),
+  /** False when the value was encrypted with a key the server no longer has: set it again. */
+  readable: z.boolean(),
+});
+export const SecretsResponseSchema = z.object({ ...ServerTimeShape, items: z.array(SecretItemSchema), canEdit: z.boolean() });
+export const PutSecretRequestSchema = z.object({ value: z.string().min(1).max(4096) }).strict();
+export const PutSecretResponseSchema = z.object({ ...ServerTimeShape, name: z.string(), hint: z.string().nullable() });
+export const WebhookTestRequestSchema = z.object({ yaml: z.string().max(100_000) }).strict();
+export const WebhookTestResponseSchema = z.object({
+  ...ServerTimeShape, ok: z.boolean(),
+  /** What was (or would be) sent, with every secret value replaced by [sekret]. */
+  request: z.object({ method: z.string(), url: z.string(), headers: z.record(z.string(), z.string()), body: z.string().optional() }).nullable(),
+  response: z.object({ status: z.number().int(), attempts: z.number().int(), durationMs: z.number(), fields: z.record(z.string(), z.unknown()), excerpt: z.string() }).nullable(),
+  error: z.object({ code: z.string(), message: z.string(), status: z.number().int().optional() }).nullable(),
+});
+export type SecretItem = z.infer<typeof SecretItemSchema>;
+export type SecretsResponse = z.infer<typeof SecretsResponseSchema>;
+export type WebhookTestResponse = z.infer<typeof WebhookTestResponseSchema>;
 export type PlanError = z.infer<typeof PlanErrorSchema>;
 export type PlanSummary = z.infer<typeof PlanSummarySchema>;
 export type PlanVersionItem = z.infer<typeof PlanVersionItemSchema>;

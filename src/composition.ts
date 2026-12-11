@@ -16,6 +16,8 @@ import {
   eraseReservationMessages, notifyModule, setManageTokenProvider, setReservationContactProvider, setTicketProvider as setNotifyTicketProvider,
 } from "@/src/modules/notify";
 
+import { planRulesModule } from "@/src/server/plan-rules";
+
 export { registerModule } from "@/src/core/modules";
 export type { ModuleRegistration } from "@/src/core/modules";
 
@@ -30,6 +32,8 @@ registerModule(paymentsModule);
 registerModule(accessModule);
 registerModule(notifyModule);
 registerModule(dispatchModule);
+// Last: plan rules react after the system's own handlers (grant, ticket, lights) have run.
+registerModule(planRulesModule);
 // Erasure follows ownership boundaries and commits atomically with reservation.email = null.
 registerModule({ name: "reservation-privacy", events: {
   "reservation.anonymised": async (ctx, { reservationId }) => {

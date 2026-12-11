@@ -29,6 +29,18 @@ describe("plan editor", () => {
     if (result.ok) expect(summarizePlan(result.model)).toMatchObject({ actions: [{ name: "wejdz", who: "customer" }], rules: [{ name: "Alert po awarii", when: "brama.failed" }] });
   });
 
+  it("lists the secrets each outgoing webhook reads, and none for plans compiled before they were tracked", () => {
+    const draft = `${yaml.trimEnd()}\nwebhooks:\n  wynik:\n    receive: { ph: number }\n  zglos:\n    request: POST https://api.example.pl\n    headers: { X-Key: "{{ secrets.klucz }}" }\n`;
+    const result = checkPlanDraft(draft, { current, secrets: [] });
+    expect(result.warnings.map((w) => w.message)).toEqual([expect.stringContaining("Sekret „klucz”")]);
+    if (!result.ok) throw new Error("plan should compile");
+    expect(summarizePlan(result.model).webhooks).toEqual([{ name: "wynik", dir: "in", secrets: [] }, { name: "zglos", dir: "out", secrets: ["klucz"] }]);
+    const legacy: Record<string, unknown> = { ...result.model.dsl.webhooks.zglos };
+    delete legacy.secrets;
+    const old = { ...result.model, dsl: { ...result.model.dsl, webhooks: { zglos: legacy as never } } };
+    expect(summarizePlan(old).webhooks).toEqual([{ name: "zglos", dir: "out", secrets: [] }]);
+  });
+
   it("compares meaning, not key order: a model read back from jsonb still counts as unchanged", () => {
     const reorder = (value: unknown): unknown => Array.isArray(value) ? value.map(reorder)
       : value && typeof value === "object" ? Object.fromEntries(Object.entries(value).reverse().map(([k, v]) => [k, reorder(v)])) : value;

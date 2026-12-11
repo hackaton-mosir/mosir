@@ -64,4 +64,8 @@ export type FacilitySeed = {
   settings?: Record<string, unknown>;
 };
 
-export type LoadPlanOptions = { card: FacilityCard; seed?: FacilitySeed };
+export type LoadPlanOptions = {
+  card: FacilityCard; seed?: FacilitySeed;
+  /** Secret names set in the CMS; without it `secrets.*` are not checked against the facility. */
+  secrets?: readonly string[];
+};
