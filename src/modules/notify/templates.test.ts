@@ -25,3 +25,18 @@ it("renders reservation_links once per series with Warsaw time and private links
   expect(rendered.body).toContain("Poprzednie linki");
   expect(rendered.body).not.toContain("PIN");
 });
+
+it("staff templates describe one-time links and their different expiry in Polish", async () => {
+  const { renderStaffMail } = await import("./templates");
+  const url = "https://example.test/panel/haslo/private-token";
+  const invite = renderStaffMail("staff_invite", url), reset = renderStaffMail("staff_password_reset", url);
+  expect(invite.subject).toBe("Ustaw hasło do panelu Sport po dzwonku");
+  expect(invite.body).toContain("72 godziny");
+  expect(reset.body).toContain("1 godzinę");
+  expect(reset.body).toContain("pomiń tę wiadomość");
+  for (const mail of [invite, reset]) {
+    expect(mail.body).toContain(url);
+    expect(mail.body).toContain("jednorazowy");
+    expect(mail.body).toContain("co najmniej 12 znaków");
+  }
+});

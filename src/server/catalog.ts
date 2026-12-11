@@ -12,7 +12,7 @@ export type Catalog = CatalogEntry[];
 
 /** Three queries regardless of the number of facilities. */
 export async function loadCatalog(db: DbExecutor): Promise<Catalog> {
-  const records = await listFacilities(db);
+  const records = (await listFacilities(db)).filter(record => !record.disabledAt);
   if (!records.length) return [];
   const facilityIds = records.map((record) => record.id);
   const schoolIds = [...new Set(records.map((record) => record.schoolId))];

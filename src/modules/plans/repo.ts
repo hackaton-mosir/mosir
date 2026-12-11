@@ -15,6 +15,7 @@ export type FacilityRecord = {
   schoolId: string;
   timezone: string;
   planVersionId: string;
+  disabledAt: Date | null;
   model: FacilityModel;
 };
 
@@ -32,6 +33,7 @@ async function toRecord(db: DbExecutor, row: typeof facility.$inferSelect | unde
   if (!row || !row.currentPlanVersionId) return null;
   return {
     id: row.id,
+    disabledAt: row.disabledAt,
     slug: row.slug,
     schoolId: row.schoolId,
     timezone: row.timezone,

@@ -70,6 +70,24 @@ Logowanie produkcyjne korzysta z hashy w `staff_user.password_hash`. Po pięciu 
 
 Dyrektor = administrator obiektu = `school_admin`. W S3 oraz przy zmianie cen, godzin, przerw i planu zaloguj dyrektora właściwej szkoły. Na przykład Dyrektor SP 31 zmienia cennik sali Husarska w zakładce **Ustawienia**; operator widzi formularz z etykietą „Ustawienia ustala szkoła”.
 
+### Zaproszenia i zarządzanie personelem
+
+Operator zarządza kontami na [/panel/konta](http://localhost:3000/panel/konta): zaprasza pracownika e-mailem, wybiera rolę i szkołę, zmienia przypisanie, wyłącza i ponownie włącza konto. Administrator szkoły musi mieć szkołę; operator jej nie ma. Zaproszenie jest ważne **72 godziny**, ponowne wysłanie unieważnia poprzedni link. Nie można wyłączyć siebie ani pozbawić platformy ostatniego aktywnego operatora; blokada w Postgresie chroni też równoczesne zmiany.
+
+Pierwszego operatora produkcyjnego utwórz po migracjach (zmienne połączenia i `APP_URL` w `.env.local`):
+
+```sh
+npm run staff:create -- --email operator@example.pl --role operator --name "Operator MOSiR"
+# Administrator istniejącej szkoły:
+npm run staff:create -- --email dyrektor@example.pl --role school_admin --school sp-31 --name "Dyrektor SP 31"
+```
+
+Skrypt wypisuje wyłącznie link `APP_URL/panel/haslo/<token>` do ustawienia hasła. Przekaż go adresatowi prywatnie; jest ważny 72 godziny. Nie wymaga hasła w zmiennych środowiskowych i nie wysyła maila. Konto z istniejącym adresem nie zostanie nadpisane.
+
+Na stronie logowania wybierz **„Nie pamiętasz hasła?”**. Reset wysyła link ważny **1 godzinę**, najwyżej **3 razy na e-mail na godzinę** (trwały limit w Postgresie, zegar silnika). Odpowiedź jest identyczna dla znanego, nieznanego, wyłączonego i limitowanego adresu. Nowy reset unieważnia wcześniejsze niewykorzystane linki, także zaproszenia. Ustawienie hasła wymaga minimum 12 znaków i odrzuca popularne hasła; zużycie linku i zmiana hasha są jedną transakcją. Formularz loguje pracownika, odwołuje wcześniejsze sesje i czyści lockout. Zmiana roli, szkoły lub statusu konta również odwołuje sesje i linki do hasła. Maile `staff_invite` i `staff_password_reset` trafiają przez istniejący transport do Resend, a w demo także do `/dev/poczta`.
+
+Operator na [/panel/szkoly](http://localhost:3000/panel/szkoly) dodaje szkoły i obiekty na bazie opublikowanego planu istniejącego obiektu. Nowy obiekt zaczyna jako nieaktywny, z domyślnymi ustawieniami wzorca. Administrator szkoły dostosowuje plan, ceny i grafiki; operator aktywuje obiekt po przeglądzie. Dezaktywowany obiekt znika z portalu i nie przyjmuje nowych rezerwacji ani przeniesień. Istniejące rezerwacje pozostają dostępne do obsługi; dezaktywacja nie anuluje ich automatycznie. Aktualny status jest sprawdzany także przy użyciu katalogu z cache.
+
 Mieszkaniec i klub rezerwują bez konta, podając e-mail. Link `/r/<token>` z biletu daje dostęp do zarządzania konkretną rezerwacją. Nie udostępniaj go innym. **„Moje rezerwacje”** wysyła jeden e-mail z nowymi linkami do przyszłych rezerwacji i tych zakończonych w ostatnich 30 dniach (jeden link na całą serię klubu). Poprzednie linki tracą ważność. Wiadomość wysyła worker przez Resend, a w demo jest dostępna też w `/dev/poczta`. Zalogowanie drugiej roli w tej samej przeglądarce zmienia sesję we wszystkich kartach; do jednoczesnego pokazu dyrektora i operatora użyj osobnych profili przeglądarki.
 
 ## Scenariusze krok po kroku
@@ -374,20 +392,20 @@ Tabela aktualizuje założenia z [pierwotnej wizji](docs/Tab_1.md) do stanu impl
 | Restart serwera lub workera | Stan i zadania są w Postgresie; worker nadrabia zadania po uruchomieniu. Nowy hold sam wygasza przeterminowane holdy swojego zasobu. | Trwałość wymaga zachowanego wolumenu i działającej bazy. |
 | Bramka nie utworzy sesji | Hold pozostaje zapisany. Strona rezerwacji pozwala ponowić płatność przed końcem holda. | Prawdziwy dostawca płatności nie jest podłączony. |
 | Webhook się spóźni lub przyjdzie drugi raz | Podpis, kwota i stan są sprawdzane. Powtórka nie potwierdza drugi raz; spóźniona lub nadmiarowa wpłata trafia do zwrotu. | W MVP zwrot realizuje mock. |
-| Wiadomość nie zostanie wysłana | Bilet jest dostępny na stronie. Zadanie wysyłki ma ponowienia i stan `failed` po wyczerpaniu prób. | Transport zapisuje pocztę do skrzynki demo widocznej na `/dev/poczta`; nie ma SMTP ani odzyskiwania linków po e-mailu. |
+| Wiadomość nie zostanie wysłana | Bilet jest dostępny na stronie. Zadanie wysyłki ma ponowienia i stan `failed` po wyczerpaniu prób. | Transport wysyła przez Resend; w demo kopia jest widoczna na `/dev/poczta`. Reset hasła personelu można ponowić z formularza, zaproszenie z panelu kont. |
 | Bateria poniżej 20% | Alert `LOW_BATTERY` i zadanie w panelu dyspozytora: przyjęcie przez operatora, zakończenie z notatką lub anulowanie z powodem. | Zakończenie wymiany w symulatorze przywraca 100% baterii i rozwiązuje powiązany alert. Fizyczną wymianę wykonuje serwis. |
 | Kod nie działa na miejscu | Domofon zgłasza wezwanie; operator może zlecić zdalne otwarcie albo wydać kod serwisowy na jeden punkt na 30 min, zawsze z powodem. | Nowy kod wymaga łączności do instalacji; przy offline poczeka na powrót zamka bez przedłużania ważności. |
 | Brak prądu lub uszkodzony zamek | Symulator nie realizuje fizycznego obejścia. | Proponowana procedura pilotażu: klucz awaryjny w kontrolowanym depozycie, weryfikacja rezerwacji przez dyspozytora i zapis interwencji. Nie jest to wdrożona funkcja. |
 
 ### Z czego świadomie zrezygnowaliśmy
 
-- OAuth i konta mieszkańców; demo personelu używa wyboru konta z seeda.
+- OAuth i konta mieszkańców; personel loguje się hasłem, a demo dodatkowo pozwala wybrać konto z seeda.
 - Prawdziwe PayU/P24, TTLock, ESOK, SMTP i fizyczne procedury awaryjne.
 - Sprzedaż wejść na basen („wkrótce”), karnety, faktury i podział płatności między graczy.
 - Procentowe zwroty zależne od czasu. Dostępny jest pełny zwrot za anulowany lub kolidujący termin; w serii może to stanowić część sumy całej płatności.
 - Anulowanie nieopłaconych lub zakończonych rezerwacji przez personel. Panel anuluje opłacone aktywne lub kolidujące terminy z wymaganym powodem i pełnym zwrotem, także po terminie anulowania dostępnym klientowi. API `POST /api/v1/panel/reservations/:id/cancel` przyjmuje `{ reason, occurrenceIds? }`; brak listy oznacza wszystkie pozostałe aktywne lub kolidujące terminy.
 - Pełny edytor planów i maili, CEL, Monaco, broker i mikroserwisy. Backend waliduje i publikuje YAML, ale panel nie ma pełnego edytora planu.
-- Produkcyjne odzyskiwanie linków i transport poczty produkcyjnej.
+- TOTP 2FA operatorów i współdzielony limit wszystkich tras HTTP (reset hasła oraz odzyskiwanie linków mają limity w Postgresie).
 
 ## Bezpieczeństwo
 
@@ -449,6 +467,8 @@ Konfiguracja sama uruchamia migracje testowej bazy, ustawia `DEV_MODULES=1` i `T
 | Role, cudza szkoła i zapis ustawień; ochrona linków i anulowanie klienta | [panel.http.test.ts](tests/http/panel.http.test.ts), [manage.http.test.ts](tests/http/manage.http.test.ts) |
 | `S9`: stabilne liczby listopada, zdarzenia, CSV i ograniczenie do szkoły | [reports.int.test.ts](tests/integration/reports.int.test.ts), [reports.http.test.ts](tests/http/reports.http.test.ts) |
 | Pięć obiektów, sześć grudniowych opłaconych rezerwacji i podgląd 10/14 | [seed.int.test.ts](tests/integration/seed.int.test.ts) |
+| Personel: tokeny, zaproszenie → hasło → sesja, reset 3/h, odwołanie sesji, ostatni operator, onboarding i dezaktywacja | [staff-lifecycle.int.test.ts](tests/integration/staff-lifecycle.int.test.ts) |
+| Zaproszenie w UI → poczta demo → hasło → własna szkoła, wylogowanie i reset na 390 px (`BASE_URL=… node tests/e2e/staff-accounts-browser.mjs`) | [staff-accounts-browser.mjs](tests/e2e/staff-accounts-browser.mjs) |
 | `E-S1`: rezerwacja, płatność i bilet w przeglądarce na 390 px | [s1-browser.mjs](tests/e2e/s1-browser.mjs) |
 | `E-S5`: check-in, upload, miniatura i historia szkód na 390 px | [incidents-browser.mjs](tests/e2e/incidents-browser.mjs) |
 | `E-S9`: raport na 390 px, wybór miesiąca, pobranie CSV i rola dyrektora | [reports-browser.mjs](tests/e2e/reports-browser.mjs) |
@@ -464,10 +484,10 @@ Ochronę przed błędnymi zmianami stanowiły trzy konkretne mechanizmy: granice
 
 W [rejestrze błędów AI](docs/ai-bledy.md) zapisaliśmy rzeczywiste pomyłki, sposób wykrycia i poprawkę: import wnętrza innego modułu, ścieżkę łamiącą build Turbopacka, pomieszane zegary, brak biletu z seeda, błędne założenie testu publikacji, niewczytywaną konfigurację światła i urządzenie, które nie wracało online. Nie przypisujemy AI hipotetycznych błędów, których nie potwierdza historia lub kod.
 
-## Następne kroki
+## Co dalej
 
 1. Integracja sandboxa PayU/P24, sterownika sprzętowego i transportu SMTP. Sprawdzenie ograniczeń TTLock dotyczących tego samego PIN-u w wielu oknach, limitu kodów i odwołania przy offline.
-2. Retencja zdjęć i opisów szkód oraz pełna rotacja sekretów. Zaproszenia i reset haseł personelu oraz odzyskiwanie linków mieszkańca.
+2. Faza 4 [planu logowania](docs/plan-logowania.md): pełna migracja tras na uprawnienia, ciasteczko `__Host-`, TOTP 2FA operatorów, rola `service` i współdzielony limiter HTTP. Fazy 1–3 (hasła i sesje personelu, odzyskiwanie linków, własność ustawień, cykl kont i onboarding) są wdrożone. Osobno pozostają retencja zdjęć i opisów szkód oraz rotacja pozostałych sekretów.
 3. Procedury obsługi szkód: przypisanie serwisanta i rozliczenie naprawy. Check-in, historia szkód, panel zadań serwisowych i wymiana baterii w symulatorze są dostępne.
 4. Pilotaż jednego obiektu, procedury dostępu awaryjnego i pomiary. Przy rozszerzeniu z 5 do 40 obiektów najpierw zmierzyć koszt liczenia dostępności; w razie potrzeby dodać cache unieważniany zdarzeniami. Nie wykonaliśmy testu obciążeniowego dla 40 obiektów. Limity w pamięci procesu wymagają wspólnego magazynu przy wielu instancjach WWW; broker może przejąć publikację zdarzeń z outboxa.
 

@@ -55,7 +55,7 @@ export async function rebook(ctx: Ctx, token: string, occurrenceId: string, star
   if (row.status !== "confirmed" || item.status !== "conflicted") throw new DomainError("wrong_status");
   if (ctx.now >= item.startsAt) throw new DomainError("too_late", { deadline: item.startsAt.toISOString() });
   const record = await getFacilityById(ctx.tx, row.facilityId);
-  if (!record) throw new DomainError("not_found");
+  if (!record || record.disabledAt) throw new DomainError("not_found");
   const start = new Date(startValue);
   const end = addMinutes(start, item.slotsCount * record.model.booking.slotMinutes);
   const values = await getSettingValues(ctx.tx, row.facilityId);

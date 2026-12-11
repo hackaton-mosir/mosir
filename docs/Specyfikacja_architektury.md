@@ -449,9 +449,10 @@ Każde żądanie sprawdza rolę i szkołę. Administrator obiektu widzi tylko ob
 | Metoda i ścieżka | Co robi | Rola |
 | --- | --- | --- |
 | `POST /panel/session`, `DELETE /panel/session` | Logowanie testowe (wybór użytkownika z seeda), wylogowanie | Wszyscy |
-| `GET`, `POST`, `PATCH /panel/schools` | Szkoły na platformie | superadmin |
-| `GET`, `POST`, `PATCH /panel/users` | Konta administratorów obiektów | superadmin |
-| `GET`, `POST /panel/facilities`; `PATCH /panel/facilities/:id` | Lista obiektów, nowy obiekt z szablonu, dane obiektu | admin, superadmin |
+| `GET /panel/onboarding`, `POST /panel/onboarding/schools` | Szkoły na platformie | operator |
+| `GET/POST /panel/staff`, `PATCH /panel/staff/:id`, `POST /panel/staff/:id/resend-invite` | Konta personelu i zaproszenia | operator |
+| `GET /panel/facilities` | Lista obiektów | admin, operator |
+| `POST /panel/onboarding/facilities`, `PATCH /panel/onboarding/facilities/:id` | Nowy nieaktywny obiekt z wzorca, aktywacja/dezaktywacja | operator |
 | `GET /panel/facilities/:id/plan` | Opublikowana wersja i szkic | admin, superadmin (odczyt) |
 | `PUT /panel/facilities/:id/plan/draft` | Zapis szkicu YAML | admin |
 | `POST /panel/facilities/:id/plan/validate` | Błędy z kodem, linią i kolumną | admin |
@@ -529,11 +530,11 @@ Role w panelu są dwie. **Superadmin MOSiR** prowadzi platformę: zakłada szko�
 
 | Trasa | Zawartość | Role |
 | --- | --- | --- |
-| `/panel/logowanie` | W MVP wybór użytkownika z listy seeda. Docelowo e-mail i jednorazowy link | Wszyscy pracownicy |
+| `/panel/logowanie` | E-mail i hasło; w demo także wybór konta z seeda | Wszyscy pracownicy |
 | `/panel` | Pulpit: obiekty ze statusem gotowości i listą braków, rezerwacje na dziś i jutro, zamki offline, 10 ostatnich zdarzeń | admin, superadmin |
 | `/panel/szkoly` | Szkoły na platformie | superadmin |
-| `/panel/uzytkownicy` | Konta administratorów obiektów | superadmin |
-| `/panel/obiekty` | Lista obiektów i „Nowy obiekt”: nazwa, typ, adres, współrzędne, szablon | admin, superadmin |
+| `/panel/konta` | Konta administratorów obiektów | superadmin |
+| `/panel/szkoly` | Nowy obiekt z planu wzorcowego i aktywacja/dezaktywacja | operator |
 | `/panel/obiekty/:id/ustawienia` | Formularze z `settings`. Zapis pojedynczego pola z walidacją i komunikatem przy polu | admin; superadmin podgląd |
 | `/panel/obiekty/:id/plan` | Edytor YAML z podpowiedziami ze słownika. Walidacja 500 ms po przerwie w pisaniu, błędy przy liniach. Przyciski „Sprawdź” i „Opublikuj”. Lista wersji z autorem i datą, różnice względem opublikowanej | admin; superadmin podgląd |
 | `/panel/obiekty/:id/rezerwacje` | Widok tygodnia (warstwa szkoły, terminy, holdy) i lista z filtrami. Szczegóły rezerwacji z płatnością i zwrotami, anulowanie z powodem | admin; superadmin podgląd |
@@ -714,6 +715,14 @@ W MVP liczniki limitów są w pamięci procesu API. Przy więcej niż jednej ins
 - Operator MOSiR (`operator`) dopuszcza szkoły i obiekty oraz zakłada konta administratorów. Ustawienia i plany wszystkich obiektów ma tylko do odczytu; próba zapisu lub walidacji planu kończy się 403.
 - Pole `owner` w dodatkowych deklaracjach DSL zachowujemy dla zgodności ze starszymi planami. Nie przyznaje operatorowi prawa edycji; także dodatkowymi danymi zarządza administrator szkoły.
 - Zmiany ustawień i planów zapisują autora.
+- Operator zarządza personelem w `/panel/konta`: `GET/POST /api/v1/panel/staff`, `PATCH /api/v1/panel/staff/:id` (rola/szkoła albo `disabled`) i `POST /api/v1/panel/staff/:id/resend-invite`. Wszystkie trasy wymagają `staff.manage`. Rola i szkoła są sprawdzane w aplikacji oraz constraints bazy: `school_admin` wymaga szkoły, `operator` wymaga pustej szkoły.
+- Pierwsze konto tworzy `npm run staff:create -- --email … --role operator [--name …]`, bez hasła w env. Skrypt wypisuje link ustawienia hasła. Dla administratora szkoły podaje się `--role school_admin --school <slug>`.
+- `staff_token` przechowuje wyłącznie SHA-256(token + `TOKEN_PEPPER`); token zawiera 32 losowe bajty. Zaproszenia mają 72 h, resety 1 h na zegarze silnika. Nowy reset odwołuje wszystkie starsze niewykorzystane linki. Wydanie i konsumpcja blokują wiersz konta; `UPDATE … used_at IS NULL AND expires_at > ctx.now` wraz ze zmianą hasha, odwołaniem sesji i wyczyszczeniem lockoutu odbywa się w jednej transakcji.
+- Publiczne `/panel/haslo/:token` i `POST /api/v1/panel/password` ustawiają hasło i sesję. Polityka: minimum 12 znaków, maksimum 256, krótka lista popularnych haseł. Strona linku nie wysyła nagłówka Referer do kolejnych stron i nie jest indeksowana.
+- Publiczne `/panel/logowanie/reset` i `POST /api/v1/panel/password/reset-request` zwracają tę samą odpowiedź 200 niezależnie od istnienia, aktywności i limitowania konta. `recovery_limit` zawiera HMAC adresu i okno 3/h na zegarze silnika. Blokada transakcyjna działa między instancjami API. Transport poczty nie ujawnia błędu wysyłki użytkownikowi; ponowienie zaproszenia/resetu generuje nowy link. Szablony `staff_invite` i `staff_password_reset` są po polsku i używają transportu Resend/dev mailbox.
+- Zmiana roli, szkoły, wyłączenie i włączenie konta podbijają `session_version` oraz unieważniają linki do hasła. Nie można wyłączyć siebie ani wyłączyć lub zdegradować ostatniego aktywnego operatora. Wspólna blokada transakcyjna w Postgresie chroni równoczesne zmiany. Zdarzenia `staff.*` zawierają tylko ID konta.
+- `/panel/szkoly` i `/api/v1/panel/onboarding/*` wymagają `facility.onboard`: operator dodaje szkołę, tworzy nieaktywny obiekt z opublikowanego planu wzorcowego (`publishPlan` + kalendarz + symulator) i zmienia jego aktywność. Nowy obiekt otrzymuje domyślne ustawienia wzorca; szkoła dostosowuje je przed aktywacją. `facility.disabled_at` usuwa obiekt z katalogu, profilu i wyszukiwania; status jest sprawdzany przy odczycie cache oraz po uzyskaniu blokady zasobu przy rezerwacji. Dezaktywacja blokuje też nowe przeniesienia, zachowując obsługę istniejących rezerwacji. Zapis aktywności unieważnia cache po commicie. `school_admin` otrzymuje 403 na wszystkich trasach zarządzania personelem i onboardingiem.
+
 
 ### Wejście i pliki
 
@@ -726,7 +735,7 @@ W MVP liczniki limitów są w pamięci procesu API. Przy więcej niż jednej ins
 - Logi w formacie JSON z `correlation_id` w każdym wpisie.
 - Błąd 5xx zwraca identyfikator do zgłoszenia, bez szczegółów technicznych.
 
-Poza tym etapem zostają kopie zapasowe, monitoring oraz zaproszenia i reset haseł pracowników.
+Poza tym etapem zostają kopie zapasowe, monitoring i TOTP 2FA operatorów.
 
 ## 13. Jakość kodu
 

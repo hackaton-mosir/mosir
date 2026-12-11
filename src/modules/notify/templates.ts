@@ -37,3 +37,12 @@ export function renderReservationLinks(links: ReservationLink[]): { subject: str
     "Sport po dzwonku · MOSiR Lublin",
   ].join("\n") };
 }
+
+export function renderStaffMail(kind: "staff_invite" | "staff_password_reset", url: string): { subject: string; body: string } {
+  const invite = kind === "staff_invite";
+  return { subject: invite ? "Ustaw hasło do panelu Sport po dzwonku" : "Zresetuj hasło do panelu Sport po dzwonku",
+    body: [invite ? "Zapraszamy do panelu Sport po dzwonku." : "Otrzymaliśmy prośbę o zmianę hasła do panelu Sport po dzwonku.", "",
+      `Ustaw hasło: ${url}`, "", `Link jest jednorazowy i ważny przez ${invite ? "72 godziny" : "1 godzinę"}.`,
+      "Hasło musi mieć co najmniej 12 znaków. Nie udostępniaj tego linku innym.",
+      ...(!invite ? ["Jeśli nie prosisz o zmianę hasła, pomiń tę wiadomość."] : []), "", "Sport po dzwonku · MOSiR Lublin"].join("\n") };
+}

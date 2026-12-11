@@ -1,0 +1,2 @@
+ALTER TABLE "facility" ADD COLUMN "disabled_at" timestamp with time zone;--> statement-breakpoint
+ALTER TABLE "staff_user" ADD CONSTRAINT "staff_operator_school_check" CHECK ("staff_user"."role" <> 'operator' OR "staff_user"."school_id" IS NULL);

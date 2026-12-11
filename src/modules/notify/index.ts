@@ -1,5 +1,6 @@
 import { sendReservationLinks } from "./recovery";
 import { onConfirmed, onExpired, onCancelled, onConflicted, onRefunded, onRebooked, sendNotification } from "./app";
+export { sendStaffMail } from "./staff";
 export { sendNotification, eraseReservationMessages } from "./app";
 export { setReservationContactProvider, setTicketProvider, setMailTransport, setManageTokenProvider } from "./providers";
 export type { ManageTokenProvider } from "./providers";

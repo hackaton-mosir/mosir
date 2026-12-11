@@ -1,5 +1,7 @@
 import "server-only";
 import { PIN_LENGTH, PIN_LENGTH_SETTING } from "@/src/contracts/access";
+import { isNull } from "drizzle-orm";
+import { facility } from "@/src/db/schema";
 import { z } from "zod";
 import { bootstrap } from "@/src/composition";
 import { withCtx, type Ctx } from "@/src/core/ctx";
@@ -48,7 +50,9 @@ export async function searchListings(filters: SearchFilters = {}, catalog?: Cata
   return run(async ctx => {
     const today = instantToLocal(ctx.now).date;
     const found: Listing[] = [];
+    const active = new Set((await ctx.tx.select({ id: facility.id }).from(facility).where(isNull(facility.disabledAt))).map(row => row.id));
     for (const entry of catalog ?? await loadCatalog(ctx.tx)) {
+      if (!active.has(entry.record.id)) continue;
       const days = await freeSlots(ctx, entry.record.id, filters.dateFrom && filters.dateFrom !== "weekend" && filters.dateFrom > today ? filters.dateFrom : today, 7);
       const item = await listing(ctx, entry, days);
       const f = item.facility;
@@ -72,19 +76,20 @@ export async function searchListings(filters: SearchFilters = {}, catalog?: Cata
 export async function getListing(slug: string, catalog?: Catalog) {
   return run(async ctx => {
     const entry = (catalog ?? await loadCatalog(ctx.tx)).find(item => item.record.slug === slug);
-    return entry ? listing(ctx, entry) : null;
+    const current = entry && await getFacilityBySlug(ctx.tx, slug);
+    return entry && current && !current.disabledAt ? listing(ctx, entry) : null;
   });
 }
 export async function getAvailability(slug: string) {
   return run(async ctx => {
-    const r = await getFacilityBySlug(ctx.tx, slug); if (!r) return null;
+    const r = await getFacilityBySlug(ctx.tx, slug); if (!r || r.disabledAt) return null;
     return (await freeSlots(ctx, r.id, instantToLocal(ctx.now).date, 7)).map(day => ({ date: day.date,
       slots: day.slots.map(s => slotModel({ ...s, start: s.start.toISOString(), end: s.end.toISOString() })) }));
   });
 }
 export async function quote(slug: string, start: string, slots: number): Promise<Result<Quote>> {
   return result(() => run(async ctx => {
-    const r = await getFacilityBySlug(ctx.tx, slug); if (!r) throw new DomainError("not_found");
+    const r = await getFacilityBySlug(ctx.tx, slug); if (!r || r.disabledAt) throw new DomainError("not_found");
     if (!Number.isInteger(slots) || slots < 1 || slots > r.model.booking.maxSlots) throw new DomainError("too_many_slots");
     if (!z.iso.datetime().safeParse(start).success) throw new DomainError("not_aligned");
     const date = instantToLocal(new Date(start)).date;
