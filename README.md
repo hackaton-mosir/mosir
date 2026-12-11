@@ -20,8 +20,10 @@ Compose uruchamia Postgresa 16, jednorazową migrację i seed, serwer WWW oraz o
 
 | Adres | Zastosowanie |
 | --- | --- |
-| [localhost:3000](http://localhost:3000/) | Portal mieszkańca |
+| [localhost:3000](http://localhost:3000/) | Portal mieszkańca: wyszukiwanie, obiekty, rezerwacja |
+| [/mapa](http://localhost:3000/mapa) | Mapa obiektów z dostępnością (kafelki OpenFreeMap wymagają internetu) |
 | [/panel](http://localhost:3000/panel) | Wybór konta, obiekty, ustawienia, kalendarz roku szkolnego, rezerwacje i zdarzenia |
+| [/panel/obiekty/sala-husarska/plan](http://localhost:3000/panel/obiekty/sala-husarska/plan) | Edytor planu obiektu: Przepływ, Bloki, Wiadomości i dane, YAML |
 | [/dyspozytor](http://localhost:3000/dyspozytor) | Panel operatora MOSiR |
 | [/panel/raport](http://localhost:3000/panel/raport) | Raport miesięczny pilotażu i CSV |
 | [/dev](http://localhost:3000/dev) | Zegar biznesowy, reset i skróty scenariuszy |
@@ -54,7 +56,7 @@ Flaga demo dopuszcza domyślne sekrety tylko do lokalnego uruchomienia. Pełny z
 npm run db:migrate && npm run db:reset && npm run dev
 ```
 
-`npm run dev` uruchamia Next.js i worker równolegle. `npm run db:seed` inicjuje pustą bazę i pomija kompletny seed; `npm run db:reset` odtwarza cały stan demo, usuwając dotychczasowe dane tej bazy.
+`npm run dev` uruchamia Next.js i worker równolegle. `npm run db:seed` inicjuje pustą bazę i pomija kompletny seed; `npm run db:reset` odtwarza cały stan demo, usuwając dotychczasowe dane tej bazy. `npm run db:seed:catalog` dokłada fikcyjny katalog szkół i obiektów Lublina (gęsta mapa); jest idempotentny, a obiekty publikuje tą samą drogą co onboarding w panelu. Scenariusze S1–S9 i liczby raportu dotyczą seeda podstawowego, bez katalogu.
 
 ## Konta testowe
 
@@ -397,6 +399,27 @@ Tabela aktualizuje założenia z [pierwotnej wizji](docs/Tab_1.md) do stanu impl
 | Kod nie działa na miejscu | Domofon zgłasza wezwanie; operator może zlecić zdalne otwarcie albo wydać kod serwisowy na jeden punkt na 30 min, zawsze z powodem. | Nowy kod wymaga łączności do instalacji; przy offline poczeka na powrót zamka bez przedłużania ważności. |
 | Brak prądu lub uszkodzony zamek | Symulator nie realizuje fizycznego obejścia. | Proponowana procedura pilotażu: klucz awaryjny w kontrolowanym depozycie, weryfikacja rezerwacji przez dyspozytora i zapis interwencji. Nie jest to wdrożona funkcja. |
 
+### Plan obiektu: tekst jest źródłem prawdy, bloki i przepływ są widokami
+
+Zachowanie obiektu (przestrzenie, urządzenia, płatności, reguły `when/if/do`, akcje i wiadomości) opisuje plan w YAML-u ([język](docs/dsl/jezyk.md), [jak pisać](docs/dsl/jak-pisac.md), [jak działa](docs/dsl/jak-dziala.md)). Dyrektor nie musi go jednak pisać ręcznie. [Edytor planu](http://localhost:3000/panel/obiekty/sala-husarska/plan) ma cztery widoki tego samego tekstu:
+
+- **Przepływ** to graf kroków reguły lub akcji z warunkami i gałęziami, paletą kroków z katalogu DSL, inspektorem parametrów i błędami przy węzłach (`POST …/plan/flow`).
+- **Bloki** pokazują reguły i akcje jako bloki Blockly (`POST …/plan/blocks`, `…/plan/blocks/apply`). Definicje i przybornik serwer generuje z planu. Czego nie da się pokazać jako blok, edytor wskazuje linią do poprawy w YAML-u.
+- **Wiadomości i dane** to formularz szablonów wiadomości i krótkie fragmenty pozostałych sekcji.
+- **YAML** to tekst z podświetleniem i błędami kompilatora (linia, kolumna).
+
+![Edytor planu: widok Przepływ](docs/img/plan-przeplyw.png)
+
+![Edytor planu: widok Bloki](docs/img/plan-bloki.png)
+
+Każda edycja w widoku wizualnym podmienia tylko zmieniony fragment YAML-a, a publikacja przechodzi tą samą walidacją i wersjonowaniem co tekst. Dzięki temu nie ma drugiego modelu do synchronizacji, a historia wersji planu pozostaje jedna. Testy sprawdzają, że przejście plan → bloki → plan zachowuje znaczenie każdego planu demo, także w prawdziwym Blockly uruchomionym w Node ([blocks.test.ts](src/modules/dsl/blocks.test.ts)).
+
+### Portal mieszkańca na telefonie i komputerze
+
+Portal jest projektowany najpierw na telefon (dolny pasek, bilet z PIN-em). Od 1024 px dostaje górną nawigację, wyszukiwanie z mapą na stronie głównej, dwukolumnową stronę obiektu z przyklejoną kartą rezerwacji i trzy kolumny wyników. Gdy wybrana godzina jest zajęta, strona rezerwacji podpowiada podobne obiekty w pobliżu wolne w tym terminie.
+
+![Portal na komputerze: wyszukiwanie z mapą](docs/img/portal-desktop.png)
+
 ### Z czego świadomie zrezygnowaliśmy
 
 - OAuth i konta mieszkańców; personel loguje się hasłem, a demo dodatkowo pozwala wybrać konto z seeda.
@@ -404,7 +427,7 @@ Tabela aktualizuje założenia z [pierwotnej wizji](docs/Tab_1.md) do stanu impl
 - Sprzedaż wejść na basen („wkrótce”), karnety, faktury i podział płatności między graczy.
 - Procentowe zwroty zależne od czasu. Dostępny jest pełny zwrot za anulowany lub kolidujący termin; w serii może to stanowić część sumy całej płatności.
 - Anulowanie nieopłaconych lub zakończonych rezerwacji przez personel. Panel anuluje opłacone aktywne lub kolidujące terminy z wymaganym powodem i pełnym zwrotem, także po terminie anulowania dostępnym klientowi. API `POST /api/v1/panel/reservations/:id/cancel` przyjmuje `{ reason, occurrenceIds? }`; brak listy oznacza wszystkie pozostałe aktywne lub kolidujące terminy.
-- Pełny edytor planów i maili, CEL, Monaco, broker i mikroserwisy. Backend waliduje i publikuje YAML, ale panel nie ma pełnego edytora planu.
+- CEL, Monaco, broker i mikroserwisy. Edytor planu w panelu pracuje na tekście YAML (widoki opisane wyżej), bez osobnego modelu danych dla bloków i przepływów.
 - TOTP 2FA operatorów i współdzielony limit wszystkich tras HTTP (reset hasła oraz odzyskiwanie linków mają limity w Postgresie).
 
 ## Bezpieczeństwo
@@ -498,3 +521,4 @@ W [rejestrze błędów AI](docs/ai-bledy.md) zapisaliśmy rzeczywiste pomyłki, 
 - [Pierwotna wizja](docs/Tab_1.md) — zawiera także funkcje odłożone; aktualny zakres opisuje ten README.
 - ADR: [dwa EXCLUDE](docs/adr/0001-dwa-ograniczenia-exclude.md), [transakcje i outbox](docs/adr/0002-zdarzenia-i-outbox.md), [dwa zegary](docs/adr/0003-dwa-zegary.md), [PIN z HMAC](docs/adr/0004-pin-z-hmac.md), [Next.js i worker](docs/adr/0005-nextjs-i-worker.md).
 - [Błędy AI i ich weryfikacja](docs/ai-bledy.md), [plany pięciu obiektów](plans/demo), [makiety](http://localhost:3000/makiety).
+- Język planów obiektów: [opis języka](docs/dsl/jezyk.md), [jak pisać plan](docs/dsl/jak-pisac.md), [jak działa wykonanie](docs/dsl/jak-dziala.md), [wtyczki](docs/dsl/wtyczki.md); sprawdzenie planu: `npx tsx scripts/check-plan.ts <plan.yaml>`.
