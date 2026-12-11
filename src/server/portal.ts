@@ -33,7 +33,7 @@ async function listing(ctx: Ctx, entry: CatalogEntry, availability?: DaySlots[])
   const days = availability ?? await freeSlots(ctx, record.id, today, 7);
   const prices = ((values[m.pricing.settingKey] ?? []) as PriceTable).map(p => Math.round(p.price_per_hour * m.booking.slotMinutes / 60));
   const price = prices.length ? Math.min(...prices) : 0;
-  const location = locationFor(record.slug);
+  const location = locationFor(record.slug, record.coords);
   const { district } = location;
   return { slug: record.slug, facilityId: record.id, title: m.name, typeLabel: { orlik: "Orlik", sala: "Sala", basen: "Basen" }[m.type],
     today, description: m.description, bookingTypes: m.booking.types, cancelUntilHours: m.booking.cancelUntilHours,
