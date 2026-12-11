@@ -20,7 +20,6 @@ import { api, facilityPath, PanelApiError } from "./api";
 import { useResource } from "./use-resource";
 import { ErrorState, FacilityHeading, FacilityNav, LoadingState } from "./shared";
 import { PlanEditor, type PlanEditorHandle } from "./plan-editor";
-import { PlanBlocks } from "./plan-blocks";
 import { PlanForms } from "./plan-forms";
 import { PlanFlow } from "./plan-flow";
 import { cn } from "@/lib/utils";
@@ -58,7 +57,7 @@ function PlanWorkspace({ id, data, refresh }: { id: string; data: PlanResponse; 
   const [publishing, setPublishing] = useState(false);
   const [publishError, setPublishError] = useState<unknown>();
   const [tab, setTab] = useState("podglad");
-  const [mode, setMode] = useState<"przeplyw" | "bloki" | "dane" | "yaml">("przeplyw");
+  const [mode, setMode] = useState<"przeplyw" | "dane" | "yaml">("przeplyw");
   /** Errors and gaps point into the text, so going to one opens the YAML view. */
   function openText(line: number, column?: number) {
     setMode("yaml");
@@ -154,17 +153,11 @@ function PlanWorkspace({ id, data, refresh }: { id: string; data: PlanResponse; 
         <Tabs value={mode} onValueChange={(value) => setMode(value as typeof mode)}>
           <TabsList aria-label="Sposób edycji planu">
             <TabsTrigger value="przeplyw"><Workflow className="size-4" aria-hidden /> Przepływ</TabsTrigger>
-            <TabsTrigger value="bloki">Bloki</TabsTrigger>
             <TabsTrigger value="dane">Wiadomości i dane</TabsTrigger>
             <TabsTrigger value="yaml"><FileCode2 className="size-4" aria-hidden /> YAML</TabsTrigger>
           </TabsList>
         </Tabs>
         {mode === "przeplyw" && <PlanFlow facilityId={id} yaml={draft} errors={errors} warnings={warnings} readOnly={!data.canPublish} onChange={setDraft} onOpenText={openText} />}
-        {/* Blocks stay mounted: Blockly keeps its workspace in the DOM. */}
-        <div className={mode === "bloki" ? "" : "hidden"}>
-          <PlanBlocks facilityId={id} yaml={draft} visible={mode === "bloki"} readOnly={!data.canPublish} onOpenText={openText}
-            onApplied={(result) => { setDraft(result.yaml); setCheck({ ...result, yaml: result.yaml }); }} />
-        </div>
         {mode === "dane" && <PlanForms yaml={draft} onChange={setDraft} readOnly={!data.canPublish} />}
         {/* The text editor stays mounted, so jumping to an error line works from the other views. */}
         <div className={mode === "yaml" ? "" : "hidden"}>

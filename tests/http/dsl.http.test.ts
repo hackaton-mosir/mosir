@@ -8,11 +8,10 @@ import { expect, test } from "vitest";
 import { and, eq } from "drizzle-orm";
 import { device, planVersion } from "@/src/db/schema";
 import { newId } from "@/src/core/ids";
-import { AvailabilityResponseSchema, PlanBlocksApplyResponseSchema, PlanBlocksResponseSchema, PlanResponseSchema, SettingsResponseSchema, type PlanBlockState } from "@/src/contracts/api";
+import { AvailabilityResponseSchema, PlanFlowResponseSchema, PlanResponseSchema, SettingsResponseSchema } from "@/src/contracts/api";
 import { GET as plan } from "@/app/api/v1/panel/facilities/[id]/plan/route";
 import { POST as publish } from "@/app/api/v1/panel/facilities/[id]/plan/publish/route";
-import { POST as blocks } from "@/app/api/v1/panel/facilities/[id]/plan/blocks/route";
-import { POST as applyBlocks } from "@/app/api/v1/panel/facilities/[id]/plan/blocks/apply/route";
+import { POST as flow } from "@/app/api/v1/panel/facilities/[id]/plan/flow/route";
 import { GET as settings } from "@/app/api/v1/panel/facilities/[id]/settings/route";
 import { PUT as update } from "@/app/api/v1/panel/facilities/[id]/settings/[key]/route";
 import { GET as availability } from "@/app/api/v1/facilities/[slug]/availability/route";
@@ -91,7 +90,7 @@ test("an unpublished draft is listed in the history but never becomes the plan i
   expect(view.current).toMatchObject({ number: 1, status: "published", yaml: published });
 });
 
-test("blocks: the plan opens as blocks, edits come back as plan text with problems on the blocks", async () => {
+test("flow: the plan opens as a workflow, an edit comes back as plan text with only that step changed", async () => {
   const { id, director } = await staff();
   const draft = `${published}
 rules:
@@ -100,43 +99,24 @@ rules:
     do:
       - brama.lock
 `;
-  const open = async (yaml: string) => PlanBlocksResponseSchema.parse(await responseBody(await blocks(request(`panel/facilities/${id}/plan/blocks`, "POST", { yaml }, { cookie: director }), params({ id }))));
-  const apply = async (yaml: string, workspace: unknown, status = 200) =>
-    responseBody(await applyBlocks(request(`panel/facilities/${id}/plan/blocks/apply`, "POST", { yaml, workspace }, { cookie: director }), params({ id })), status);
+  const call = async (body: unknown, status = 200) =>
+    responseBody(await flow(request(`panel/facilities/${id}/plan/flow`, "POST", body, { cookie: director }), params({ id })), status);
 
-  const plan = await open(draft);
-  if (!plan.ok) throw new Error(plan.message);
-  const [rule] = plan.workspace.blocks.blocks;
-  const step = rule.inputs!.DO.block as PlanBlockState;
-  expect(step).toMatchObject({ type: "c_brama", fields: { METHOD: "lock" } });
+  const opened = PlanFlowResponseSchema.parse(await call({ yaml: draft }));
+  if (!opened.ok) throw new Error(opened.message);
+  const rule = opened.flows.find((f) => f.name === "Brama na koniec")!;
+  expect(rule.summary).toBe("Koniec rezerwacji");
+  expect(rule.nodes.map((n) => n.code)).toEqual(["when", "brama.lock"]);
+  const path = rule.path;
 
-  // The director drags in a second lock and swaps the first for a method the lock does not have.
-  step.next = { block: { type: "c_zaplecze", id: "nowy", fields: { METHOD: "lock" } } };
-  step.fields!.METHOD = "blink";
-  const broken = PlanBlocksApplyResponseSchema.parse(await apply(draft, plan.workspace));
-  expect(broken.ok).toBe(false);
-  expect(broken.yaml).toContain("      - brama.blink\n      - zaplecze.lock\n");
-  expect(broken.issues).toEqual([{ blockId: step.id, message: expect.stringContaining("Brak metody „blink”"), severity: "error" }]);
+  // The director adds a step from the palette at the end of the rule: the rest of the text stays byte for byte.
+  const added = PlanFlowResponseSchema.parse(await call({ yaml: draft, edit: { op: "insert", list: [...path, "do"], index: 1, code: "dispatcher.notify" } }));
+  expect(added.yaml).toBe(draft.replace("      - brama.lock\n", "      - brama.lock\n      - dispatcher.notify: { text: \"\" }\n"));
+  if (!added.ok) throw new Error(added.message);
+  expect(added.flows.find((f) => f.name === "Brama na koniec")!.nodes.map((n) => n.title)).toContain("Dyspozytor: powiadom");
 
-  // Fixed, plus a bulk cancel without a space filter: allowed, but the block carries the warning.
-  step.fields!.METHOD = "hold_open";
-  step.next.block!.next = { block: { type: "s_bulk", id: "masowo", fields: { METHOD: "cancel" }, inputs: {
-    FILTERS: { block: { type: "a_expr", fields: { NAME: "date" }, inputs: { VALUE: { block: { type: "e_ref", fields: { PATH: "today" } } } } } },
-  } } };
-  const fixed = PlanBlocksApplyResponseSchema.parse(await apply(broken.yaml, plan.workspace));
-  expect(fixed).toMatchObject({ ok: true, errors: [], changedSections: ["rules"] });
-  expect(fixed.issues).toEqual([{ blockId: "masowo", message: expect.stringContaining("bez filtra space"), severity: "warning" }]);
-  expect(fixed.summary?.rules).toEqual([{ name: "Brama na koniec", when: "booking.ended" }]);
-
-  // A plan the blocks cannot show says where to fix the text; writing into it is refused.
-  const gap = await open(`${published}
-rules:
-  - name: X
-    when: booking.ended
-    if: limit >
-    do: [brama.lock]
-`);
-  expect(gap).toMatchObject({ ok: false, line: published.split("\n").length + 4, message: expect.stringContaining("popraw w YAML") });
-  expect(await apply("rules: [", plan.workspace, 422)).toMatchObject({ error: "plan_invalid" });
-  expect((await blocks(request(`panel/facilities/${id}/plan/blocks`, "POST", { yaml: draft }), params({ id }))).status).toBe(401);
+  // Broken text cannot be edited from the flow view; reading it points at the line to fix.
+  expect(await call({ yaml: "rules: [", edit: { op: "remove", path: ["rules", 0] } }, 422)).toMatchObject({ error: "plan_invalid" });
+  expect(PlanFlowResponseSchema.parse(await call({ yaml: "rules: [" }))).toMatchObject({ ok: false, line: 1 });
+  expect((await flow(request(`panel/facilities/${id}/plan/flow`, "POST", { yaml: draft }), params({ id }))).status).toBe(401);
 });

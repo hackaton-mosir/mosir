@@ -6,7 +6,5 @@ export { parseExpr, printExpr, evaluate, evalArgs, chainOf, chainsIn, truthy, va
 export type { Node as ExprNode, Arg as ExprArg, Chain, HostObject, EvalArgs, Scope, Range } from "./expr";
 export { parseTemplate, renderTemplate, walkTemplate, isTemplated, TemplateError } from "./template";
 export type { Part as TemplatePart, RenderHooks } from "./template";
-export { applyBlocks, blockIssues, planBlocks } from "./blocks";
-export type { AppliedBlocks, BlockDef, BlockIssue, BlockPlan, BlockState, Toolbox, Workspace as BlockWorkspace } from "./blocks";
 export { planFlow, applyFlowEdit, describeTrigger } from "./flow";
 export type { PlanFlow, FlowGraph, FlowNode, FlowEdge, FlowSlot, FlowParam, FlowEdit, FlowCategory, FlowPaletteGroup, FlowPaletteItem } from "./flow";

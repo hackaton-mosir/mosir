@@ -23,7 +23,7 @@ Compose uruchamia Postgresa 16, jednorazową migrację i seed, serwer WWW oraz o
 | [localhost:3000](http://localhost:3000/) | Portal mieszkańca: wyszukiwanie, obiekty, rezerwacja |
 | [/mapa](http://localhost:3000/mapa) | Mapa obiektów z dostępnością (kafelki OpenFreeMap wymagają internetu) |
 | [/panel](http://localhost:3000/panel) | Wybór konta, obiekty, ustawienia, kalendarz roku szkolnego, rezerwacje i zdarzenia |
-| [/panel/obiekty/sala-husarska/plan](http://localhost:3000/panel/obiekty/sala-husarska/plan) | Edytor planu obiektu: Przepływ, Bloki, Wiadomości i dane, YAML |
+| [/panel/obiekty/sala-husarska/plan](http://localhost:3000/panel/obiekty/sala-husarska/plan) | Edytor planu obiektu: Przepływ, Wiadomości i dane, YAML |
 | [/dyspozytor](http://localhost:3000/dyspozytor) | Panel operatora MOSiR |
 | [/panel/raport](http://localhost:3000/panel/raport) | Raport miesięczny pilotażu i CSV |
 | [/dev](http://localhost:3000/dev) | Zegar biznesowy, reset i skróty scenariuszy |
@@ -399,20 +399,17 @@ Tabela aktualizuje założenia z [pierwotnej wizji](docs/Tab_1.md) do stanu impl
 | Kod nie działa na miejscu | Domofon zgłasza wezwanie; operator może zlecić zdalne otwarcie albo wydać kod serwisowy na jeden punkt na 30 min, zawsze z powodem. | Nowy kod wymaga łączności do instalacji; przy offline poczeka na powrót zamka bez przedłużania ważności. |
 | Brak prądu lub uszkodzony zamek | Symulator nie realizuje fizycznego obejścia. | Proponowana procedura pilotażu: klucz awaryjny w kontrolowanym depozycie, weryfikacja rezerwacji przez dyspozytora i zapis interwencji. Nie jest to wdrożona funkcja. |
 
-### Plan obiektu: tekst jest źródłem prawdy, bloki i przepływ są widokami
+### Plan obiektu: tekst jest źródłem prawdy, przepływ jest widokiem
 
-Zachowanie obiektu (przestrzenie, urządzenia, płatności, reguły `when/if/do`, akcje i wiadomości) opisuje plan w YAML-u ([język](docs/dsl/jezyk.md), [jak pisać](docs/dsl/jak-pisac.md), [jak działa](docs/dsl/jak-dziala.md)). Dyrektor nie musi go jednak pisać ręcznie. [Edytor planu](http://localhost:3000/panel/obiekty/sala-husarska/plan) ma cztery widoki tego samego tekstu:
+Zachowanie obiektu (przestrzenie, urządzenia, płatności, reguły `when/if/do`, akcje i wiadomości) opisuje plan w YAML-u ([język](docs/dsl/jezyk.md), [jak pisać](docs/dsl/jak-pisac.md), [jak działa](docs/dsl/jak-dziala.md)). Dyrektor nie musi go jednak pisać ręcznie. [Edytor planu](http://localhost:3000/panel/obiekty/sala-husarska/plan) ma trzy widoki tego samego tekstu:
 
 - **Przepływ** to graf kroków reguły lub akcji z warunkami i gałęziami, paletą kroków z katalogu DSL, inspektorem parametrów i błędami przy węzłach (`POST …/plan/flow`).
-- **Bloki** pokazują reguły i akcje jako bloki Blockly (`POST …/plan/blocks`, `…/plan/blocks/apply`). Definicje i przybornik serwer generuje z planu. Czego nie da się pokazać jako blok, edytor wskazuje linią do poprawy w YAML-u.
 - **Wiadomości i dane** to formularz szablonów wiadomości i krótkie fragmenty pozostałych sekcji.
 - **YAML** to tekst z podświetleniem i błędami kompilatora (linia, kolumna).
 
 ![Edytor planu: widok Przepływ](docs/img/plan-przeplyw.png)
 
-![Edytor planu: widok Bloki](docs/img/plan-bloki.png)
-
-Każda edycja w widoku wizualnym podmienia tylko zmieniony fragment YAML-a, a publikacja przechodzi tą samą walidacją i wersjonowaniem co tekst. Dzięki temu nie ma drugiego modelu do synchronizacji, a historia wersji planu pozostaje jedna. Testy sprawdzają, że przejście plan → bloki → plan zachowuje znaczenie każdego planu demo, także w prawdziwym Blockly uruchomionym w Node ([blocks.test.ts](src/modules/dsl/blocks.test.ts)).
+Każda edycja w widoku wizualnym podmienia tylko zmieniony fragment YAML-a, a publikacja przechodzi tą samą walidacją i wersjonowaniem co tekst. Dzięki temu nie ma drugiego modelu do synchronizacji, a historia wersji planu pozostaje jedna. Testy sprawdzają, że edycja z przepływu zmienia tylko swój fragment tekstu i że każdy plan demo daje się otworzyć jako przepływ ([flow.test.ts](src/modules/dsl/flow.test.ts)).
 
 ### Portal mieszkańca na telefonie i komputerze
 
