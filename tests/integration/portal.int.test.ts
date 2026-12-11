@@ -111,3 +111,25 @@ test("portal cancels before the deadline and refunds a conflicted occurrence", a
   expect(refunded).not.toHaveProperty("error");
   expect(await getReservation(schoolBooking.token)).toMatchObject({ status: "cancelled", pin: "", occurrences: [{ status: "refunded" }] });
 });
+
+test("nearby proposals: same kind of facility, free for the whole requested time, never the one picked", async () => {
+  const { findNearby } = await import("@/src/server/portal");
+  // 19.12 Orlik Husarska is closed all day for maintenance; Orlik Kraśnicka is ~1.6 km away.
+  const wanted = "2026-12-19T15:00:00Z";
+  expect((await getAvailability("orlik-husarska"))!.find(d => d.date === "2026-12-19")!.slots.every(s => s.state === "maintenance")).toBe(true);
+  const found = await findNearby("orlik-husarska", wanted, 2);
+  if ("error" in found) throw new Error(found.message);
+  expect(found).toEqual([expect.objectContaining({ slug: "orlik-krasnicka", typeLabel: "Orlik", start: "2026-12-19T15:00:00.000Z", end: "2026-12-19T17:00:00.000Z", slots: 2 })]);
+  expect(found[0].distanceKm).toBeGreaterThan(0); expect(found[0].distanceKm).toBeLessThan(5);
+  expect(found[0].priceGrosze).toBe((await quote("orlik-krasnicka", wanted, 2) as { priceGrosze: number }).priceGrosze);
+  // Once the nearby facility is taken for part of that time it is no longer proposed.
+  const taken = await createReservation({ slug: "orlik-krasnicka", start: "2026-12-19T16:00:00Z", slots: 1, email: "nearby@example.test", consent: true, idempotencyKey: randomUUID() });
+  if ("error" in taken) throw new Error(taken.message);
+  expect(await findNearby("orlik-husarska", wanted, 2)).toEqual([]);
+  expect(await findNearby("orlik-husarska", wanted, 1)).toHaveLength(1);
+  // The only pool has no facility of the same kind to offer.
+  expect(await findNearby("basen-rury", wanted, 1)).toEqual([]);
+  expect(await findNearby("missing", wanted, 1)).toMatchObject({ error: "not_found" });
+  expect(await findNearby("orlik-husarska", "nonsense", 1)).toMatchObject({ error: "not_aligned" });
+  expect(await findNearby("orlik-husarska", wanted, 99)).toMatchObject({ error: "too_many_slots" });
+});

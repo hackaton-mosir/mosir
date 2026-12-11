@@ -14,3 +14,21 @@ describe("public block reasons", () => {
     expect(html).not.toContain("<button");
   });
 });
+
+describe("nearby probe on blocked slots", () => {
+  const blocked = (state: "taken" | "too_soon") => ({ id: "slot", start: "2026-12-15T17:00:00Z", end: "2026-12-15T18:00:00Z", state, price: 0 });
+  it("turns a taken slot into a button that asks for nearby facilities", () => {
+    const html = renderToStaticMarkup(createElement(SlotGrid, {
+      slots: [blocked("taken")], selected: [], onToggle: () => {}, onBlockedSelect: () => {}, probed: "slot",
+    }));
+    expect(html).toContain("<button");
+    expect(html).toContain('aria-pressed="true"');
+    expect(html).toContain("pokaż wolne obiekty w pobliżu");
+  });
+  it("keeps too-soon slots inert, because nearby facilities are too soon as well", () => {
+    const html = renderToStaticMarkup(createElement(SlotGrid, {
+      slots: [blocked("too_soon")], selected: [], onToggle: () => {}, onBlockedSelect: () => {},
+    }));
+    expect(html).not.toContain("<button");
+  });
+});

@@ -23,3 +23,5 @@ export async function manageReservationAction(token: string, data: FormData) {
   revalidatePath(`/r/${token}`); revalidatePath("/szukaj");
   redirect(`/r/${token}${"error" in result ? `?error=${result.error}` : ""}`);
 }
+/** Read-only: called when a resident taps a blocked slot in the facility calendar. */
+export async function findNearbyAction(slug: string, start: string, slots: number) { return portal.findNearby(slug, start, slots, await portal.facilityCatalog()); }

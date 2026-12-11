@@ -8,6 +8,8 @@ import { SeriesBooking } from "@/components/portal/booking/SeriesBooking";
 import { AppBar } from "@/components/portal/app-bar/AppBar";
 import { DayStrip } from "@/components/portal/day-strip/DayStrip";
 import { SlotLegend } from "@/components/portal/listing/SlotLegend";
+import { NearbyProbePanel } from "@/components/portal/nearby/NearbyProbePanel";
+import { useNearbyProbe } from "@/components/portal/nearby/useNearbyProbe";
 import { PortalShell } from "@/components/portal/portal-shell/PortalShell";
 import { SlotGrid } from "@/components/portal/slot-grid/SlotGrid";
 import { StickyCta } from "@/components/portal/sticky-cta/StickyCta";
@@ -30,6 +32,7 @@ export function ListingAvailability({ listing, days, introduction, children, ide
   const [mode, setMode] = useState<"single" | "recurring">("single");
   const [date, setDate] = useState(days[0]?.date ?? "");
   const [selected, setSelected] = useState<readonly string[]>([]);
+  const nearby = useNearbyProbe(listing.slug);
   const day = days.find((item) => item.date === date) ?? days[0];
   const stillFree = day?.slots.filter((slot) => selected.includes(slot.id) && slot.state === "free") ?? [];
   // A refresh may take a selected slot away. Require a fresh choice of the whole range.
@@ -78,11 +81,17 @@ export function ListingAvailability({ listing, days, introduction, children, ide
           <span className="text-sm text-muted-foreground">maks. {facility.maxSlots * facility.slotMinutes} min</span>
         </div>
         {day ? <>
-          <DayStrip dates={days.map((item) => item.date)} value={day.date} onChange={(next) => { setDate(next); setSelected([]); }} />
-          <p className="text-sm text-muted-foreground">Cena za {facility.slotMinutes} min. Łącz sąsiednie wolne godziny.</p>
+          <DayStrip dates={days.map((item) => item.date)} value={day.date} onChange={(next) => { setDate(next); setSelected([]); nearby.clear(); }} />
+          <p className="text-sm text-muted-foreground">Cena za {facility.slotMinutes} min. Łącz sąsiednie wolne godziny. Zajęta godzina? Stuknij ją, a pokażemy wolne obiekty w pobliżu.</p>
           <div className="[&_li]:min-w-0 [&_li>div>span:last-child]:flex-wrap [&_li>div>span:last-child]:justify-center [&_button]:motion-reduce:transform-none [&_button]:motion-reduce:transition-none">
-            <SlotGrid slots={day.slots} selected={validIds} onToggle={(id) => setSelected(toggleSlot(validIds, id, day.slots, facility.maxSlots))} />
+            <SlotGrid slots={day.slots} selected={validIds} probed={nearby.probe.status === "idle" ? undefined : nearby.probe.slotId}
+              onToggle={(id) => { nearby.clear(); setSelected(toggleSlot(validIds, id, day.slots, facility.maxSlots)); }}
+              onBlockedSelect={(id) => {
+                const slot = day.slots.find((item) => item.id === id);
+                if (slot) nearby.select(id, slot.start);
+              }} />
           </div>
+          <NearbyProbePanel probe={nearby.probe} onClose={nearby.clear} />
           {!day.slots.some((slot) => slot.state === "free") && <p role="status" className="rounded-xl bg-muted p-4 text-sm">Brak wolnych godzin tego dnia. Wybierz inny dzień w kalendarzu.</p>}
           {selected.length > 0 && chosen.length === 0 && <p role="status" className="text-sm text-state-conflict">Wybrany termin nie jest już dostępny. Wybierz ponownie wolną godzinę.</p>}
           <SlotLegend />

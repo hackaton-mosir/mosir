@@ -3,19 +3,22 @@ import { ChevronRight, RefreshCw, TriangleAlert } from "lucide-react";
 import { AppBar } from "@/components/portal/app-bar/AppBar";
 import { PortalShell } from "@/components/portal/portal-shell/PortalShell";
 import { StickyCta } from "@/components/portal/sticky-cta/StickyCta";
+import { NearbyAlternatives } from "@/components/portal/nearby/NearbyAlternatives";
 import { CTA_CLASS } from "@/components/portal/ui";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { formatDateRange, formatPrice } from "@/lib/format";
+import type { NearbyAlternative } from "@/lib/portal/nearby";
 import type { Listing, PortalError, Quote } from "@/lib/portal/types";
 
 interface Props {
   readonly listing: Listing;
   readonly error: PortalError;
   readonly alternatives: readonly Quote[];
+  readonly nearby?: readonly NearbyAlternative[];
 }
 
-export function BookingUnavailable({ listing, error, alternatives }: Props) {
+export function BookingUnavailable({ listing, error, alternatives, nearby = [] }: Props) {
   const listingHref = `/o/${encodeURIComponent(listing.slug)}`;
   const taken = error.error === "slot_taken";
   return (
@@ -34,10 +37,11 @@ export function BookingUnavailable({ listing, error, alternatives }: Props) {
           {taken ? "Ten termin został właśnie zarezerwowany. Nic nie zapłaciłeś. Wybierz inną wolną godzinę." : `${error.message} Wróć do kalendarza i wybierz wolny termin.`}
         </AlertDescription>
       </Alert>
+      <NearbyAlternatives alternatives={nearby} />
       <h2 className="mk-heading text-xl wrap-anywhere">{listing.title}</h2>
       {alternatives.length > 0 && (
         <section aria-labelledby="alternatywy" className="flex flex-col gap-3">
-          <h3 id="alternatywy" className="mk-heading text-lg">Inne wolne terminy</h3>
+          <h3 id="alternatywy" className="mk-heading text-lg">Inne wolne terminy tutaj</h3>
           <ul className="flex flex-col gap-2">
             {alternatives.map((alternative) => (
               <li key={alternative.start}>

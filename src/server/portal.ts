@@ -15,12 +15,15 @@ import { hold, manageView, cancel, rebook, refundOccurrence, seriesPreview, expi
 import { createPaymentSession } from "@/src/modules/payments";
 import type { SeriesPreviewRequest } from "@/src/contracts/api/facilities";
 import { CreateReservationRequestSchema } from "@/src/contracts/api/reservations";
-import { locationFor } from "@/lib/portal/location";
+import { distanceKm, locationFor } from "@/lib/portal/location";
+import { findNearbyAlternatives, NEARBY_LIMIT, NEARBY_RADIUS_KM, type NearbyAlternative, type NearbyCandidate } from "@/lib/portal/nearby";
 import { loadCatalog, type Catalog, type CatalogEntry } from "./catalog";
 import { slotModel, reservationModel, portalError } from "@/lib/portal/core";
 import type { CreateReservationInput, Listing, SearchFilters, Slot, Result, Quote } from "@/lib/portal/types";
 
 export { facilityCatalog } from "./catalog-cache";
+
+const TYPE_LABEL = { orlik: "Orlik", sala: "Sala", basen: "Basen" } as const;
 
 function run<T>(fn: (ctx: Ctx) => Promise<T>): Promise<T> { bootstrap(); return withCtx({}, fn); }
 async function result<T>(fn: () => Promise<T>): Promise<Result<T>> {
@@ -35,7 +38,7 @@ async function listing(ctx: Ctx, entry: CatalogEntry, availability?: DaySlots[])
   const price = prices.length ? Math.min(...prices) : 0;
   const location = locationFor(record.slug, record.coords);
   const { district } = location;
-  return { slug: record.slug, facilityId: record.id, title: m.name, typeLabel: { orlik: "Orlik", sala: "Sala", basen: "Basen" }[m.type],
+  return { slug: record.slug, facilityId: record.id, title: m.name, typeLabel: TYPE_LABEL[m.type],
     today, description: m.description, bookingTypes: m.booking.types, cancelUntilHours: m.booking.cancelUntilHours,
     accessBeforeMinutes: m.access.valid.beforeMinutes, accessAfterMinutes: m.access.valid.afterMinutes,
     holdMinutes: m.booking.holdSettingKey ? Number(values[m.booking.holdSettingKey]) : m.booking.holdMinutes,
@@ -103,6 +106,39 @@ export async function quote(slug: string, start: string, slots: number): Promise
       chosen.push(slotModel({ ...s, start: s.start.toISOString(), end: s.end.toISOString() }));
     }
     return { slug, start: chosen[0].start, end: chosen.at(-1)!.end, slots, priceGrosze: chosen.reduce((n, s) => n + s.priceGrosze, 0) };
+  }));
+}
+/** Bounds live calendar reads per request: only the nearest facilities of the same kind are checked. */
+const NEARBY_CHECKED = NEARBY_LIMIT * 3;
+/** Same kind of facility, free for the whole `[start, start + slots)` the user wanted, nearest to the facility they picked. */
+export async function findNearby(slug: string, start: string, slots: number, catalog?: Catalog): Promise<Result<readonly NearbyAlternative[]>> {
+  return result(() => run(async ctx => {
+    if (!z.iso.datetime().safeParse(start).success) throw new DomainError("not_aligned");
+    const entries = catalog ?? await loadCatalog(ctx.tx);
+    const active = new Set((await ctx.tx.select({ id: facility.id }).from(facility).where(isNull(facility.disabledAt))).map(row => row.id));
+    const origin = entries.find(entry => entry.record.slug === slug && active.has(entry.record.id));
+    if (!origin) throw new DomainError("not_found");
+    const { model } = origin.record;
+    if (!Number.isInteger(slots) || slots < 1 || slots > model.booking.maxSlots) throw new DomainError("too_many_slots");
+    const interval = { start: new Date(start).toISOString(), end: addMinutes(new Date(start), slots * model.booking.slotMinutes).toISOString() };
+    const date = instantToLocal(new Date(start)).date;
+    const here = locationFor(slug, origin.record.coords).coords;
+    const nearest = entries
+      .filter(entry => entry !== origin && active.has(entry.record.id) && entry.record.model.type === model.type)
+      .map(entry => ({ entry, location: locationFor(entry.record.slug, entry.record.coords) }))
+      .map(item => ({ ...item, km: Math.round(distanceKm(here, item.location.coords) * 10) / 10 }))
+      .filter(item => item.km <= NEARBY_RADIUS_KM)
+      .sort((a, b) => a.km - b.km)
+      .slice(0, NEARBY_CHECKED);
+    const candidates: NearbyCandidate[] = [];
+    for (const { entry, location, km } of nearest) {
+      const m = entry.record.model;
+      const days = await freeSlots(ctx, entry.record.id, date, 1);
+      candidates.push({ slug: entry.record.slug, title: m.name, schoolName: entry.schoolName ?? m.school, district: location.district,
+        typeLabel: TYPE_LABEL[m.type], distanceKm: km, maxSlots: m.booking.maxSlots,
+        slots: days.flatMap(day => day.slots).map(s => slotModel({ ...s, start: s.start.toISOString(), end: s.end.toISOString() })) });
+    }
+    return findNearbyAlternatives(candidates, interval);
   }));
 }
 export async function createReservation(input: CreateReservationInput) {
