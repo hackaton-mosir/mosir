@@ -118,6 +118,7 @@ export const PlanResponseSchema = z.object({
   ...ServerTimeShape, facilityId: IdSchema, canPublish: z.boolean(),
   current: PlanVersionItemSchema, versions: z.array(PlanVersionItemSchema),
   template: z.object({ name: z.string(), yaml: z.string() }).nullable(),
+  legacyFormat: z.boolean().optional(),
   summary: PlanSummarySchema, dictionary: PlanDictionarySchema,
 });
 export const PlanCheckRequestSchema = z.object({ yaml: z.string().max(100_000) }).strict();

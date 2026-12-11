@@ -2,7 +2,8 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { expect, test } from "vitest";
 import { eq } from "drizzle-orm";
-import { accessGrant, eventLog } from "@/src/db/schema";
+import { accessGrant, eventLog, facility, planVersion } from "@/src/db/schema";
+import { newId } from "@/src/core/ids";
 import { AvailabilityResponseSchema, PlanCheckResponseSchema, PlanPublishResponseSchema, PlanResponseSchema } from "@/src/contracts/api";
 import { GET as plan } from "@/app/api/v1/panel/facilities/[id]/plan/route";
 import { POST as validate } from "@/app/api/v1/panel/facilities/[id]/plan/validate/route";
@@ -15,6 +16,39 @@ const fixture = httpSetup();
 const { db } = fixture;
 const yaml = readFileSync(resolve(process.cwd(), "plans/demo/orlik-husarska.yaml"), "utf8");
 const longerSlots = yaml.replace("slot: 60m", "slot: 90m");
+
+test("the plan tab opens a pre-DSL version and the director can replace it with a valid DSL plan", async () => {
+  const id = fixture.seed.facilities["orlik-krasnicka"];
+  const path = `panel/facilities/${id}/plan`;
+  const legacyYaml = "extends: orlik-samoobslugowy\n";
+  const newYaml = readFileSync(resolve(process.cwd(), "plans/demo/orlik-krasnicka.yaml"), "utf8");
+  const [stored] = await db.select().from(planVersion).where(eq(planVersion.facilityId, id));
+  const compiled = { ...stored.compiled };
+  delete compiled.dsl;
+  // Use a fresh version ID since the seed has already cached version 1 while building the calendar.
+  const legacyId = newId();
+  await db.transaction(async (tx) => {
+    await tx.update(planVersion).set({ status: "archived" }).where(eq(planVersion.id, stored.id));
+    await tx.insert(planVersion).values({ ...stored, id: legacyId, number: 2, compiled, yaml: legacyYaml });
+    await tx.update(facility).set({ currentPlanVersionId: legacyId }).where(eq(facility.id, id));
+  });
+
+  const operator = await loginHttp(fixture.seed.users.operator);
+  const director = await loginHttp(fixture.seed.users.lo9);
+  for (const [cookie, canPublish] of [[operator, false], [director, true]] as const) {
+    const view = PlanResponseSchema.parse(await responseBody(await plan(request(path, "GET", undefined, { cookie }), params({ id }))));
+    expect(view).toMatchObject({
+      canPublish, legacyFormat: true, current: { yaml: legacyYaml },
+      summary: { rules: [], actions: [], webhooks: [], extraSchedules: [], messages: [] },
+    });
+  }
+  const checked = PlanCheckResponseSchema.parse(await responseBody(await validate(request(`${path}/validate`, "POST", { yaml: newYaml }, { cookie: director }), params({ id }))));
+  expect(checked).toMatchObject({ ok: true, changedSections: expect.arrayContaining(["spaces", "rules", "messages"]) });
+  const published = PlanPublishResponseSchema.parse(await responseBody(await publish(request(`${path}/publish`, "POST", { yaml: newYaml, expectedVersion: 2 }, { cookie: director }), params({ id }))));
+  expect(published.number).toBe(3);
+  const after = PlanResponseSchema.parse(await responseBody(await plan(request(path, "GET", undefined, { cookie: director }), params({ id }))));
+  expect(after).toMatchObject({ legacyFormat: false, current: { yaml: newYaml }, versions: [{ status: "published" }, { status: "archived", yaml: legacyYaml }, { status: "archived" }] });
+});
 
 test("plan editor: director reads, checks and publishes; operator only reads a new version the portal uses at once", async () => {
   const id = fixture.seed.facilities["orlik-husarska"];

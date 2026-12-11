@@ -52,13 +52,13 @@ type Check = PlanCheckResponse & { yaml: string };
 function PlanWorkspace({ id, data, refresh }: { id: string; data: PlanResponse; refresh: () => void }) {
   const [draft, setDraft] = useState(data.current.yaml);
   const [check, setCheck] = useState<Check | null>(null);
-  const [checking, setChecking] = useState(false);
-  const [checkError, setCheckError] = useState<unknown>();
+  const [checkingYaml, setCheckingYaml] = useState<string | null>(null);
+  const [failedCheck, setFailedCheck] = useState<{ yaml: string; error: unknown }>();
   const [publishOpen, setPublishOpen] = useState(false);
   const [publishing, setPublishing] = useState(false);
   const [publishError, setPublishError] = useState<unknown>();
   const [tab, setTab] = useState("podglad");
-  const [mode, setMode] = useState<"przeplyw" | "dane" | "yaml">("przeplyw");
+  const [selectedMode, setMode] = useState<"przeplyw" | "dane" | "yaml">(data.legacyFormat ? "yaml" : "przeplyw");
   /** Errors and gaps point into the text, so going to one opens the YAML view. */
   function openText(line: number, column?: number) {
     setMode("yaml");
@@ -67,27 +67,27 @@ function PlanWorkspace({ id, data, refresh }: { id: string; data: PlanResponse; 
   const editor = useRef<PlanEditorHandle>(null);
   const request = useRef(0);
   const dirty = draft !== data.current.yaml;
-  const fresh = check?.yaml === draft ? check : null;
+  const viewingLegacy = data.legacyFormat && !dirty;
+  const emptyDraft = draft.trim() === "";
+  const canCheck = data.canPublish && !viewingLegacy && !emptyDraft;
+  const mode = viewingLegacy ? "yaml" : selectedMode;
+  const fresh = canCheck && check?.yaml === draft ? check : null;
+  const checking = canCheck && checkingYaml === draft;
+  const checkError = canCheck && failedCheck?.yaml === draft ? failedCheck.error : undefined;
 
   async function runCheck(yaml: string) {
+    if (!canCheck) return;
     const ticket = ++request.current;
-    setChecking(true);
+    setCheckingYaml(yaml);
     try {
       const result = await api(`${facilityPath(id)}/plan/validate`, PlanCheckResponseSchema, { method: "POST", body: JSON.stringify({ yaml }) });
-      if (ticket === request.current) { setCheck({ ...result, yaml }); setCheckError(undefined); }
+      if (ticket === request.current) { setCheck({ ...result, yaml }); setFailedCheck(undefined); }
     } catch (error) {
-      if (ticket === request.current) setCheckError(error);
+      if (ticket === request.current) setFailedCheck({ yaml, error });
     } finally {
-      if (ticket === request.current) setChecking(false);
+      if (ticket === request.current) setCheckingYaml(null);
     }
   }
-  // The published plan is checked once on open too: warnings (e.g. a secret without a value) show without editing.
-  useEffect(() => {
-    if (!data.canPublish) return;
-    const timer = setTimeout(() => void runCheck(data.current.yaml), 0);
-    return () => clearTimeout(timer);
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- once per loaded version (the workspace is keyed by it).
-  }, []);
   // Unpublished edits live only in this tab; leaving asks first.
   useEffect(() => {
     if (!dirty) return;
@@ -95,13 +95,13 @@ function PlanWorkspace({ id, data, refresh }: { id: string; data: PlanResponse; 
     window.addEventListener("beforeunload", warn);
     return () => window.removeEventListener("beforeunload", warn);
   }, [dirty]);
-  // Live check while typing; the button forces an immediate run.
+  // Show warnings on open for current DSL plans and debounce checks while editing.
   useEffect(() => {
-    if (!data.canPublish || !dirty) return;
-    const timer = setTimeout(() => void runCheck(draft), 650);
+    if (!canCheck) return;
+    const timer = setTimeout(() => void runCheck(draft), dirty ? 650 : 0);
     return () => clearTimeout(timer);
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- runCheck is stable for a given facility id.
-  }, [draft, dirty, data.canPublish]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the workspace is keyed by facility and version.
+  }, [draft, dirty, canCheck]);
 
   async function publish() {
     setPublishing(true);
@@ -141,7 +141,7 @@ function PlanWorkspace({ id, data, refresh }: { id: string; data: PlanResponse; 
               <FileCode2 className="size-4" aria-hidden /> wersja {data.current.number}
               {data.current.publishedAt && <span className="text-muted-foreground">· {new Date(data.current.publishedAt).toLocaleString("pl-PL", { timeZone: "Europe/Warsaw", dateStyle: "short", timeStyle: "short" })}</span>}
             </span>
-            <StatusPill status={status} count={errors.length} />
+            {!emptyDraft && <StatusPill status={status} count={errors.length} />}
           </div>
           <div className="flex flex-wrap gap-2">
             {dirty && (
@@ -149,7 +149,7 @@ function PlanWorkspace({ id, data, refresh }: { id: string; data: PlanResponse; 
                 <RotateCcw className="size-4" aria-hidden /> Cofnij zmiany
               </Button>
             )}
-            <Button variant="outline" className="h-11" onClick={() => void runCheck(draft)} disabled={checking || !data.canPublish}>
+            <Button variant="outline" className="h-11" onClick={() => void runCheck(draft)} disabled={checking || !canCheck}>
               {checking ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <ScanSearch className="size-4" aria-hidden />} Sprawdź
             </Button>
             {data.canPublish && (
@@ -165,10 +165,18 @@ function PlanWorkspace({ id, data, refresh }: { id: string; data: PlanResponse; 
             Plan ustala i publikuje szkoła. Podgląd tylko do odczytu.
           </p>
         )}
-        <Tabs value={mode} onValueChange={(value) => setMode(value as typeof mode)}>
+        {viewingLegacy && (
+          <p className="flex items-center gap-2 rounded-lg bg-amber-50 p-3 text-sm text-amber-950">
+            <AlertTriangle className="size-4 shrink-0" aria-hidden />
+            {data.canPublish
+              ? "Ten plan zapisano w starszym formacie. Aby przejść na aktualny DSL, wklej nowy plan w edytorze YAML, sprawdź go i opublikuj."
+              : "Ten plan zapisano w starszym formacie. Jego treść jest dostępna w widoku YAML."}
+          </p>
+        )}
+        <Tabs value={mode} onValueChange={(value) => setMode(value as typeof selectedMode)}>
           <TabsList aria-label="Sposób edycji planu">
-            <TabsTrigger value="przeplyw"><Workflow className="size-4" aria-hidden /> Przepływ</TabsTrigger>
-            <TabsTrigger value="dane">Wiadomości i dane</TabsTrigger>
+            <TabsTrigger value="przeplyw" disabled={viewingLegacy}><Workflow className="size-4" aria-hidden /> Przepływ</TabsTrigger>
+            <TabsTrigger value="dane" disabled={viewingLegacy}>Wiadomości i dane</TabsTrigger>
             <TabsTrigger value="yaml"><FileCode2 className="size-4" aria-hidden /> YAML</TabsTrigger>
           </TabsList>
         </Tabs>
@@ -178,6 +186,11 @@ function PlanWorkspace({ id, data, refresh }: { id: string; data: PlanResponse; 
         <div className={mode === "yaml" ? "" : "hidden"}>
           <PlanEditor ref={editor} value={draft} onChange={setDraft} errors={errors} warnings={warnings} readOnly={!data.canPublish} label="Plan obiektu w YAML" />
         </div>
+        {emptyDraft && (
+          <p role="status" className="rounded-lg bg-muted p-3 text-sm text-muted-foreground">
+            Plan jest pusty. Dodaj sekcję spaces z co najmniej jedną przestrzenią.
+          </p>
+        )}
         {checkError !== undefined && <ErrorState error={checkError} retry={() => void runCheck(draft)} />}
         {errors.length > 0 && (
           <div className="space-y-2">
@@ -217,7 +230,7 @@ function PlanWorkspace({ id, data, refresh }: { id: string; data: PlanResponse; 
             <TabsTrigger value="slownik"><BookOpen className="size-4" aria-hidden /> Słownik</TabsTrigger>
           </TabsList>
           <TabsContent value="podglad" className="mt-4">
-            {summary ? <Summary summary={summary} changed={changed} /> : (
+            {summary ? <Summary summary={summary} changed={changed} /> : !emptyDraft && (
               <p className="rounded-xl border border-dashed p-6 text-center text-sm text-muted-foreground">
                 {status === "errors" ? "Popraw błędy, a pokażemy, jak obiekt będzie działał." : "Sprawdzamy plan…"}
               </p>
@@ -225,7 +238,7 @@ function PlanWorkspace({ id, data, refresh }: { id: string; data: PlanResponse; 
           </TabsContent>
           <TabsContent value="integracje" className="mt-4">
             <PlanIntegrations facilityId={data.facilityId} yaml={draft} webhooks={(summary ?? data.summary).webhooks}
-              draftValid={!dirty || !!fresh?.ok} onSecretsChanged={() => { if (data.canPublish) void runCheck(draft); }} />
+              draftValid={!viewingLegacy && !emptyDraft && (!dirty || !!fresh?.ok)} onSecretsChanged={() => void runCheck(draft)} />
           </TabsContent>
           <TabsContent value="historia" className="mt-4">
             <ol className="space-y-2">

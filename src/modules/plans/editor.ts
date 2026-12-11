@@ -9,7 +9,7 @@ import {
 import type { FacilityCard } from "./types";
 import { loadPlan } from "./loader";
 import { sameJson } from "./source";
-import type { FacilityModel, PlanError } from "./types";
+import type { CompiledFacilityModel, FacilityModel, PlanError } from "./types";
 
 const CARD_FIELDS = ["slug", "urlSlug", "name", "type", "school", "address", "description", "amenities", "disciplines", "photoHue"] as const;
 /** The CMS part of a facility model: what the plan cannot change. */
@@ -20,6 +20,7 @@ export function cardOf(model: FacilityModel): FacilityCard {
 /** What the plan means, in the shape the panel renders next to the editor. */
 export function summarizePlan(model: FacilityModel): PlanSummary {
   const points = new Map(model.access.points.map((point) => [point.name, point]));
+  const { dsl } = model;
   return {
     name: model.name, type: model.type, slug: model.slug, template: null,
     resources: model.resources,
@@ -37,12 +38,12 @@ export function summarizePlan(model: FacilityModel): PlanSummary {
     })),
     activePath: model.access.path,
     valid: model.access.valid,
-    rules: model.dsl.rules.map((rule) => ({ name: rule.name, when: rule.when })),
-    actions: Object.entries(model.dsl.actions).map(([name, action]) => ({ name, label: action.label, who: action.who })),
+    rules: (dsl?.rules ?? []).map((rule) => ({ name: rule.name, when: rule.when })),
+    actions: Object.entries(dsl?.actions ?? {}).map(([name, action]) => ({ name, label: action.label, who: action.who })),
     // Plans compiled before secrets were tracked have no list; they are read as using none.
-    webhooks: Object.entries(model.dsl.webhooks).map(([name, hook]) => ({ name, dir: hook.dir, secrets: hook.dir === "out" ? hook.secrets ?? [] : [] })),
-    extraSchedules: Object.entries(model.dsl.schedules).filter(([, s]) => !s.builtin).map(([name, s]) => ({ name, label: s.label })),
-    messages: Object.keys(model.dsl.messages),
+    webhooks: Object.entries(dsl?.webhooks ?? {}).map(([name, hook]) => ({ name, dir: hook.dir, secrets: hook.dir === "out" ? hook.secrets ?? [] : [] })),
+    extraSchedules: Object.entries(dsl?.schedules ?? {}).filter(([, s]) => !s.builtin).map(([name, s]) => ({ name, label: s.label })),
+    messages: Object.keys(dsl?.messages ?? {}),
   };
 }
 
@@ -50,21 +51,21 @@ export function summarizePlan(model: FacilityModel): PlanSummary {
 export function changedSections(previous: FacilityModel, next: FacilityModel): string[] {
   const a = previous.dsl; const b = next.dsl;
   const changes: [string, boolean][] = [
-    ["spaces", !sameJson([previous.resources, previous.booking, a.spaces], [next.resources, next.booking, b.spaces])],
-    ["devices", !sameJson([previous.access, a.devices], [next.access, b.devices])],
-    ["payment", !sameJson(a.payment, b.payment)],
-    ["extra_schedules", !sameJson(a.schedules, b.schedules)],
-    ["extra_fields", !sameJson(a.fields, b.fields)],
-    ["webhooks", !sameJson(a.webhooks, b.webhooks)],
-    ["actions", !sameJson(a.actions, b.actions)],
-    ["rules", !sameJson(a.rules.map((rule) => ({ ...rule, line: 0 })), b.rules.map((rule) => ({ ...rule, line: 0 })))],
-    ["messages", !sameJson(a.messages, b.messages)],
+    ["spaces", !sameJson([previous.resources, previous.booking, a?.spaces], [next.resources, next.booking, b?.spaces])],
+    ["devices", !sameJson([previous.access, a?.devices ?? {}], [next.access, b?.devices ?? {}])],
+    ["payment", !sameJson(a?.payment, b?.payment)],
+    ["extra_schedules", !sameJson(a?.schedules ?? {}, b?.schedules ?? {})],
+    ["extra_fields", !sameJson(a?.fields ?? {}, b?.fields ?? {})],
+    ["webhooks", !sameJson(a?.webhooks ?? {}, b?.webhooks ?? {})],
+    ["actions", !sameJson(a?.actions ?? {}, b?.actions ?? {})],
+    ["rules", !sameJson((a?.rules ?? []).map((rule) => ({ ...rule, line: 0 })), (b?.rules ?? []).map((rule) => ({ ...rule, line: 0 })))],
+    ["messages", !sameJson(a?.messages ?? {}, b?.messages ?? {})],
   ];
   return changes.filter(([, changed]) => changed).map(([name]) => name);
 }
 
 export type PlanDraftCheck =
-  | { ok: true; model: FacilityModel; errors: []; warnings: PlanError[]; changedSections: string[] }
+  | { ok: true; model: CompiledFacilityModel; errors: []; warnings: PlanError[]; changedSections: string[] }
   | { ok: false; errors: PlanError[]; warnings: PlanError[]; changedSections: [] };
 
 /**

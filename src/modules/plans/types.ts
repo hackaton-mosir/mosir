@@ -48,12 +48,13 @@ export type FacilityModel = {
   lighting?: { device: string };
   settings: Record<string, SettingDeclaration>;
   /** Rules, actions, links, webhooks and messages of the plan (absent in plans published before the DSL). */
-  dsl: DslModel;
+  dsl?: DslModel;
 };
 
 export type PlanErrorCode = "dsl" | "warning";
 export type PlanError = { code: PlanErrorCode; line: number; column: number; message: string };
-export type LoadPlanResult = { ok: true; model: FacilityModel; warnings: PlanError[] } | { ok: false; errors: PlanError[]; warnings: PlanError[] };
+export type CompiledFacilityModel = FacilityModel & { dsl: DslModel };
+export type LoadPlanResult = { ok: true; model: CompiledFacilityModel; warnings: PlanError[] } | { ok: false; errors: PlanError[]; warnings: PlanError[] };
 /** Facility data owned by the CMS, never by the plan. */
 export type FacilityCard = Pick<FacilityModel,
   "slug" | "urlSlug" | "name" | "type" | "school" | "address" | "description" | "amenities" | "disciplines" | "photoHue">;

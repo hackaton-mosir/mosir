@@ -4,7 +4,7 @@
  * rules, actions, links and webhooks travel along in `model.dsl`.
  */
 import { BUILTIN_SCHEDULES, type DslModel } from "@/src/modules/dsl";
-import type { FacilityCard, FacilityModel, FacilitySeed, SettingDeclaration } from "./types";
+import type { CompiledFacilityModel, FacilityCard, FacilitySeed, SettingDeclaration } from "./types";
 
 const WEEK = [1, 2, 3, 4, 5, 6, 7];
 const LESSONS = [{ days: [1, 2, 3, 4, 5], from: "08:00", to: "15:00" }];
@@ -37,7 +37,7 @@ const human = (name: string) => {
   return text.charAt(0).toUpperCase() + text.slice(1);
 };
 
-export function toFacilityModel(dsl: DslModel, card: FacilityCard, seed: FacilitySeed = {}): FacilityModel {
+export function toFacilityModel(dsl: DslModel, card: FacilityCard, seed: FacilitySeed = {}): CompiledFacilityModel {
   const [spaceName, space] = Object.entries(dsl.spaces)[0];
   const groups = Object.values(space.sell);
   const recurring = space.recurring || groups.some((g) => g.recurring);
