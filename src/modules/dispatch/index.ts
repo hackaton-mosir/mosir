@@ -1,3 +1,5 @@
+import { retainEventLog } from "./event-retention";
+export { ensureEventLogRetention, retainEventLog } from "./event-retention";
 import { onCredentialsRejected, onBatteryReported, onDeviceOffline, onDeviceOnline, checkOffline, onDamageReported } from "./alerts";
 import { evaluateFacilityLights, onReservationChanged } from "./lights";
 export { ackAlert, resolveAlert, checkOffline, onCredentialsRejected, onBatteryReported, onDeviceOffline, onDeviceOnline } from "./alerts";
@@ -19,6 +21,6 @@ export const dispatchModule = {
     "reservation.conflicted": onReservationChanged,
     "occurrence.rebooked": onReservationChanged,
   },
-  jobs: { "dispatch.evaluate_lights": evaluateFacilityLights, "dispatch.check_offline": checkOffline },
+  jobs: { "dispatch.retain_event_log": retainEventLog, "dispatch.evaluate_lights": evaluateFacilityLights, "dispatch.check_offline": checkOffline },
 };
 export { listServiceTasks, takeServiceTask, completeServiceTask, cancelServiceTask } from "./service-tasks";

@@ -3,10 +3,14 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 // Boundaries only: the job queue, the business clock, the logger and real waiting.
 const bootstrap = vi.hoisted(() => vi.fn());
 const runDueJobs = vi.hoisted(() => vi.fn());
+const withCtx = vi.hoisted(() => vi.fn());
+const ensureEventLogRetention = vi.hoisted(() => vi.fn());
 const now = vi.hoisted(() => vi.fn());
 const logger = vi.hoisted(() => ({ error: vi.fn(), info: vi.fn(), warn: vi.fn() }));
 const sleep = vi.hoisted(() => vi.fn());
 
+vi.mock("./core/ctx", () => ({ withCtx }));
+vi.mock("./modules/dispatch", () => ({ ensureEventLogRetention }));
 vi.mock("./composition", () => ({ bootstrap }));
 vi.mock("./core/clock", () => ({ now }));
 vi.mock("./core/db", () => ({ closeDb: vi.fn() }));
@@ -32,6 +36,7 @@ beforeEach(() => {
   vi.resetAllMocks();
   now.mockResolvedValue(TICK);
   runDueJobs.mockResolvedValue(0);
+  withCtx.mockResolvedValue(undefined);
 });
 
 describe("runWorker", () => {
@@ -44,6 +49,8 @@ describe("runWorker", () => {
   it("runs the jobs due at the current business time on every tick, one second apart", async () => {
     await runWorker(stopAfter(3));
     expect(runDueJobs).toHaveBeenCalledTimes(3);
+    expect(withCtx).toHaveBeenCalledTimes(3);
+    expect(withCtx).toHaveBeenCalledWith({}, ensureEventLogRetention);
     expect(runDueJobs).toHaveBeenCalledWith(TICK);
     expect(sleep.mock.calls.map(([ms]) => ms)).toEqual([1000, 1000, 1000]);
   });

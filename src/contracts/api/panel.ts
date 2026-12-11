@@ -63,12 +63,17 @@ const ReportMetricsShape = {
   incidents: z.object({ BRUTE_FORCE: z.number().int().nonnegative(), LOW_BATTERY: z.number().int().nonnegative(), OFFLINE: z.number().int().nonnegative() }),
   incidentCount: z.number().int().nonnegative(),
 };
+const ReportCostShape = {
+  operatingCostGrosze: z.number().int().nonnegative(), resultGrosze: z.number().int(),
+  costPerSellableHourGrosze: z.number().nonnegative().nullable(),
+  costPerBookedHourGrosze: z.number().nonnegative().nullable(),
+};
 const ReportMetricsSchema = z.object(ReportMetricsShape);
 export const MonthlyReportResponseSchema = z.object({
   ...ServerTimeShape, month: ReportMonthSchema, timezone: z.literal("Europe/Warsaw"),
-  facilities: z.array(z.object({ id: IdSchema, slug: IdSchema, name: z.string(), ...ReportMetricsShape,
+  facilities: z.array(z.object({ id: IdSchema, slug: IdSchema, name: z.string(), ...ReportMetricsShape, ...ReportCostShape,
     baseline: ReportMetricsSchema.nullable() })),
-  totals: ReportMetricsSchema, baseline: ReportMetricsSchema.nullable(),
+  totals: z.object({ ...ReportMetricsShape, ...ReportCostShape }), baseline: ReportMetricsSchema.nullable(),
   utilisationChangePp: z.number().nullable(), bookedHoursChangePct: z.number().nullable(),
 });
 export type MonthlyReport = z.infer<typeof MonthlyReportResponseSchema>;

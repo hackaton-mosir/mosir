@@ -80,12 +80,15 @@ function ReportData({ report }: { report: MonthlyReport }) {
       </Card>
       <Card className="min-w-0 gap-4 p-5 sm:p-6">
         <h2 className="mk-heading text-2xl">Wyniki według obiektu</h2>
-        <p className="text-sm text-muted-foreground">Na małym ekranie przesuń tabelę w bok. Incydenty obejmują także alerty już rozwiązane.</p>
+        <p className="text-sm text-muted-foreground">Założenia demonstracyjne: miesięcznie na obiekt 1000 zł udziału centrum zdalnego; energia i serwis: Orlik 1800 zł, sala 2500 zł, basen 15 000 zł (z obsługą ratowniczą); baterie: odpowiednio 20, 30 i 100 zł. Prowizja płatności: 1,5% przychodu. Pełny miesiąc, bez nakładów inwestycyjnych. Wynik = przychód − koszt. Koszt godziny = koszt / dostępne lub zarezerwowane godziny; „—” oznacza brak godzin. Incydenty obejmują także alerty już rozwiązane. Na małym ekranie przesuń tabelę w bok.</p>
         <Table>
           <TableHeader><TableRow>
             <TableHead>Obiekt</TableHead><TableHead className="text-right">Godziny</TableHead>
             <TableHead className="text-right">Dostępne h</TableHead><TableHead className="text-right">Wykorzystanie</TableHead>
-            <TableHead className="text-right">Przychód</TableHead><TableHead className="text-right">Próby włamania</TableHead>
+            <TableHead className="text-right">Przychód</TableHead><TableHead className="text-right">Koszt miesięczny</TableHead>
+            <TableHead className="text-right">Koszt godziny udostępnionej</TableHead>
+            <TableHead className="text-right">Koszt godziny wykorzystanej</TableHead>
+            <TableHead className="text-right">Wynik</TableHead><TableHead className="text-right">Próby włamania</TableHead>
             <TableHead className="text-right">Niska bateria</TableHead><TableHead className="text-right">Offline</TableHead>
           </TableRow></TableHeader>
           <TableBody>
@@ -96,6 +99,10 @@ function ReportData({ report }: { report: MonthlyReport }) {
                 <TableCell className="text-right tabular-nums">{number(row.sellableHours)}</TableCell>
                 <TableCell className="text-right tabular-nums">{number(row.utilisationPct)}%</TableCell>
                 <TableCell className="text-right tabular-nums">{money(row.revenueGrosze)}</TableCell>
+                <TableCell className="text-right tabular-nums">{money(row.operatingCostGrosze)}</TableCell>
+                <TableCell className="text-right tabular-nums">{row.costPerSellableHourGrosze === null ? "—" : money(row.costPerSellableHourGrosze)}</TableCell>
+                <TableCell className="text-right tabular-nums">{row.costPerBookedHourGrosze === null ? "—" : money(row.costPerBookedHourGrosze)}</TableCell>
+                <TableCell className="text-right tabular-nums">{money(row.resultGrosze)}</TableCell>
                 <TableCell className="text-right tabular-nums">{row.incidents.BRUTE_FORCE}</TableCell>
                 <TableCell className="text-right tabular-nums">{row.incidents.LOW_BATTERY}</TableCell>
                 <TableCell className="text-right tabular-nums">{row.incidents.OFFLINE}</TableCell>
