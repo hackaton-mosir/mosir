@@ -34,6 +34,8 @@ import { LiveFeed } from "./feed";
 import { UnlockForm } from "./unlock-form";
 import { ServiceCodeForm } from "./service-code-form";
 import { ServiceTasksSection } from "./service-tasks";
+import { SimulatedCamera } from "./camera";
+import { DispatchKpis } from "./kpis";
 import { DamageHistory } from "./damage-history";
 import { deviceLabel } from "@/lib/device-label";
 
@@ -102,6 +104,7 @@ function FacilityCard({
               : "Wyłączone"}
         </span>
       </div>
+      <SimulatedCamera facility={facility} serverNow={serverNow} />
       <ul className="space-y-3 rounded-lg bg-muted/50 p-3">
         {facility.devices.length === 0 && (
           <li className="text-sm text-muted-foreground">Brak urządzeń</li>
@@ -266,6 +269,7 @@ export function DispatchScreen() {
       {resource.error !== undefined && (
         <ErrorState error={resource.error} retry={resource.refresh} />
       )}
+      {data && <DispatchKpis data={data} />}
       {data?.intercomCalls.map((call) => {
         const facility = data.facilities.find(
           (item) => item.slug === call.facilitySlug,

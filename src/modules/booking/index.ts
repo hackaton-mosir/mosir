@@ -17,3 +17,4 @@ export const bookingModule = { name: "booking", events: { "payment.succeeded": o
   jobs: { "booking.anonymise": anonymiseReservation, "booking.hold_expired": holdExpired, "booking.occurrence_ended": occurrenceEnded, "booking.conflict_deadline": conflictDeadline } };
 
 export { recoveryEmailHash, recoverReservationLinks } from "./app/recovery";
+export { paidDispatchOccurrences } from "./app/dispatch-kpis";
