@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 import { Compass, Map as MapIcon, Search, Ticket } from "lucide-react";
 
 import { cn } from "@/lib/utils";
+import { countExploreClick } from "@/components/portal/pink-theme";
 
 const ITEMS = [
   { href: "/", label: "Odkrywaj", Icon: Compass },
@@ -31,6 +32,7 @@ function NavLinks({ pathname }: { pathname: string }) {
           const active = pathname === href || (href === "/moje-rezerwacje" && pathname.startsWith("/r/"));
           return (
             <Link key={href} href={href} aria-current={active ? "page" : undefined}
+              onNavigate={href === "/" ? countExploreClick : undefined}
               className={cn("flex h-14 flex-col items-center justify-center gap-0.5 text-xs font-medium focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-ring", active ? "text-foreground" : "text-muted-foreground hover:text-foreground")}>
               <Icon className={cn("size-6", active && "stroke-[2.5]")} aria-hidden />
               {label}
