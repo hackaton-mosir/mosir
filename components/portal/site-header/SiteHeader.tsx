@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 
 import { cn } from "@/lib/utils";
+import { countExploreClick } from "@/components/portal/pink-theme";
 
 const ITEMS = [
   { href: "/", label: "Odkrywaj" },
@@ -42,6 +43,7 @@ function HeaderBar({ pathname }: { readonly pathname: string }) {
               return (
                 <li key={href}>
                   <Link href={href} aria-current={active ? "page" : undefined}
+                    onNavigate={href === "/" ? countExploreClick : undefined}
                     className={cn("inline-flex h-10 items-center rounded-full px-4 text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
                       active ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-secondary hover:text-foreground")}>
                     {label}

@@ -137,6 +137,38 @@
   --sidebar-ring: oklch(0.556 0 0);
 }
 
+:root.pink-theme {
+  --background: #fff0f7;
+  --foreground: #45112f;
+  --card: #fff8fc;
+  --card-foreground: var(--foreground);
+  --popover: var(--card);
+  --popover-foreground: var(--foreground);
+  --primary: #ab2162;
+  --primary-foreground: #fff;
+  --secondary: #fbd9ea;
+  --secondary-foreground: var(--foreground);
+  --muted: #fce4f0;
+  --muted-foreground: #75435e;
+  --accent: #f8cce3;
+  --accent-foreground: var(--foreground);
+  --border: #ebbad3;
+  --input: #a76b8b;
+  --ring: var(--primary);
+  --sidebar: var(--muted);
+  --sidebar-foreground: var(--foreground);
+  --sidebar-primary: var(--primary);
+  --sidebar-primary-foreground: var(--primary-foreground);
+  --sidebar-accent: var(--accent);
+  --sidebar-accent-foreground: var(--foreground);
+  --sidebar-border: var(--border);
+  --sidebar-ring: var(--ring);
+  --mk-hero: var(--primary);
+  --mk-hero-foreground: var(--primary-foreground);
+  --mk-map-land: var(--secondary);
+  --mk-map-road: var(--card);
+}
+
 @layer base {
   * {
     @apply border-border outline-ring/50;
