@@ -11,6 +11,14 @@ Krótko: **pisz tylko to, czym ten obiekt różni się od innych.** Dobry plan z
 5. **`messages`.** Na końcu. Domyślne wiadomości są dobre; nadpisuj, gdy chcesz pokazać przycisk akcji, zdjęcie wejścia albo specyficzną instrukcję.
 6. **Sprawdzenie:** walidacja w edytorze, potem symulacja zdarzeń (sekcja 6).
 
+**Edytor w panelu ma trzy widoki tego samego tekstu.**
+
+- **Bloki.** Reguły i akcje układa się jak w Scratchu. Każda zmiana od razu przepisuje sekcje `rules` i `actions`. Błąd kompilatora pokazuje się na bloku, którego dotyczy. Pusty slot jest zawsze błędem, więc planu z dziurą nie da się opublikować.
+- **Wiadomości i dane.** Wiadomości mają formularz (temat i treść). Pozostałe sekcje to krótkie pola z YAML-em.
+- **YAML.** Pełny tekst planu.
+
+Bloki pokazują cały język. Jeśli tekstu nie da się pokazać jako bloki (błąd składni, wyrażenie, które się nie parsuje, nieznana opcja), edytor wskazuje linię do poprawienia w YAML-u.
+
 ## 2. Czego nie pisać
 
 System robi to sam. Takie reguły są zbędne, a często szkodliwe:

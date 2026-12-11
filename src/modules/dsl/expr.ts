@@ -7,7 +7,7 @@
 export type Arg = { name?: string; value: Node };
 export type BinOp = "+" | "-" | "*" | "/" | "%" | "==" | "!=" | "<" | "<=" | ">" | ">=" | "in" | "and" | "or";
 export type Node =
-  | { k: "lit"; v: string | number | boolean | null; at: number }
+  | { k: "lit"; v: string | number | boolean | null; at: number; raw?: string }
   | { k: "id"; name: string; at: number }
   | { k: "list"; items: Node[]; at: number }
   | { k: "member"; obj: Node; name: string; at: number }
@@ -22,7 +22,7 @@ export class ExprError extends Error {
 }
 
 type Token =
-  | { t: "num"; v: number; at: number }
+  | { t: "num"; v: number; at: number; raw: string }
   | { t: "str"; v: string; at: number }
   | { t: "id"; v: string; at: number }
   | { t: "op"; v: string; at: number }
@@ -49,7 +49,7 @@ function tokenize(src: string): Token[] {
       const unit = /^(ms|zł|s|m|h|d|w)(?![\p{L}\p{N}_])/u.exec(rest);
       if (unit) { v = unit[1] === "zł" ? Math.round(v * 100) : v * UNITS[unit[1]]; j += unit[1].length; }
       else if (rest[0] === "%" && !/^%\s*[\p{L}\p{N}_(]/u.test(rest)) { v = v / 100; j += 1; }
-      out.push({ t: "num", v, at }); i = j; continue;
+      out.push({ t: "num", v, at, raw: src.slice(i, j) }); i = j; continue;
     }
     if (c === '"' || c === "'") {
       let j = i + 1; let v = "";
@@ -161,7 +161,7 @@ class Parser {
   }
   private primary(): Node {
     const t = this.next();
-    if (t.t === "num") return { k: "lit", v: t.v, at: t.at };
+    if (t.t === "num") return { k: "lit", v: t.v, at: t.at, raw: t.raw };
     if (t.t === "str") return { k: "lit", v: t.v, at: t.at };
     if (t.t === "id") {
       if (t.v === "true" || t.v === "false") return { k: "lit", v: t.v === "true", at: t.at };
@@ -205,6 +205,34 @@ export function tryParseExpr(src: string): Node | ExprError {
     /* v8 ignore next -- only syntax errors are expected; anything else is a bug and must surface */
     if (!(e instanceof ExprError)) throw e;
     return e;
+  }
+}
+
+const PREC: Record<BinOp, number> = { or: 1, and: 2, "==": 4, "!=": 4, "<": 4, "<=": 4, ">": 4, ">=": 4, in: 4, "+": 6, "-": 6, "*": 7, "/": 7, "%": 7 };
+
+/** Writes a tree back as source that parses to the same tree. Numbers keep how they were written (30m, 100%, 20zł). */
+export function printExpr(node: Node): string {
+  return print(node)[0];
+}
+
+function print(node: Node): [string, number] {
+  const wrap = (n: Node, min: number) => { const [text, prec] = print(n); return prec < min ? `(${text})` : text; };
+  switch (node.k) {
+    case "lit":
+      if (node.raw !== undefined) return [node.raw, 9];
+      if (typeof node.v === "string") return [`"${node.v.replace(/\\/g, "\\\\").replace(/"/g, '\\"')}"`, 9];
+      return [String(node.v), 9];
+    case "id": return [node.name, 9];
+    case "list": return [`[${node.items.map(printExpr).join(", ")}]`, 9];
+    case "member": return [`${wrap(node.obj, 9)}.${node.name}`, 9];
+    case "call": return [`${wrap(node.fn, 9)}(${node.args.map((a) => (a.name ? `${a.name} = ` : "") + printExpr(a.value)).join(", ")})`, 9];
+    case "un": return node.op === "not" ? [`not ${wrap(node.arg, 3)}`, 3] : [`-${wrap(node.arg, 8)}`, 8];
+    case "range": return [`${wrap(node.from, 6)}..${wrap(node.to, 6)}`, 5];
+    case "bin": {
+      const p = PREC[node.op];
+      // Comparisons do not chain; the others are left-associative, so only the right side needs a tighter level.
+      return [`${wrap(node.l, p === 4 ? 5 : p)} ${node.op} ${wrap(node.r, p + 1)}`, p];
+    }
   }
 }
 

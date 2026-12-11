@@ -4,6 +4,7 @@ import { DomainError } from "@/src/core/errors";
 import { lockKeys } from "@/src/core/locks";
 import { planVersion } from "@/src/db/schema";
 import { recomputeBlocks } from "@/src/modules/calendar";
+import { applyBlocks, blockIssues, planBlocks, type BlockWorkspace } from "@/src/modules/dsl";
 import { checkPlanDraft, planDictionary, planVersions, publishPlan, summarizePlan } from "@/src/modules/plans";
 import { staffActor, staffFacility } from "./panel";
 import type { Session } from "./session";
@@ -27,6 +28,24 @@ export async function checkPanelPlan(ctx: Ctx, id: string, yaml: string, session
   const check = checkPlanDraft(yaml, { current: record.model });
   return { ok: check.ok, errors: check.errors, warnings: check.warnings, changedSections: check.changedSections,
     summary: check.ok ? summarizePlan(check.model) : null };
+}
+
+/** Rules and actions of a draft as blocks, or the place in the text that must be fixed first. */
+export async function panelPlanBlocks(ctx: Ctx, id: string, yaml: string, session: Session | null) {
+  await staffFacility(ctx, id, session);
+  return planBlocks(yaml);
+}
+
+/** Writes edited blocks into the draft and checks the result; problems are put on the blocks they are about. */
+export async function applyPanelPlanBlocks(ctx: Ctx, id: string, input: { yaml: string; workspace: BlockWorkspace }, session: Session | null) {
+  const record = await staffFacility(ctx, id, session);
+  const opened = planBlocks(input.yaml);
+  if (!opened.ok) throw new DomainError("plan_invalid", { errors: [{ code: "dsl", line: opened.line, column: opened.column, message: opened.message }] });
+  const applied = applyBlocks(input.yaml, input.workspace);
+  const check = checkPlanDraft(applied.yaml, { current: record.model });
+  const problems = [...check.errors, ...check.warnings].map((e) => ({ line: e.line, column: e.column, message: e.message, severity: e.code === "warning" ? "warning" as const : "error" as const }));
+  return { yaml: applied.yaml, ok: check.ok, errors: check.errors, warnings: check.warnings, changedSections: check.changedSections,
+    summary: check.ok ? summarizePlan(check.model) : null, issues: blockIssues(applied, problems) };
 }
 
 /**

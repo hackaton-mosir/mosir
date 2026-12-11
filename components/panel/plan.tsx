@@ -20,6 +20,8 @@ import { api, facilityPath, PanelApiError } from "./api";
 import { useResource } from "./use-resource";
 import { ErrorState, FacilityHeading, FacilityNav, LoadingState } from "./shared";
 import { PlanEditor, type PlanEditorHandle } from "./plan-editor";
+import { PlanBlocks } from "./plan-blocks";
+import { PlanForms } from "./plan-forms";
 
 import { Dictionary, SECTION_LABELS, Summary } from "./plan-summary";
 
@@ -54,6 +56,12 @@ function PlanWorkspace({ id, data, refresh }: { id: string; data: PlanResponse; 
   const [publishing, setPublishing] = useState(false);
   const [publishError, setPublishError] = useState<unknown>();
   const [tab, setTab] = useState("podglad");
+  const [mode, setMode] = useState<"bloki" | "dane" | "yaml">("bloki");
+  /** Errors and gaps point into the text, so going to one opens the YAML view. */
+  function openText(line: number, column?: number) {
+    setMode("yaml");
+    requestAnimationFrame(() => editor.current?.goTo(line, column));
+  }
   const editor = useRef<PlanEditorHandle>(null);
   const request = useRef(0);
   const dirty = draft !== data.current.yaml;
@@ -141,12 +149,28 @@ function PlanWorkspace({ id, data, refresh }: { id: string; data: PlanResponse; 
             Plan publikuje operator MOSiR. Możesz sprawdzić zmiany i przekazać je operatorowi.
           </p>
         )}
-        <PlanEditor ref={editor} value={draft} onChange={setDraft} errors={errors} label="Plan obiektu w YAML" />
+        <div role="tablist" aria-label="Sposób edycji planu" className="inline-flex rounded-lg bg-muted p-1 text-sm">
+          {([["bloki", "Bloki"], ["dane", "Wiadomości i dane"], ["yaml", "YAML"]] as const).map(([value, label]) => (
+            <button key={value} type="button" role="tab" aria-selected={mode === value} onClick={() => setMode(value)}
+              className={`rounded-md px-3 py-1.5 font-medium ${mode === value ? "bg-background shadow-sm" : "text-muted-foreground hover:text-foreground"}`}>
+              {label}
+            </button>
+          ))}
+        </div>
+        {/* Blocks stay mounted: Blockly keeps its workspace in the DOM. */}
+        <div className={mode === "bloki" ? "" : "hidden"}>
+          <PlanBlocks facilityId={id} yaml={draft} visible={mode === "bloki"} onOpenText={openText}
+            onApplied={(result) => { setDraft(result.yaml); setCheck({ ...result, yaml: result.yaml }); }} />
+        </div>
+        {mode === "dane" && <PlanForms yaml={draft} onChange={setDraft} />}
+        <div className={mode === "yaml" ? "" : "hidden"}>
+          <PlanEditor ref={editor} value={draft} onChange={setDraft} errors={errors} label="Plan obiektu w YAML" />
+        </div>
         {checkError !== undefined && <ErrorState error={checkError} retry={() => void runCheck(draft)} />}
         {errors.length > 0 && (
           <div className="space-y-2">
             <h2 className="flex items-center gap-2 text-sm font-semibold text-red-800"><AlertTriangle className="size-4" aria-hidden /> Błędy planu ({errors.length})</h2>
-            <ErrorList errors={errors} goTo={(error) => editor.current?.goTo(error.line, error.column)} />
+            <ErrorList errors={errors} goTo={(error) => openText(error.line, error.column)} />
           </div>
         )}
         {warnings.length > 0 && (
@@ -155,7 +179,7 @@ function PlanWorkspace({ id, data, refresh }: { id: string; data: PlanResponse; 
             <ul className="space-y-1">
               {warnings.map((warning, i) => (
                 <li key={i}>
-                  <button type="button" onClick={() => editor.current?.goTo(warning.line, warning.column)} className="w-full rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-left text-sm text-amber-950 hover:bg-amber-100">
+                  <button type="button" onClick={() => openText(warning.line, warning.column)} className="w-full rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-left text-sm text-amber-950 hover:bg-amber-100">
                     <span className="font-mono text-xs">L{warning.line}</span> {warning.message}
                   </button>
                 </li>

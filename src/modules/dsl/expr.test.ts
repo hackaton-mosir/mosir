@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { EvalError, ExprError, UNKNOWN, chainsIn, evaluate, parseExpr, type HostObject, type Scope } from "./expr";
+import { EvalError, ExprError, UNKNOWN, chainsIn, evaluate, parseExpr, printExpr, type HostObject, type Scope } from "./expr";
 
 const scope = (vars: Record<string, unknown>): Scope => ({ lookup: (name) => (name in vars ? vars[name] : UNKNOWN) });
 const run = (src: string, vars: Record<string, unknown> = {}) => evaluate(parseExpr(src), scope(vars));
@@ -133,5 +133,23 @@ describe("expressions", () => {
     const roots = (src: string) => chainsIn(parseExpr(src)).map((c) => c.root);
     expect(roots("(start + przerwa).day")).toEqual(["start", "przerwa"]);
     expect(roots("(akcja)(limit)")).toEqual(["akcja", "limit"]);
+  });
+});
+
+describe("printing expressions", () => {
+  const shape = (src: string) => JSON.parse(JSON.stringify(parseExpr(src), (k, v) => (k === "at" ? undefined : v)));
+  it.each([
+    ["customer.group == residents and bookings.where(customer = customer, week = booking.week).count >= weekly_limit"],
+    ["(a or b) and not c"], ["a or (b or c)"], ["not (a == b)"], ["a - (b - c)"], ["(a + b) * c"], ["-(a + b)"], ["- -a"],
+    ["start + 30m"], ["price * 80%"], ["20zł"], ["1.5h"], ["x % 2 == 0"], ["(a == b) == c"], ["1..5"], ["(a..b).x"],
+    ["[1, \"dwa\", [x]]"], ["f()(1)"], ["(start + przerwa).day"], ["'pojedyncze'"], ["\"z \\\"cudzysłowem\\\" i \\\\\""], ["true or null"],
+  ])("%s prints back to the same tree", (src) => {
+    const printed = printExpr(parseExpr(src));
+    expect(shape(printed)).toEqual(shape(src));
+  });
+  it("writes canonical text", () => {
+    expect(printExpr(parseExpr("a+b*c"))).toBe("a + b * c");
+    expect(printExpr(parseExpr("bookings.where(space=hala).count>=2"))).toBe("bookings.where(space = hala).count >= 2");
+    expect(printExpr(parseExpr("'tekst'"))).toBe("\"tekst\"");
   });
 });

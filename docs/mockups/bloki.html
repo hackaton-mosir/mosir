@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="pl"><head><meta charset="utf-8">
+<style>
+:root{--ev:#d97706;--cond:#0284c7;--dev:#7c3aed;--book:#059669;--ctl:#475569;--msg:#db2777}
+*{box-sizing:border-box}
+body{margin:0;font-family:var(--font-sans)}
+.app{border:1px solid var(--border);border-radius:var(--radius);background:var(--card);color:var(--card-foreground);overflow:hidden}
+.top{display:flex;align-items:center;gap:10px;padding:10px 14px;border-bottom:1px solid var(--border)}
+.top h1{font-size:14px;margin:0;font-weight:600}
+.top .sub{font-size:12px;color:var(--muted-foreground)}
+.tabs{display:flex;background:var(--muted);border-radius:8px;padding:2px;margin-left:auto}
+.tabs button{all:unset;cursor:pointer;font-size:12px;padding:4px 10px;border-radius:6px;color:var(--muted-foreground)}
+.tabs button.on{background:var(--background);color:var(--foreground);box-shadow:0 1px 2px rgba(0,0,0,.15)}
+.pub{font-size:12px;padding:5px 10px;border-radius:7px;background:var(--primary);color:var(--primary-foreground);font-weight:500}
+.status{font-size:11.5px;color:var(--destructive);display:flex;align-items:center;gap:5px}
+.status i{width:7px;height:7px;border-radius:50%;background:var(--destructive);display:inline-block}
+.chips{display:flex;gap:6px;padding:8px 14px;border-bottom:1px solid var(--border);font-size:12px;flex-wrap:wrap}
+.chip{padding:3px 9px;border-radius:999px;border:1px solid var(--border);color:var(--muted-foreground)}
+.chip.on{background:var(--foreground);color:var(--background);border-color:var(--foreground)}
+.chip b{font-weight:600;margin-left:3px}
+.body{display:grid;grid-template-columns:188px 1fr;min-height:560px}
+.pal{border-right:1px solid var(--border);padding:10px;background:var(--muted);display:flex;flex-direction:column;gap:10px}
+.pal input{width:100%;font:inherit;font-size:12px;padding:5px 8px;border-radius:7px;border:1px solid var(--border);background:var(--background);color:var(--foreground)}
+.cat h4{margin:0 0 5px;font-size:10.5px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted-foreground);display:flex;align-items:center;gap:6px}
+.cat h4 i{width:8px;height:8px;border-radius:2px;display:inline-block}
+.cat .list{display:flex;flex-direction:column;gap:4px;align-items:flex-start}
+.canvas{padding:14px 16px;display:flex;flex-direction:column;gap:14px;background-image:radial-gradient(var(--border) 1px,transparent 1px);background-size:16px 16px}
+.rule{display:flex;flex-direction:column;align-items:flex-start;position:relative}
+.rule.sel{outline:2px dashed var(--ring);outline-offset:6px;border-radius:12px}
+.rname{font-size:11.5px;color:var(--muted-foreground);margin:0 0 4px 2px;display:flex;gap:8px;align-items:center}
+.rname b{color:var(--foreground);font-weight:600}
+.rname .tog{font-size:10.5px;padding:0 6px;border-radius:999px;background:var(--success-surface, rgba(16,185,129,.15));color:var(--success)}
+.blk{display:inline-flex;align-items:center;flex-wrap:wrap;gap:5px;padding:6px 10px;border-radius:6px;color:#fff;font-size:12.5px;font-weight:500;position:relative;line-height:1.5;cursor:grab;box-shadow:inset 0 -2px 0 rgba(0,0,0,.18)}
+.blk:hover{filter:brightness(1.08)}
+.pal .blk{font-size:11.5px;padding:4px 8px;flex-wrap:nowrap;white-space:nowrap}
+.pal .slot{font-size:11px;padding:0 6px}
+.stack{display:flex;flex-direction:column;align-items:flex-start;gap:2px}
+.ev{background:var(--ev)} .cond{background:var(--cond)} .dev{background:var(--dev)} .book{background:var(--book)} .ctl{background:var(--ctl)} .msg{background:var(--msg)}
+.hat{border-radius:16px 16px 6px 6px;padding-top:9px}
+.slot{background:rgba(255,255,255,.95);color:#18181b;border-radius:999px;padding:0 8px;font-weight:500;font-size:12px}
+.slot.dd::after{content:" ▾";opacity:.5;font-size:10px}
+.slot.ref{background:rgba(0,0,0,.22);color:#fff;border:1px dashed rgba(255,255,255,.6)}
+.slot.txt{border-radius:5px;font-weight:400;max-width:300px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.slot.txt em{font-style:normal;background:#fde68a;border-radius:3px;padding:0 3px}
+.slot.err{background:#fee2e2;color:#991b1b;outline:2px solid #ef4444}
+.pill{display:inline-flex;align-items:center;gap:4px;background:rgba(0,0,0,.18);border-radius:999px;padding:1px 4px 1px 8px}
+.c{display:flex;flex-direction:column;align-items:flex-start;color:#fff}
+.c .head{border-radius:6px 6px 6px 0}
+.c .arm{display:flex}
+.c .arm .bar{width:14px;background:var(--cond)}
+.c .arm .inner{padding:2px 0 2px 0;display:flex;flex-direction:column;align-items:flex-start;gap:2px}
+.c .foot{background:var(--cond);height:12px;width:90px;border-radius:0 0 6px 6px}
+.errmsg{margin-top:6px;font-size:11.5px;color:#b91c1c;background:#fee2e2;border:1px solid #fecaca;border-radius:7px;padding:4px 8px;display:flex;gap:6px}
+.yaml{margin-top:8px;font-family:var(--font-mono);font-size:11px;background:#09090b;color:#e4e4e7;border-radius:8px;padding:8px 10px;white-space:pre;line-height:1.55;width:100%;overflow:auto}
+.yaml .k{color:#7dd3fc}.yaml .s{color:#6ee7b7}.yaml .n{color:#c4b5fd}.yaml .ln{color:#52525b;user-select:none}
+.add{font-size:12px;color:var(--muted-foreground);border:1.5px dashed var(--border);border-radius:10px;padding:8px 12px;align-self:stretch;text-align:center;background:var(--card)}
+.drop{height:10px;width:150px;border-radius:4px;background:repeating-linear-gradient(90deg,var(--ring) 0 6px,transparent 6px 10px);opacity:.7;margin-top:3px}
+.ghost{position:absolute;left:190px;top:108px;transform:rotate(-3deg);opacity:.9;box-shadow:0 8px 18px rgba(0,0,0,.3)}
+.yview{display:none;padding:14px}
+.app.y .body{display:none}.app.y .yview{display:block}
+</style></head><body>
+<div class="app" id="app">
+  <div class="top">
+    <div><h1>Orlik przy SP 51 — plan obiektu</h1><div class="sub">Szkic · zmiany niezapisane</div></div>
+    <div class="tabs"><button class="on" onclick="v(0,this)">Bloki</button><button onclick="v(1,this)">YAML</button></div>
+    <span class="status"><i></i>1 błąd</span>
+    <span class="pub">Opublikuj</span>
+  </div>
+  <div class="chips">
+    <span class="chip on">Reguły<b>4</b></span><span class="chip">Akcje<b>1</b></span><span class="chip">Wiadomości<b>2</b></span>
+    <span class="chip">Przestrzenie<b>1</b></span><span class="chip">Urządzenia<b>2</b></span><span class="chip">Grafiki i pola<b>2</b></span><span class="chip">Webhooki<b>1</b></span>
+  </div>
+  <div class="body">
+    <aside class="pal">
+      <input placeholder="Szukaj bloku…">
+      <div class="cat"><h4><i style="background:var(--ev)"></i>Kiedy</h4><div class="list">
+        <span class="blk ev hat">gdy <span class="slot dd">rezerwacja</span></span>
+        <span class="blk ev hat">gdy <span class="slot dd">liga</span> startuje</span>
+        <span class="blk ev hat">gdy przyjdzie <span class="slot dd">pogoda</span></span>
+      </div></div>
+      <div class="cat"><h4><i style="background:var(--cond)"></i>Warunki</h4><div class="list">
+        <span class="blk cond">jeśli …</span>
+        <span class="blk cond"><span class="slot">…</span> i <span class="slot">…</span></span>
+        <span class="blk cond"><span class="slot">…</span> ≥ <span class="slot">…</span></span>
+      </div></div>
+      <div class="cat"><h4><i style="background:var(--dev)"></i>Urządzenia</h4><div class="list">
+        <span class="blk dev"><span class="slot dd">brama</span> trzymaj otwartą</span>
+        <span class="blk dev"><span class="slot dd">brama</span> zamknij</span>
+        <span class="blk dev"><span class="slot dd">reflektory</span> włącz</span>
+      </div></div>
+      <div class="cat"><h4><i style="background:var(--book)"></i>Rezerwacje</h4><div class="list">
+        <span class="blk book">odrzuć rezerwację</span>
+        <span class="blk book">anuluj rezerwacje …</span>
+        <span class="blk book">zablokuj <span class="slot dd">boisko</span></span>
+      </div></div>
+      <div class="cat"><h4><i style="background:var(--ctl)"></i>Sterowanie</h4><div class="list">
+        <span class="blk ctl">czekaj do <span class="slot">…</span></span>
+      </div></div>
+      <div class="cat"><h4><i style="background:var(--msg)"></i>Wiadomości</h4><div class="list">
+        <span class="blk msg">wyślij <span class="slot dd">wiadomość</span></span>
+      </div></div>
+    </aside>
+
+    <main class="canvas">
+      <div class="rule sel">
+        <div class="rname"><b>Limit darmowego grania</b><span class="tog">włączona</span></div>
+        <div class="stack">
+          <span class="blk ev hat">gdy <span class="slot dd">rezerwacja zgłoszona</span></span>
+          <div class="c">
+            <span class="blk cond head">jeśli
+              <span class="pill"><span class="slot dd">grupa klienta</span> = <span class="slot dd">mieszkańcy</span></span> i
+              <span class="pill"><span class="slot dd">rezerwacje klienta w tym tygodniu</span> ≥ <span class="slot ref">pole: Darmowe rezerwacje na tydzień</span></span>
+            </span>
+            <div class="arm"><div class="bar"></div><div class="inner">
+              <span class="blk book">odrzuć rezerwację, powód <span class="slot txt">Wykorzystałeś limit <em>Darmowe rez./tydz.</em> darmowych rezerwacji…</span></span>
+            </div></div>
+            <div class="foot"></div>
+          </div>
+        </div>
+        <div class="yaml"><span class="ln"> 46 </span>- <span class="k">name</span>: Limit darmowego grania
+<span class="ln"> 47 </span>  <span class="k">when</span>: booking.requested
+<span class="ln"> 48 </span>  <span class="k">if</span>: customer.group == residents and bookings.where(…).count >= weekly_limit
+<span class="ln"> 49 </span>  <span class="k">do</span>:
+<span class="ln"> 50 </span>    - booking.reject: { <span class="k">reason</span>: <span class="s">"Wykorzystałeś limit {{ weekly_limit }} …"</span> }</div>
+      </div>
+
+      <div class="rule">
+        <div class="rname"><b>Brama i światło na mecz ligi</b><span class="tog">włączona</span></div>
+        <div class="stack">
+          <span class="blk ev hat">gdy <span class="slot dd">Mecze ligi szkolnej</span> <span class="slot dd">się zaczynają</span></span>
+          <span class="blk dev"><span class="slot dd">brama</span> trzymaj otwartą</span>
+          <span class="blk dev"><span class="slot dd">reflektory</span> włącz</span>
+          <div class="drop"></div>
+        </div>
+        <span class="blk dev ghost"><span class="slot dd">brama</span> zamknij</span>
+      </div>
+
+      <div class="rule">
+        <div class="rname"><b>Burza</b><span class="tog">włączona</span></div>
+        <div class="stack">
+          <span class="blk ev hat">gdy przyjdzie <span class="slot dd">pogoda</span></span>
+          <div class="c">
+            <span class="blk cond head">jeśli <span class="pill"><span class="slot dd">pogoda · poziom</span> ≥ <span class="slot">2</span></span></span>
+            <div class="arm"><div class="bar"></div><div class="inner">
+              <span class="blk book">anuluj rezerwacje na <span class="slot err dd">wybierz przestrzeń</span> od <span class="slot dd">pogoda · od</span> do <span class="slot dd">pogoda · do</span>, zwrot <span class="slot">100%</span></span>
+              <span class="blk book">zablokuj <span class="slot dd">boisko</span> od <span class="slot dd">pogoda · od</span> do <span class="slot dd">pogoda · do</span></span>
+            </div></div>
+            <div class="foot"></div>
+          </div>
+        </div>
+        <div class="errmsg">⚠ Wybierz przestrzeń, której rezerwacje mają zostać anulowane.</div>
+      </div>
+
+      <div class="add">+ Nowa reguła — przeciągnij blok „gdy …” z lewej</div>
+    </main>
+  </div>
+  <div class="yview"><div class="yaml" style="margin:0">rules:
+  - name: Limit darmowego grania
+    when: booking.requested
+    …  (dzisiejszy edytor YAML — te same dane, przełączanie bez utraty zmian)</div></div>
+</div>
+<script>function v(i,b){document.getElementById('app').classList.toggle('y',i===1);b.parentNode.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b))}</script>
+</body></html>

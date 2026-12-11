@@ -125,6 +125,32 @@ export const PlanPublishRequestSchema = z.object({
 export const PlanPublishResponseSchema = z.object({
   ...ServerTimeShape, number: z.number().int().positive(), changedSections: z.array(z.string()),
 });
+// Bloki (Blockly) dla reguł i akcji planu. Definicje i przybornik generuje serwer z planu, przeglądarka tylko je rysuje.
+export type PlanBlockState = {
+  type: string; id?: string; x?: number; y?: number; fields?: Record<string, string>;
+  inputs?: Record<string, { block?: PlanBlockState }>; next?: { block?: PlanBlockState };
+};
+const PlanBlockStateSchema: z.ZodType<PlanBlockState> = z.lazy(() => z.object({
+  type: z.string().max(100), id: z.string().max(100).optional(), x: z.number().optional(), y: z.number().optional(),
+  fields: z.record(z.string(), z.string().max(20_000)).optional(),
+  inputs: z.record(z.string(), z.object({ block: PlanBlockStateSchema.optional() })).optional(),
+  next: z.object({ block: PlanBlockStateSchema.optional() }).optional(),
+}));
+export const PlanBlocksRequestSchema = PlanCheckRequestSchema;
+export const PlanBlocksResponseSchema = z.discriminatedUnion("ok", [
+  z.object({ ...ServerTimeShape, ok: z.literal(true), defs: z.array(z.looseObject({ type: z.string() })), toolbox: z.looseObject({}),
+    workspace: z.object({ blocks: z.object({ languageVersion: z.literal(0), blocks: z.array(PlanBlockStateSchema) }) }) }),
+  z.object({ ...ServerTimeShape, ok: z.literal(false), line: z.number().int().positive(), column: z.number().int().positive(), message: z.string() }),
+]);
+export const PlanBlocksApplyRequestSchema = z.object({
+  yaml: z.string().max(100_000),
+  workspace: z.object({ blocks: z.object({ languageVersion: z.literal(0), blocks: z.array(PlanBlockStateSchema).max(500) }) }),
+}).strict();
+export const PlanBlockIssueSchema = z.object({ blockId: z.string(), message: z.string(), severity: z.enum(["error", "warning"]) });
+export const PlanBlocksApplyResponseSchema = PlanCheckResponseSchema.extend({ yaml: z.string(), issues: z.array(PlanBlockIssueSchema) });
+export type PlanBlocksResponse = z.infer<typeof PlanBlocksResponseSchema>;
+export type PlanBlocksApplyResponse = z.infer<typeof PlanBlocksApplyResponseSchema>;
+export type PlanBlockIssue = z.infer<typeof PlanBlockIssueSchema>;
 export type PlanError = z.infer<typeof PlanErrorSchema>;
 export type PlanSummary = z.infer<typeof PlanSummarySchema>;
 export type PlanVersionItem = z.infer<typeof PlanVersionItemSchema>;
