@@ -6,6 +6,8 @@ Aplikacja łączy kalendarz szkoły i operatora MOSiR z rezerwacją bez konta. M
 
 MVP na hackathon MOSiR Lublin × Techni Schools. Płatności, zamki, światło, domofon i poczta są lokalnymi symulatorami; demo nie pobiera pieniędzy i nie steruje prawdziwym sprzętem. Widoki do oceny: [bilet po rezerwacji](http://localhost:3000/dev/poczta) (otwórz link z wiadomości „Twój bilet”) oraz [panel dyspozytora](http://localhost:3000/dyspozytor).
 
+Wersja online: [mosir-alpha.vercel.app](https://mosir-alpha.vercel.app). Portal ma tam katalog 60 obiektów Lublina, ale nie ma modułów demo (zegara, symulatora zamków, skrzynki pocztowej), więc scenariusze S1–S9 uruchamiaj lokalnie według instrukcji poniżej.
+
 ![Bilet z PIN-em na telefonie](docs/img/bilet.png) ![Panel dyspozytora](docs/img/dyspozytor.png)
 
 ## Uruchomienie jedną komendą
@@ -103,7 +105,7 @@ Pełny pokaz na jednym resecie: **S4 kroki 1–3 → S1 kroki 1–4 → S5 → S
 1. Na [Orliku Husarska](http://localhost:3000/o/orlik-husarska) zaznacz wtorek 15.12, **19:00–20:00**, a następnie „Rezerwuj” z ceną.
 2. Wpisz np. `mieszkaniec@example.com`, zaakceptuj regulamin i kliknij „Rezerwuj i zapłać”. Powstaje hold na 15 minut; bramka otwiera się pod `/dev/bramka/<sessionId>`.
 3. Kliknij **„Zapłać (BLIK)”**. Podpisany webhook potwierdzi płatność i rezerwację. Na `/r/<token>` pojawi się PIN o długości ustawionej przez administratora szkoły (4–8 cyfr, domyślnie 6; na Orliku Husarska w demo 4). Bilet trafi również do [/dev/poczta](http://localhost:3000/dev/poczta); zapis maila i instalację kodów wykonuje worker.
-4. Na `/dev` kliknij **„S1 · wtorek 18:55”**. W [symulatorze Husarskiej](http://localhost:3000/dev/symulator?facility=orlik-husarska) wpisz PIN na „Kłódce bramy” i „Zamku zaplecza”, zatwierdzając klawiaturę. Oba zamki zwrócą „Otwarto zamek”. Okno wejścia to **[18:50, 20:05)**.
+4. Na `/dev` kliknij **„S1 · wtorek 18:55”**. W [symulatorze Husarskiej](http://localhost:3000/dev/symulator?facility=orlik-husarska) wpisz PIN na zamkach „Brama” i „Zaplecze”, zatwierdzając klawiaturę. Oba zamki zwrócą „Otwarto zamek”. Okno wejścia to **[18:50, 20:05)**.
 5. Najpierw wykonaj S5 o 20:00. Potem kliknij **„S1 · wtorek 20:10”** i ponownie użyj PIN-u. Zostanie odrzucony. Po końcu okna kod jest usuwany z urządzenia; przy urządzeniu offline samo okno nadal ogranicza ważność lokalnego kodu.
 
 Testy: `H-S1`, `I-A2`, przepływ modułów w `flow-s1.int.test.ts`, przeglądarka `E-S1` w `tests/e2e/s1-browser.mjs`.
@@ -166,7 +168,7 @@ Testy: `I-D1`, `sim.int.test.ts`.
 1. Zaloguj **Operatora MOSiR**. W [/dyspozytor](http://localhost:3000/dyspozytor) po resecie jest już alert **„Niska bateria”** (`LOW_BATTERY`) dla kłódki bramy Orlika Kraśnicka. W [symulatorze](http://localhost:3000/dev/symulator?facility=orlik-krasnicka) karta bramy pokazuje **18%**. Ponowne wywołanie progu: zmień baterię na 30%, zapisz, następnie na 18% i zapisz.
 2. Przy alercie kliknij **„Przyjmij”**. W sekcji **„Zadania serwisowe”** jest otwarte zadanie z opisem i listą wyposażenia. Kliknij **„Przyjmij zadanie”** — przejdzie do realizacji i zapisze zalogowanego operatora. Listę można filtrować po statusie i obiekcie.
 3. Na karcie obiektu wybierz zamek, wpisz **powód zdalnego otwarcia**, kliknij **„Otwórz zdalnie”**, a w oknie potwierdzenia **„Potwierdzam, otwórz”**. Worker wykona polecenie; sprawdź stan zamka i wpis „Operator otworzył zamek zdalnie” w panelu. Aktor i powód są zapisani w `event_log`; feed ich nie wyświetla. Zdalne otwarcie wymaga urządzenia online.
-4. Kliknij **„Kod serwisowy”** na karcie obiektu, wybierz **„Kłódka bramy”**, wpisz powód, np. „Wymiana baterii przez serwis”, kliknij **„Dalej”**, następnie **„Potwierdzam, wydaj kod”**. Zapisz jednorazowo pokazany PIN i godzinę ważności. Kod działa przez **30 minut zegara obiektów od wydania**, bez rezerwacji i tylko na wybranym punkcie.
+4. Kliknij **„Kod serwisowy”** na karcie obiektu, wybierz **„Brama”**, wpisz powód, np. „Wymiana baterii przez serwis”, kliknij **„Dalej”**, następnie **„Potwierdzam, wydaj kod”**. Zapisz jednorazowo pokazany PIN i godzinę ważności. Kod działa przez **30 minut zegara obiektów od wydania**, bez rezerwacji i tylko na wybranym punkcie.
 5. Po wymianie baterii kliknij **„Zakończ”** przy zadaniu, wpisz notatkę, np. „Wymieniono baterię, sprawdzono zamek”, i kliknij **„Potwierdź wykonanie”**. Bateria w panelu i symulatorze wróci do **100%**, powiązany alert zniknie, a dziennik pokaże zakończenie zadania, raport baterii i rozwiązanie alertu. Zadanie pozostaje w historii (filtr „Zakończone”); anulowanie wymaga powodu i nie wymienia baterii.
 6. Poczekaj na instalację kodu przez worker. W symulatorze wpisz PIN na bramie: otworzy się. Ten sam PIN na zamku zaplecza zostanie odrzucony. Jeśli wcześniej wykonano S6, poczekaj do końca pięciominutowej blokady klawiatury.
 
