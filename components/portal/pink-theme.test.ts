@@ -27,7 +27,7 @@ afterEach(() => {
   document.documentElement.classList.remove("pink-theme", "show-dancing-dog");
 });
 
-it("toggles the pink theme after every six Explore clicks across both navigation bars", () => {
+it("toggles the pink theme after every 19 Explore clicks across both navigation bars", () => {
   vi.useFakeTimers();
   render(createElement(SiteHeader));
   render(createElement(BottomNav));
@@ -37,7 +37,7 @@ it("toggles the pink theme after every six Explore clicks across both navigation
   const mobileExplore = within(mobileNav).getByRole("link", { name: "Odkrywaj" });
   const root = document.documentElement;
 
-  for (let click = 0; click < 5; click += 1) {
+  for (let click = 0; click < 18; click += 1) {
     fireEvent.click(desktopExplore);
   }
   fireEvent.click(within(mobileNav).getByRole("link", { name: "Szukaj" }));
@@ -52,7 +52,7 @@ it("toggles the pink theme after every six Explore clicks across both navigation
   expect(root.classList.contains("show-dancing-dog")).toBe(false);
   expect(root.classList.contains("pink-theme")).toBe(true);
 
-  for (let click = 0; click < 5; click += 1) {
+  for (let click = 0; click < 18; click += 1) {
     fireEvent.click(mobileExplore);
   }
   expect(root.classList.contains("pink-theme")).toBe(true);

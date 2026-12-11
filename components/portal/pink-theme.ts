@@ -3,7 +3,7 @@ let dogTimeout: number | undefined;
 
 export function countExploreClick() {
   exploreClicks += 1;
-  if (exploreClicks !== 6) return;
+  if (exploreClicks !== 19) return;
 
   exploreClicks = 0;
   const root = document.documentElement;
