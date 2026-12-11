@@ -9,7 +9,7 @@ export const metadata: Metadata = { title: "Mapa obiektów — Sport po dzwonku"
 
 export default function MapPage(props: PageProps<"/mapa">) {
   return (
-    <main className="flex h-[calc(100dvh-var(--portal-nav-height))] min-h-[28rem] flex-col">
+    <main className="flex h-[calc(100dvh-var(--portal-nav-height)-var(--portal-header-height))] min-h-[28rem] flex-col">
       <h1 className="sr-only">Mapa obiektów sportowych</h1>
       <Suspense fallback={<div className="map-loading flex-1" aria-label="Wczytywanie mapy" />}>
         <MapContent {...props} />

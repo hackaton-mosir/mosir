@@ -2,7 +2,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 
 export function ResultsSkeleton({ count = 3 }: { readonly count?: number }) {
   return (
-    <div role="status" aria-label="Wczytywanie wolnych terminów" className="grid min-w-0 gap-4 sm:grid-cols-2">
+    <div role="status" aria-label="Wczytywanie wolnych terminów" className="grid min-w-0 gap-4 sm:grid-cols-2 lg:grid-cols-3 lg:gap-5">
       <span className="sr-only">Wczytujemy wolne terminy…</span>
       {Array.from({ length: count }, (_, index) => (
         <div key={index} className="overflow-hidden rounded-xl border border-border" aria-hidden>

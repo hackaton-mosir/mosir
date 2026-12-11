@@ -34,6 +34,21 @@ const PROGRAMMATIC_SCROLL_MS = 700;
 const CARD_VISIBLE_RATIO = 0.7;
 /** Preview: brand pill on top, the search sheet overlaps the bottom. */
 const COMPACT_PADDING: Padding = { top: 104, bottom: 72, left: 40, right: 40 };
+/** Desktop home hero: the search card covers the left ~500px of the map. */
+const COMPACT_DESKTOP_PADDING: Padding = { top: 72, bottom: 72, left: 540, right: 96 };
+const DESKTOP_QUERY = "(min-width: 64rem)";
+
+function useDesktop() {
+  const [desktop, setDesktop] = useState(false);
+  useEffect(() => {
+    const query = window.matchMedia(DESKTOP_QUERY);
+    const sync = () => setDesktop(query.matches === true);
+    sync();
+    query.addEventListener?.("change", sync);
+    return () => query.removeEventListener?.("change", sync);
+  }, []);
+  return desktop;
+}
 
 function facilitiesLabel(count: number): string {
   const tens = count % 100, ones = count % 10;
@@ -49,6 +64,7 @@ export function MapExplorer({ listings, filterLinks, listHref, summary, compact 
   const [locate, setLocate] = useState<LocateState>("idle");
   const railRef = useRef<HTMLUListElement>(null);
   const scrollLock = useRef(0);
+  const desktop = useDesktop();
 
   const selectPlace = useCallback((key: string) => {
     setSelectedKey(key);
@@ -115,7 +131,7 @@ export function MapExplorer({ listings, filterLinks, listHref, summary, compact 
   return (
     <div className="relative min-h-0 flex-1 overflow-hidden">
       <FacilityMap places={places} selectedKey={compact ? undefined : selectedKey} user={user} onSelect={selectPlace} renderMarker={renderMarker}
-        className={cn("absolute inset-0", compact && "facility-map-compact")} padding={compact ? COMPACT_PADDING : FIT_PADDING} />
+        className={cn("absolute inset-0", compact && "facility-map-compact")} padding={compact ? (desktop ? COMPACT_DESKTOP_PADDING : COMPACT_PADDING) : FIT_PADDING} />
       {!compact && <>
 
       <header className="map-overlay-top pointer-events-none absolute inset-x-0 top-0 z-10 flex flex-col gap-2 px-4 pt-4">
