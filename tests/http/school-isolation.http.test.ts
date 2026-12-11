@@ -8,7 +8,7 @@ type Handler = (req: Request, ctx: { params: Promise<Record<string, string>> }) 
 const root = resolve("app/api/v1");
 // Discover the real route exports. New facility routes/methods automatically enter this test.
 const cases: { template: string; method: string; handler: Handler }[] = [];
-for (const file of readdirSync(root, { recursive: true }).map(String).filter((file) => file.endsWith("/route.ts")
+for (const file of readdirSync(root, { recursive: true }).map((file) => String(file).replaceAll("\\", "/")).filter((file) => file.endsWith("/route.ts")
   && (file.includes("/facilities/[") || /^panel\/reservations\/\[id\]\/cancel\//.test(file) || /^dispatch\/incidents\/\[id\]\/photo\//.test(file)))) {
   const routeExports = await import(pathToFileURL(resolve(root, file)).href);
   for (const method of ["GET", "POST", "PUT", "PATCH", "DELETE"]) {

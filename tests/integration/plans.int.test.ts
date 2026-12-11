@@ -7,7 +7,7 @@ import { hold } from "@/src/modules/booking";
 import { newId } from "@/src/core/ids";
 import { withCtx } from "@/src/core/ctx";
 import { getFacilityBySlug, publishPlan } from "@/src/modules/plans";
-import { accessGrant, accessPoint, device, planVersion, resource, settingValue } from "@/src/db/schema";
+import { accessGrant, accessPoint, device, facility, planVersion, resource, settingValue } from "@/src/db/schema";
 const db = setupTestDb();
 test("publishes demo structures with canonical slugs, defaults and stable identities", async () => {
   await seedDemoStructure(db);
@@ -38,4 +38,12 @@ test("publication rejects access changes while a future pending grant exists, ev
   await expect(withCtx({ db, now }, (ctx) => publishPlan(ctx, input))).rejects.toMatchObject({ code: "paths_in_use" });
   await db.update(accessGrant).set({ status: "revoked" }).where(eq(accessGrant.reservationId, held.reservationId));
   await expect(withCtx({ db, now }, (ctx) => publishPlan(ctx.tx, input))).resolves.toMatchObject({ facilityId: record.id });
+});
+
+test("reads facility coordinates only when both are set", async () => {
+  const record = (await getFacilityBySlug(db, "sala-husarska"))!;
+  await db.update(facility).set({ lat: 51.25, lng: 22.57 }).where(eq(facility.id, record.id));
+  expect((await getFacilityBySlug(db, "sala-husarska"))!.coords).toEqual({ lat: 51.25, lng: 22.57 });
+  await db.update(facility).set({ lat: 51.25, lng: null }).where(eq(facility.id, record.id));
+  expect((await getFacilityBySlug(db, "sala-husarska"))!.coords).toBeNull();
 });
