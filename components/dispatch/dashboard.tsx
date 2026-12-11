@@ -198,7 +198,7 @@ function AlertCard({
           {ALERT_LABELS[alert.type]}
         </h3>
         <p className="mt-1 text-xs text-muted-foreground">
-          {name} · {alert.deviceName}
+          {name} · {deviceLabel(alert.deviceName)}
         </p>
         <time
           className="mt-1 block text-xs text-muted-foreground"
