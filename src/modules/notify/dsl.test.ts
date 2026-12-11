@@ -31,7 +31,7 @@ describe("renderDslMessage", () => {
     expect(out.body).toContain("https://www.google.com/maps/search/?api=1&query=al.%20Kra%C5%9Bnicka%201%2C%20Lublin");
     expect(out.body).toContain("dates=20261215T180000Z/20261215T190000Z");
     expect(out.body).not.toContain("\u0000");
-    expect(out.html).toContain(">Otwórz bramę</a>");
+    expect(out.html).toContain("Otwórz bramę");
     expect(out.html).toContain("482913</div>");
     expect(out.html).toContain("<hr");
   });
@@ -68,7 +68,9 @@ describe("reservationScope", () => {
 it("withCustomerFooter adds the manage link (erasure anchor) to text and HTML", async () => {
   const out = withCustomerFooter(await renderDslMessage({ body: "Hej" }, scope), "https://app.test/r/tok");
   expect(out.body).toBe("Hej\n\nZarządzaj rezerwacją: https://app.test/r/tok\nZachowaj ten link dla siebie — daje dostęp do Twojej rezerwacji.\n\nSport po dzwonku · MOSiR Lublin");
-  expect(out.html).toMatch(/Zarządzaj rezerwacją: <a href="https:\/\/app\.test\/r\/tok"[\s\S]*<\/p><\/div><\/div><\/body><\/html>$/);
+  expect(out.html).toContain('<a href="https://app.test/r/tok"');
+  expect(out.html).toContain("Zarządzaj rezerwacją");
+  expect(out.html).toContain("Zachowaj ten link dla siebie");
 });
 
 describe("renderPlanOverride", () => {
@@ -81,6 +83,8 @@ describe("renderPlanOverride", () => {
     expect(out?.body).toContain("Kod do bramy i zaplecza: 482913");
     expect(out?.body).toContain("Otwórz bramę: https://app.test/r/tok");
     expect(out?.body).toContain("/r/tok\n");
+    expect(out?.html).toContain("Sport po dzwonku");
+    expect(out?.html).toContain("482913</div>");
   });
 
   it("keeps the built-in message when the plan has no override or the kind is not a DSL default", async () => {

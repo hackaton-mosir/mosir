@@ -16,7 +16,7 @@ import {
   DEFAULT_MESSAGES, evaluate, isHost, parseTemplate, renderTemplate, UNKNOWN,
   type DslModel, type ExprArg, type HostObject, type MessageSpec, type RenderHooks, type Scope,
 } from "@/src/modules/dsl";
-import { appendToLayout, escapeHtml, inlineHtml, mailLayout } from "./html";
+import { appendToLayout, escapeHtml, inlineHtml, mailAction, mailCode, mailLayout, mailLink, mailNote, mailSignature, privateManageLink } from "./html";
 import { getManageTokenProvider, getMailTransport, reservationContact, reservationTicket, type ReservationContact, type Ticket } from "./providers";
 import { enqueueMail } from "./queue";
 import type { MailKind } from "./templates";
@@ -64,10 +64,6 @@ function applyFilter(name: string, value: unknown, args: unknown[]): unknown {
 
 type Block = { text: string; html: string };
 const MARK = /\u0000(\d+)\u0000/g;
-const button = (label: string, href: string) =>
-  `<a href="${escapeHtml(href)}" style="display:inline-block;background:#0f5132;color:#fff;text-decoration:none;font-weight:700;padding:12px 20px;border-radius:8px;margin:4px 0">${escapeHtml(label)}</a>`;
-const big = (value: string, size: number) =>
-  `<div style="font:700 ${size}px/1.2 'Courier New',monospace;letter-spacing:${size / 5}px;padding:8px 0">${escapeHtml(value)}</div>`;
 const gcalStamp = (iso: string) => iso.replace(/[-:]/g, "").replace(/\.\d{3}/, "");
 
 async function embed(name: string, args: ExprArg[], scope: Scope, extras: MessageExtras, mark: (b: Block) => string): Promise<string> {
@@ -77,25 +73,25 @@ async function embed(name: string, args: ExprArg[], scope: Scope, extras: Messag
   switch (name) {
     case "code": case "barcode": {
       const v = showValue(await value(0));
-      return v ? mark({ text: v, html: big(v, name === "code" ? 28 : 20) }) : "";
+      return v ? mark({ text: v, html: mailCode(v, name === "code" ? 28 : 20) }) : "";
     }
     case "qr": {
       // A value (`ticket.code`) is shown as text; a method (`furtka.open`) evaluates to nothing and becomes a link.
       const v = await value(0);
-      if (!blank(v) && (typeof v === "string" || typeof v === "number")) return mark({ text: String(v), html: big(String(v), 20) });
+      if (!blank(v) && (typeof v === "string" || typeof v === "number")) return mark({ text: String(v), html: mailCode(String(v), 20) });
       const href = await target(args[0]);
-      return href ? mark({ text: href, html: `<a href="${escapeHtml(href)}">${escapeHtml(href)}</a>` }) : "";
+      return href ? mark({ text: href, html: mailLink(href, href) }) : "";
     }
     case "link": {
       const href = await target(args[0]);
-      return href ? mark({ text: href, html: `<a href="${escapeHtml(href)}">${escapeHtml(href)}</a>` }) : "";
+      return href ? mark({ text: href, html: mailLink(href, href) }) : "";
     }
     case "button": {
       const label = showValue(await value(0)) || "Otwórz";
       const href = await target(args[1]);
-      return mark(href ? { text: `${label}: ${href}`, html: button(label, href) } : { text: label, html: `<strong>${escapeHtml(label)}</strong>` });
+      return mark(href ? { text: `${label}: ${href}`, html: mailLink(label, href, true) } : { text: label, html: `<strong>${escapeHtml(label)}</strong>` });
     }
-    case "divider": return mark({ text: "──────────", html: `<hr style="border:0;border-top:1px solid #dde2dc;margin:16px 0">` });
+    case "divider": return mark({ text: "──────────", html: `<hr style="border:0;border-top:1px solid #dedede;margin:16px 0">` });
     case "dates": {
       const lines = (extras.dates ?? []).map((d) => formatDateRange(d.start, d.end));
       return lines.length ? mark({ text: `\n${lines.join("\n")}`, html: `<br>${lines.map(escapeHtml).join("<br>")}` }) : "";
@@ -103,14 +99,14 @@ async function embed(name: string, args: ExprArg[], scope: Scope, extras: Messag
     case "map": {
       if (!address) return "";
       const href = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(address)}`;
-      return mark({ text: `${address}: ${href}`, html: `<a href="${escapeHtml(href)}">📍 ${escapeHtml(address)}</a>` });
+      return mark({ text: `${address}: ${href}`, html: mailLink(address, href) });
     }
     case "calendar": {
       const first = extras.dates?.[0];
       if (!first) return "";
       const href = `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent(extras.facilityName ?? "Rezerwacja")}`
         + `&dates=${gcalStamp(first.start)}/${gcalStamp(first.end)}${address ? `&location=${encodeURIComponent(address)}` : ""}`;
-      return mark({ text: `Dodaj do kalendarza: ${href}`, html: `<a href="${escapeHtml(href)}">📅 Dodaj do kalendarza</a>` });
+      return mark({ text: `Dodaj do kalendarza: ${href}`, html: mailLink("Dodaj do kalendarza", href) });
     }
     // @photo and @wallet need the gallery and wallet passes; until then they render nothing.
     default: return "";
@@ -136,9 +132,13 @@ export async function renderDslMessage(spec: MessageSpec, scope: Scope, extras: 
 
 /** Footer every customer mail carries: the manage link (also the erasure anchor) and the sender line. */
 export function withCustomerFooter(message: RenderedMessage, manageUrl?: string): RenderedMessage {
-  const lines = manageUrl ? ["", "", `Zarządzaj rezerwacją: ${manageUrl}`, "Zachowaj ten link dla siebie — daje dostęp do Twojej rezerwacji."] : [""];
-  const footer = [...lines, "", "Sport po dzwonku · MOSiR Lublin"].join("\n");
-  const html = appendToLayout(message.html, `<p style="color:#5b665f;font-size:13px;margin-top:24px">${inlineHtml(footer.trim())}</p>`);
+  const lines = manageUrl ? ["", "", `Zarządzaj rezerwacją: ${manageUrl}`, privateManageLink] : [""];
+  const footer = [...lines, "", mailSignature].join("\n");
+  if (!manageUrl) return { ...message, body: `${message.body}${footer}` };
+  const action = message.html.includes(`href="${escapeHtml(manageUrl)}"`)
+    ? `<p style="margin:20px 0 0">${mailLink("Zarządzaj rezerwacją", manageUrl)}</p>`
+    : mailAction("Zarządzaj rezerwacją", manageUrl);
+  const html = appendToLayout(message.html, action + mailNote(privateManageLink));
   return { subject: message.subject, body: `${message.body}${footer}`, html };
 }
 
