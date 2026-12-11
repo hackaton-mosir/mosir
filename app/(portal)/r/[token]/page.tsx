@@ -16,7 +16,7 @@ import { ReservationCountdown } from "@/components/portal/reservation/Reservatio
 import { ReservationTicket } from "@/components/portal/ticket/ReservationTicket";
 import { AddToCalendarButton } from "@/components/portal/ticket/AddToCalendarButton";
 import { Button } from "@/components/ui/button";
-import { formatDateRange, formatAmount } from "@/lib/format";
+import { formatDateRange, formatAmount, formatDay, formatTime } from "@/lib/format";
 import { getAvailability, getListing, getReservation } from "@/lib/portal";
 import { manageReservationAction, payAndReturnAction } from "@/lib/portal/actions";
 import { portalError } from "@/lib/portal/core";
@@ -37,6 +37,7 @@ async function ReservationContent({ params, searchParams }: PageProps<"/r/[token
   const error = typeof query.error === "string" && ERROR_CODES.includes(query.error as ErrorCode) ? portalError(query.error as ErrorCode).message : undefined;
   const alternatives = r.status === "expired" ? findAlternativeQuotes(r.slug, await getAvailability(r.slug) ?? [], r.slots, { disjoint: true }).slice(0, 3) : [];
   const manage = manageReservationAction.bind(null, token);
+  const deadline = r.actions.cancel.until ? `${formatDay(r.actions.cancel.until)}, ${formatTime(r.actions.cancel.until)}` : undefined;
   // A paid term can move until the same deadline as cancellation; the server re-checks every rule.
   const movable = r.status === "confirmed" && r.actions.cancel.allowed ? r.occurrences.filter(o => o.status === "active"
     && Date.parse(o.start) - listing.cancelUntilHours * 3_600_000 > Date.parse(r.serverNow)) : [];
@@ -55,11 +56,18 @@ async function ReservationContent({ params, searchParams }: PageProps<"/r/[token
     </> : r.status === "confirmed" ? <>
       {r.pin ? <ReservationTicket reservation={r} listing={listing} /> : <><h2 className="mk-heading text-2xl">Rezerwacja opłacona</h2><p>Kod do kolidującego terminu jest nieaktywny. Wybierz zmianę lub zwrot poniżej.</p></>}
       {r.pin && <AddToCalendarButton event={{ id: r.id, name: listing.title, address: listing.facility.address, start: r.start, end: r.end }} />}
-      {r.type !== "recurring" && movable.map(reschedule)}
-      {r.actions.cancel.allowed && <form action={manage} className="flex flex-col gap-3 rounded-xl border p-4">
-        <p>Anulowanie do {r.actions.cancel.until && formatDateRange(r.actions.cancel.until, r.actions.cancel.until)}. Zwrot: {formatAmount(r.actions.cancel.refundAmount ?? 0)}.</p>
-        <Button type="submit" name="operation" value="cancel" variant="outline" className="min-h-12">Anuluj rezerwację</Button>
-      </form>}
+      <section aria-labelledby="manage-title" className="flex flex-col gap-3">
+        <h2 id="manage-title" className="mk-heading text-xl">Zarządzaj rezerwacją</h2>
+        {r.actions.cancel.allowed ? <>
+          {r.type !== "recurring" && movable.map(reschedule)}
+          <form action={manage} className="flex flex-col gap-3 rounded-xl border p-4">
+            <p>Zmiana godziny i anulowanie do <strong>{deadline}</strong>. Zwrot po anulowaniu: <strong>{formatAmount(r.actions.cancel.refundAmount ?? 0)}</strong>.</p>
+            <Button type="submit" name="operation" value="cancel" variant="outline" className="min-h-12">Anuluj rezerwację</Button>
+          </form>
+        </> : <p role="status" className="rounded-xl border border-dashed p-4 text-sm text-muted-foreground">
+          {deadline ? <>Zmienić godzinę lub anulować można było do <strong className="text-foreground">{deadline}</strong></> : "Tej rezerwacji nie można już zmienić ani anulować"} — najpóźniej {listing.cancelUntilHours} h przed startem. W razie problemu skontaktuj się z obsługą obiektu.
+        </p>}
+      </section>
     </> : <>
       <h2 className="mk-heading text-3xl">{r.status === "expired" ? "Termin wrócił do puli" : r.status === "completed" ? "Rezerwacja zakończona" : "Rezerwacja anulowana"}</h2>
       <p className="text-muted-foreground">{r.status === "expired" ? r.expiredReason === "school_block" ? "Termin został zablokowany przez szkołę. Rezerwacja wygasła." : "Płatność nie dotarła przed upływem czasu na opłacenie. Termin jest ponownie dostępny." : "Kod do tego biletu jest nieaktywny."}</p>
