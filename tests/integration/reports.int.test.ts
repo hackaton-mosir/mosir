@@ -30,7 +30,7 @@ test("S9 November history has stable totals across four sellable facilities and 
     ["sala-rury", 163.5, 279, 1553250, 4],
   ]);
   expect(report.totals).toMatchObject({ bookedHours: 552, sellableHours: 1062, revenueGrosze: 5648750,
-    incidents: { BRUTE_FORCE: 7, LOW_BATTERY: 8, OFFLINE: 7 }, incidentCount: 22 });
+    incidents: { TAMPER: 0, BRUTE_FORCE: 7, LOW_BATTERY: 8, OFFLINE: 7 }, incidentCount: 22 });
   expect(report.totals.utilisationPct).toBeCloseTo(51.97740113);
   expect(report.baseline).toMatchObject({ bookedHours: 247, revenueGrosze: 2493000, incidentCount: 25 });
   expect(report.utilisationChangePp).toBeCloseTo(28.71939736);

@@ -1,0 +1,1 @@
+ALTER TABLE "sim_device" ADD COLUMN "passage_until" timestamp with time zone;

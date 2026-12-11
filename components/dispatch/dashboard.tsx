@@ -31,6 +31,7 @@ import {
 } from "@/components/panel/shared";
 import { sortedAlerts } from "./feed-values";
 import { LiveFeed } from "./feed";
+import { PassageForm } from "./passage-form";
 import { UnlockForm } from "./unlock-form";
 import { ServiceCodeForm } from "./service-code-form";
 import { ServiceTasksSection } from "./service-tasks";
@@ -41,6 +42,7 @@ type Facility = DispatchOverview["facilities"][number];
 const ALERT_LABELS = {
   BRUTE_FORCE: "Wiele nieudanych prób wejścia",
   LOW_BATTERY: "Niska bateria",
+  TAMPER: "Naruszenie zamka",
   OFFLINE: "Urządzenie offline",
   DAMAGE: "Zgłoszona szkoda",
 };
@@ -142,6 +144,7 @@ function FacilityCard({
                 </span>
               )}
             </div>
+            <PassageForm device={device} serverNow={serverNow} refresh={refresh} />
           </li>
         ))}
       </ul>

@@ -43,6 +43,8 @@ const descriptions: Record<string, [FeedEvent["severity"], string]> = {
   "calendar.conflict_detected": ["warning", "Blokada koliduje z rezerwacją."],
   "credentials.accepted": ["success", "Kod dostępu zaakceptowany."],
   "credentials.rejected": ["warning", "Próba wejścia odrzucona."],
+  "device.tampered": ["error", "Naruszenie zamka."],
+  "lock.passage_changed": ["info", "Zmieniono tryb stałego otwarcia zamka."],
   "lock.opened": ["success", "Zamek otwarty."],
   "device.battery_reported": ["info", "Odczyt poziomu baterii urządzenia."],
   "device.offline": ["warning", "Urządzenie utraciło łączność."],

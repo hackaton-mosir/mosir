@@ -86,7 +86,7 @@ function ReportData({ report }: { report: MonthlyReport }) {
             <TableHead>Obiekt</TableHead><TableHead className="text-right">Godziny</TableHead>
             <TableHead className="text-right">Dostępne h</TableHead><TableHead className="text-right">Wykorzystanie</TableHead>
             <TableHead className="text-right">Przychód</TableHead><TableHead className="text-right">Próby włamania</TableHead>
-            <TableHead className="text-right">Niska bateria</TableHead><TableHead className="text-right">Offline</TableHead>
+            <TableHead className="text-right">Niska bateria</TableHead><TableHead className="text-right">Offline</TableHead><TableHead className="text-right">Naruszenie zamka</TableHead>
           </TableRow></TableHeader>
           <TableBody>
             {[...report.facilities, { id: "total", name: "Razem", ...totals }].map(row => (
@@ -99,6 +99,7 @@ function ReportData({ report }: { report: MonthlyReport }) {
                 <TableCell className="text-right tabular-nums">{row.incidents.BRUTE_FORCE}</TableCell>
                 <TableCell className="text-right tabular-nums">{row.incidents.LOW_BATTERY}</TableCell>
                 <TableCell className="text-right tabular-nums">{row.incidents.OFFLINE}</TableCell>
+                <TableCell className="text-right tabular-nums">{row.incidents.TAMPER}</TableCell>
               </TableRow>
             ))}
           </TableBody>

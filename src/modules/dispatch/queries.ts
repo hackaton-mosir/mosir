@@ -30,8 +30,8 @@ export async function overview(ctx: Ctx): Promise<DispatchOverview> {
     .where(inArray(alert.status, ["open", "acknowledged"])).orderBy(asc(alert.severity), desc(alert.openedAt));
   const alerts: DispatchOverview["alerts"] = rows.flatMap(({ alert: row, deviceName }) => {
     const record = byId.get(row.facilityId);
-    if (!record || row.status === "resolved" || !["BRUTE_FORCE", "LOW_BATTERY", "OFFLINE", "DAMAGE"].includes(row.type)) return [];
-    return [{ id: row.id, type: row.type as "BRUTE_FORCE" | "LOW_BATTERY" | "OFFLINE" | "DAMAGE", severity: row.severity === "error" ? "error" : "warning",
+    if (!record || row.status === "resolved" || !["BRUTE_FORCE", "LOW_BATTERY", "OFFLINE", "DAMAGE", "TAMPER"].includes(row.type)) return [];
+    return [{ id: row.id, type: row.type as "BRUTE_FORCE" | "LOW_BATTERY" | "OFFLINE" | "DAMAGE" | "TAMPER", severity: row.severity === "error" ? "error" : "warning",
       facilitySlug: record.slug, deviceName: deviceName ?? "Obiekt", openedAt: row.openedAt.toISOString(), status: row.status }];
   });
   const recent = await ctx.tx.select().from(eventLog).where(and(

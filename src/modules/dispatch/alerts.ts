@@ -6,23 +6,23 @@ import { newId } from "@/src/core/ids";
 import { alert, device, eventLog, serviceTask } from "@/src/db/schema";
 import { getFacilityById } from "@/src/modules/plans";
 
-type AlertType = "BRUTE_FORCE" | "LOW_BATTERY" | "OFFLINE";
+type AlertType = "BRUTE_FORCE" | "LOW_BATTERY" | "OFFLINE" | "TAMPER";
 async function openAlert(ctx: Ctx, deviceId: string, type: AlertType) {
   const [hardware] = await ctx.tx.select().from(device).where(eq(device.id, deviceId));
   if (!hardware) return;
   const [opened] = await ctx.tx.insert(alert).values({
     id: newId(), deviceId, facilityId: hardware.facilityId, type,
-    severity: type === "BRUTE_FORCE" ? "error" : "warning", openedAt: ctx.now,
+    severity: (type === "BRUTE_FORCE" || type === "TAMPER") ? "error" : "warning", openedAt: ctx.now,
   }).onConflictDoNothing({ target: [alert.deviceId, alert.type], where: sql`${alert.status} <> 'resolved'` }).returning();
   if (!opened) return;
-  if (type === "LOW_BATTERY") {
+  if (type === "LOW_BATTERY" || type === "TAMPER") {
     const record = await getFacilityById(ctx.tx, hardware.facilityId);
     const config = record?.model.access.devices.find(item => item.name === hardware.name);
     const bring = config?.bring ?? (typeof hardware.config.bring === "string" ? hardware.config.bring : undefined);
     const taskId = newId();
     await ctx.tx.insert(serviceTask).values({ id: taskId, createdAt: ctx.now, alertId: opened.id, facilityId: hardware.facilityId,
-      description: `Wymień baterię: ${hardware.name}, ${record?.model.name ?? "obiekt"}, ${record?.model.address ?? ""}.`,
-      bring: bring ? [bring] : [],
+      description: `${type === "TAMPER" ? "Sprawdź naruszenie zamka" : "Wymień baterię"}: ${hardware.name}, ${record?.model.name ?? "obiekt"}, ${record?.model.address ?? ""}.`,
+      bring: type === "TAMPER" ? ["Narzędzia do naprawy zamka", "Zapasowa kłódka", ...(bring ? [bring] : [])] : bring ? [bring] : [],
     });
     await ctx.emit("service_task.created", { taskId, alertId: opened.id }, { facilityId: hardware.facilityId, subjectId: taskId });
   }
@@ -78,4 +78,8 @@ export async function checkOffline(ctx: Ctx): Promise<void> {
   }
   const runAt = new Date(+ctx.now + 60_000);
   await ctx.schedule({ type: "dispatch.check_offline", payload: {}, runAt, dedupeKey: `dispatch:offline:${runAt.toISOString()}` });
+}
+
+export async function onDeviceTampered(ctx: Ctx, { deviceId }: { deviceId: string }): Promise<void> {
+  await openAlert(ctx, deviceId, "TAMPER");
 }

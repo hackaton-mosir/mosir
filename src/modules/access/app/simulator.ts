@@ -9,6 +9,7 @@ import { getFacilityById } from "@/src/modules/plans";
 import type { SimDevice } from "@/src/contracts/api/dev";
 import { executor, type AccessDatabase } from "./queries";
 import { pinLookup } from "../domain";
+import { passageActive, validatePassage } from "../domain/passage";
 
 export async function ensureSimDevices(tx: Tx, facilityId: string) {
   const record = await getFacilityById(tx, facilityId);
@@ -29,11 +30,16 @@ export async function simDevices(database: AccessDatabase, facilitySlug?: string
   const rows = await tx.select({ device, state: simDevice, slug: facility.slug }).from(device).innerJoin(simDevice, eq(simDevice.deviceId, device.id)).innerJoin(facility, eq(facility.id, device.facilityId)).where(facilitySlug ? eq(facility.slug, facilitySlug) : undefined).orderBy(facility.slug, device.name);
   const codes = await tx.select({ deviceId: simCode.deviceId, ref: simCode.ref, from: simCode.validFrom, to: simCode.validTo, kind: accessGrant.kind }).from(simCode)
     .leftJoin(credentialAssignment, eq(credentialAssignment.deviceCodeRef, simCode.ref)).leftJoin(accessGrant, eq(accessGrant.id, credentialAssignment.grantId));
-  return rows.map(({ device: d, state, slug }) => ({ id: d.id, name: d.name, facilitySlug: slug, kind: (d.config.kind as SimDevice["kind"]) ?? "lock", online: state.online, locked: state.locked, batteryPct: state.batteryPct, switchOn: state.switchOn, ...(state.keypadLockedUntil ? { keypadLockedUntil: state.keypadLockedUntil.toISOString() } : {}), codes: codes.filter(c => c.deviceId === d.id).map(c => ({ ref: c.ref, from: c.from.toISOString(), to: c.to.toISOString(), label: c.kind === "service" ? "Kod serwisowy" : "Kod rezerwacji" })) }));
+  return rows.map(({ device: d, state, slug }) => ({ id: d.id, name: d.name, facilitySlug: slug, kind: (d.config.kind as SimDevice["kind"]) ?? "lock", online: state.online, locked: state.locked, batteryPct: state.batteryPct, switchOn: state.switchOn, ...(state.passageUntil ? { passageUntil: state.passageUntil.toISOString() } : {}), ...(state.keypadLockedUntil ? { keypadLockedUntil: state.keypadLockedUntil.toISOString() } : {}), codes: codes.filter(c => c.deviceId === d.id).map(c => ({ ref: c.ref, from: c.from.toISOString(), to: c.to.toISOString(), label: c.kind === "service" ? "Kod serwisowy" : "Kod rezerwacji" })) }));
 }
 export async function simKeypad(ctx: Ctx, deviceId: string, pin: string): Promise<{ result: "opened" | "rejected"; reason?: "unknown_code" | "outside_window" | "keypad_locked" }> {
   const row = await hardware(ctx, deviceId);
   const opts = { facilityId: row.device.facilityId };
+  if (passageActive(row.state.passageUntil, ctx.now)) {
+    await ctx.tx.update(simDevice).set({ locked: false }).where(eq(simDevice.deviceId, deviceId));
+    await ctx.emit("lock.opened", { deviceId, by: "passage" }, opts);
+    return { result: "opened" };
+  }
   let reason: "unknown_code" | "outside_window" | "keypad_locked" = "unknown_code";
   if (row.state.keypadLockedUntil && row.state.keypadLockedUntil > ctx.now) reason = "keypad_locked";
   else {
@@ -83,4 +89,29 @@ export async function remoteUnlock(ctx: Ctx, deviceId: string, reason: string, o
   if (!reason.trim()) throw new DomainError("validation_failed");
   await hardware(ctx, deviceId);
   await ctx.schedule({ type: "access.remote_unlock", payload: { deviceId, reason: reason.trim(), operatorId }, runAt: ctx.now });
+}
+
+export async function simTamper(ctx: Ctx, deviceId: string) {
+  const row = await hardware(ctx, deviceId);
+  if (row.device.config.kind && row.device.config.kind !== "lock") throw new DomainError("validation_failed");
+  await ctx.emit("device.tampered", { deviceId }, { facilityId: row.device.facilityId, subjectId: deviceId });
+}
+export async function setPassageMode(ctx: Ctx, deviceId: string, until: Date | null, reason: string) {
+  if (ctx.actor.kind !== "staff" || !ctx.actor.id) throw new DomainError("forbidden");
+  validatePassage(until, ctx.now, reason);
+  const row = await hardware(ctx, deviceId);
+  if (row.device.config.kind && row.device.config.kind !== "lock") throw new DomainError("validation_failed");
+  if (!row.state.online || !row.device.online) throw new DomainError("wrong_status");
+  await ctx.tx.update(simDevice).set({ passageUntil: until, locked: until === null }).where(eq(simDevice.deviceId, deviceId));
+  if (until) await ctx.schedule({ type: "access.end_passage", payload: { deviceId, until: until.toISOString() }, runAt: until });
+  await ctx.emit("lock.passage_changed", { deviceId, until: until?.toISOString() ?? null, reason: reason.trim(), operatorId: ctx.actor.id }, { facilityId: row.device.facilityId, subjectId: deviceId });
+}
+export async function endPassageJob(ctx: Ctx, input: Record<string, unknown>) {
+  const deviceId = String(input.deviceId);
+  const row = await hardware(ctx, deviceId);
+  // The simulated device enforces its local deadline even while disconnected.
+  // Stale jobs cannot end a newer or already disabled passage window.
+  if (!row.state.passageUntil || row.state.passageUntil.toISOString() !== input.until || passageActive(row.state.passageUntil, ctx.now)) return;
+  await ctx.tx.update(simDevice).set({ passageUntil: null, locked: true }).where(eq(simDevice.deviceId, deviceId));
+  await ctx.emit("lock.passage_changed", { deviceId, until: null, reason: "Automatyczny koniec trybu stałego otwarcia" }, { facilityId: row.device.facilityId, subjectId: deviceId });
 }

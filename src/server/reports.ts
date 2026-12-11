@@ -18,13 +18,13 @@ export function reportCsv(report: Omit<MonthlyReport, "serverNow">): string {
     return `"${safe.replaceAll('"', '""')}"`;
   };
   const header = ["Miesiąc", "Obiekt", "Godziny rezerwacji", "Godziny dostępne", "Wykorzystanie (%)", "Przychód (PLN)",
-    "Próby włamania", "Niska bateria", "Offline", "Incydenty razem", "Przed pilotażem: godziny", "Przed pilotażem: dostępne godziny",
+    "Próby włamania", "Niska bateria", "Offline", "Naruszenie zamka", "Incydenty razem", "Przed pilotażem: godziny", "Przed pilotażem: dostępne godziny",
     "Przed pilotażem: wykorzystanie (%)", "Przed pilotażem: przychód (PLN)", "Przed pilotażem: incydenty"];
   const rows = [...report.facilities, { name: "RAZEM", ...report.totals, baseline: report.baseline }];
   const decimal = (n: number) => n.toFixed(2).replace(".", ",");
   return "\uFEFF" + [header, ...rows.map(row => [report.month, row.name, decimal(row.bookedHours), decimal(row.sellableHours),
     decimal(row.utilisationPct), decimal(row.revenueGrosze / 100), row.incidents.BRUTE_FORCE, row.incidents.LOW_BATTERY,
-    row.incidents.OFFLINE, row.incidentCount, row.baseline ? decimal(row.baseline.bookedHours) : "",
+    row.incidents.OFFLINE, row.incidents.TAMPER, row.incidentCount, row.baseline ? decimal(row.baseline.bookedHours) : "",
     row.baseline ? decimal(row.baseline.sellableHours) : "", row.baseline ? decimal(row.baseline.utilisationPct) : "",
     row.baseline ? decimal(row.baseline.revenueGrosze / 100) : "", row.baseline?.incidentCount ?? ""])]
     .map(row => row.map(cell).join(";")).join("\r\n") + "\r\n";
