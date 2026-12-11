@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
-import { AlertTriangle, BookOpen, Bot, CheckCircle2, Download, FileCode2, History, Loader2, LockKeyhole, RotateCcw, Rocket, ScanSearch, Sparkles } from "lucide-react";
+import { AlertTriangle, BookOpen, Bot, CheckCircle2, Download, FileCode2, History, Loader2, LockKeyhole, RotateCcw, Rocket, ScanSearch, Sparkles, Workflow } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -22,6 +22,8 @@ import { ErrorState, FacilityHeading, FacilityNav, LoadingState } from "./shared
 import { PlanEditor, type PlanEditorHandle } from "./plan-editor";
 import { PlanBlocks } from "./plan-blocks";
 import { PlanForms } from "./plan-forms";
+import { PlanFlow } from "./plan-flow";
+import { cn } from "@/lib/utils";
 
 import { Dictionary, SECTION_LABELS, Summary } from "./plan-summary";
 
@@ -56,11 +58,11 @@ function PlanWorkspace({ id, data, refresh }: { id: string; data: PlanResponse; 
   const [publishing, setPublishing] = useState(false);
   const [publishError, setPublishError] = useState<unknown>();
   const [tab, setTab] = useState("podglad");
-  const [mode, setMode] = useState<"bloki" | "dane" | "yaml">("bloki");
+  const [mode, setMode] = useState<"przeplyw" | "bloki" | "dane" | "yaml">("przeplyw");
   /** Errors and gaps point into the text, so going to one opens the YAML view. */
   function openText(line: number, column?: number) {
     setMode("yaml");
-    requestAnimationFrame(() => editor.current?.goTo(line, column));
+    requestAnimationFrame(() => editor.current?.goTo(line, column ?? 1));
   }
   const editor = useRef<PlanEditorHandle>(null);
   const request = useRef(0);
@@ -117,7 +119,7 @@ function PlanWorkspace({ id, data, refresh }: { id: string; data: PlanResponse; 
   const status = !dirty ? "clean" : checking || !fresh ? "checking" : fresh.ok ? "ok" : "errors";
 
   return (
-    <div className="grid gap-6 xl:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
+    <div className={cn("grid gap-6", mode === "yaml" && "xl:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]")}>
       <div className="min-w-0 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-2 text-sm">
@@ -149,20 +151,22 @@ function PlanWorkspace({ id, data, refresh }: { id: string; data: PlanResponse; 
             Plan ustala i publikuje szkoła. Podgląd tylko do odczytu.
           </p>
         )}
-        <div role="tablist" aria-label="Sposób edycji planu" className="inline-flex rounded-lg bg-muted p-1 text-sm">
-          {([["bloki", "Bloki"], ["dane", "Wiadomości i dane"], ["yaml", "YAML"]] as const).map(([value, label]) => (
-            <button key={value} type="button" role="tab" aria-selected={mode === value} onClick={() => setMode(value)}
-              className={`rounded-md px-3 py-1.5 font-medium ${mode === value ? "bg-background shadow-sm" : "text-muted-foreground hover:text-foreground"}`}>
-              {label}
-            </button>
-          ))}
-        </div>
+        <Tabs value={mode} onValueChange={(value) => setMode(value as typeof mode)}>
+          <TabsList aria-label="Sposób edycji planu">
+            <TabsTrigger value="przeplyw"><Workflow className="size-4" aria-hidden /> Przepływ</TabsTrigger>
+            <TabsTrigger value="bloki">Bloki</TabsTrigger>
+            <TabsTrigger value="dane">Wiadomości i dane</TabsTrigger>
+            <TabsTrigger value="yaml"><FileCode2 className="size-4" aria-hidden /> YAML</TabsTrigger>
+          </TabsList>
+        </Tabs>
+        {mode === "przeplyw" && <PlanFlow facilityId={id} yaml={draft} errors={errors} warnings={warnings} readOnly={!data.canPublish} onChange={setDraft} onOpenText={openText} />}
         {/* Blocks stay mounted: Blockly keeps its workspace in the DOM. */}
         <div className={mode === "bloki" ? "" : "hidden"}>
           <PlanBlocks facilityId={id} yaml={draft} visible={mode === "bloki"} readOnly={!data.canPublish} onOpenText={openText}
             onApplied={(result) => { setDraft(result.yaml); setCheck({ ...result, yaml: result.yaml }); }} />
         </div>
         {mode === "dane" && <PlanForms yaml={draft} onChange={setDraft} readOnly={!data.canPublish} />}
+        {/* The text editor stays mounted, so jumping to an error line works from the other views. */}
         <div className={mode === "yaml" ? "" : "hidden"}>
           <PlanEditor ref={editor} value={draft} onChange={setDraft} errors={errors} readOnly={!data.canPublish} label="Plan obiektu w YAML" />
         </div>
