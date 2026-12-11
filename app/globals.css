@@ -169,6 +169,25 @@
   --mk-map-road: var(--card);
 }
 
+:root.show-dancing-dog::after {
+  content: "";
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  z-index: 60;
+  width: min(15rem, 55vw, 55dvh);
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%);
+  background: url("/easter-eggs/dancing-dog.png") center / contain no-repeat;
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  :root.show-dancing-dog::after {
+    background-image: url("/easter-eggs/dancing-dog.gif");
+  }
+}
+
 @layer base {
   * {
     @apply border-border outline-ring/50;
