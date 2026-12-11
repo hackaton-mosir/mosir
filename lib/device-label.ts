@@ -1,12 +1,18 @@
 /** Polskie nazwy urządzeń z planów obiektów. Plan trzyma tylko identyfikatory techniczne. */
 const LABELS: Record<string, string> = {
-  gate_lock: "Kłódka bramy",
-  sanitary_lock: "Zamek zaplecza",
-  side_entrance_lock: "Wejście boczne",
-  hall_lock: "Wejście do hali",
-  locker_lock: "Szatnia",
-  lights: "Oświetlenie boiska",
-  intercom: "Domofon",
+  brama: "Brama",
+  zaplecze: "Zaplecze",
+  furtka: "Furtka",
+  kolowrot: "Kołowrót",
+  drzwi: "Drzwi",
+  drzwi_sali: "Drzwi sali",
+  drzwi_basenu: "Drzwi basenu",
+  wejscie_boczne: "Wejście boczne",
+  szatnia: "Szatnia",
+  szafki: "Szafki",
+  swiatlo: "Światło",
+  reflektory: "Reflektory",
+  domofon: "Domofon",
 };
 
 export function deviceLabel(name: string): string {
