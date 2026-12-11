@@ -80,7 +80,8 @@ it("I-ND1: the facility plan's ticket message replaces the built-in ticket, keep
   expect(mail.body).toContain("Otwórz bramę: http://localhost:3000/r/private-customer-key");
   expect(mail.body).toContain("/r/private-customer-key\n"); // erasure anchor
   expect(sent[0]).toMatchObject({ idempotencyKey: `mail:ticket:${reservationId}`, category: "ticket" });
-  expect(sent[0].html).toContain(">Otwórz bramę</a>");
+  // Outlook padding comments may surround the label inside the button.
+  expect(sent[0].html).toMatch(/<a [^>]*>(?:<!--.*?-->)?Otwórz bramę(?:<!--.*?-->)?<\/a>/);
 });
 
 it("I-ND2: customer.notify sends a plan message or a text through the mail transport", async () => {
