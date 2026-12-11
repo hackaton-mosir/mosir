@@ -17,7 +17,7 @@ export function SearchToolbar({ filters, weekStart }: { readonly filters: Search
         <FiltersDrawer filters={filters} weekStart={weekStart} onApply={apply} />
         <label htmlFor={id} className="sr-only">Sortowanie wyników</label>
         <select id={id} value={filters.sort ?? "nearest_free"} onChange={(event) => apply({ ...filters, sort: event.target.value as SearchFilters["sort"] })}
-          className="h-11 min-w-0 flex-1 rounded-full border border-input bg-background px-3 text-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
+          className="h-11 min-w-0 flex-1 rounded-full border border-input lg:max-w-72 bg-background px-3 text-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
           <option value="nearest_free">Najbliżej z wolnym</option>
           <option value="cheapest">Najtaniej</option>
           <option value="earliest">Najwcześniej</option>

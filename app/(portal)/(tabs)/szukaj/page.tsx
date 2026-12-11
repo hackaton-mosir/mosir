@@ -23,10 +23,10 @@ async function SearchContent({ searchParams }: PageProps<"/szukaj">) {
   const alternative = total === 0 ? (await searchListings({ sort: "earliest" })).listings[0] : undefined;
   const summary = searchSummary(filters);
   return (
-    <PortalShell header={<AppBar title="Wyniki" backHref="/" />} tabPage>
-      <div className="flex flex-col gap-3">
-        <h2 className="mk-heading text-[32px]">Wolne terminy</h2>
-        <p className="flex min-h-12 items-center gap-2 rounded-xl bg-secondary px-4 py-3 text-sm font-medium wrap-anywhere">
+    <PortalShell header={<AppBar title="Wyniki" backHref="/" wide />} tabPage className="lg:max-w-6xl lg:px-6">
+      <div className="flex flex-col gap-3 lg:grid lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center lg:gap-x-6 lg:gap-y-4">
+        <h2 className="mk-heading text-[32px] lg:col-span-2 lg:text-[40px]">Wolne terminy</h2>
+        <p className="flex min-h-12 items-center gap-2 rounded-xl bg-secondary px-4 py-3 text-sm font-medium wrap-anywhere lg:col-span-2">
           <CalendarClock className="size-5 shrink-0" aria-hidden /> {summary}
         </p>
         <SearchToolbar filters={filters} weekStart={today} />
@@ -38,7 +38,7 @@ async function SearchContent({ searchParams }: PageProps<"/szukaj">) {
         </div>
       </div>
       {listings.length > 0 ? (
-        <ul className="grid min-w-0 gap-4 sm:grid-cols-2">
+        <ul className="grid min-w-0 gap-4 sm:grid-cols-2 lg:grid-cols-3 lg:gap-5">
           {listings.map((listing) => <li key={listing.slug} className="min-w-0"><ListingCard listing={listing} className="h-full" /></li>)}
         </ul>
       ) : <EmptyResults summary={summary} alternative={alternative} />}

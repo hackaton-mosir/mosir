@@ -53,17 +53,21 @@ export function ListingAvailability({ listing, days, introduction, children, ide
     };
   }, [router]);
 
+  const hint = <span aria-live="polite">{chosen.length ? formatDateRange(chosen[0].start, chosen[chosen.length - 1].end) : "Zaznacz godzinę, możesz dobrać sąsiednią"}</span>;
+  const cta = chosen.length ? (
+    <Button asChild className={CTA_CLASS}>
+      <Link prefetch={false} href={`/o/${encodeURIComponent(listing.slug)}/rezerwuj?${new URLSearchParams({ start: chosen[0].start, slots: String(chosen.length) })}`}>Rezerwuj · {formatPrice(total)}</Link>
+    </Button>
+  ) : <Button disabled className={CTA_CLASS}>Rezerwuj</Button>;
+
+  // Phones: one column, display:contents wrappers keep the original flow. Desktop (lg+): details left, sticky booking card right.
   return (
-    <PortalShell tabPage header={<AppBar title="Obiekt" backHref="/szukaj" />} footer={
-      mode === "single" ? <StickyCta className="bottom-(--portal-nav-height) pb-3" hint={<span aria-live="polite">{chosen.length ? formatDateRange(chosen[0].start, chosen[chosen.length - 1].end) : "Zaznacz godzinę, możesz dobrać sąsiednią"}</span>}>
-        {chosen.length ? (
-          <Button asChild className={CTA_CLASS}>
-            <Link prefetch={false} href={`/o/${encodeURIComponent(listing.slug)}/rezerwuj?${new URLSearchParams({ start: chosen[0].start, slots: String(chosen.length) })}`}>Rezerwuj · {formatPrice(total)}</Link>
-          </Button>
-        ) : <Button disabled className={CTA_CLASS}>Rezerwuj</Button>}
-      </StickyCta> : undefined
+    <PortalShell tabPage className="lg:grid lg:max-w-6xl lg:grid-cols-[minmax(0,1fr)_27rem] lg:grid-rows-[auto_1fr] lg:items-start lg:gap-x-12 lg:gap-y-10 lg:px-6 lg:py-6"
+      header={<AppBar title="Obiekt" backHref="/szukaj" wide />} footer={
+      mode === "single" ? <StickyCta className="bottom-(--portal-nav-height) pb-3 lg:hidden" hint={hint}>{cta}</StickyCta> : undefined
     }>
-      {introduction}
+      <div className="contents lg:col-start-1 lg:row-start-1 lg:flex lg:min-w-0 lg:flex-col lg:gap-6">{introduction}</div>
+      <div className="contents lg:sticky lg:top-[calc(var(--portal-header-height)+1.5rem)] lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:flex lg:min-w-0 lg:flex-col lg:gap-5 lg:rounded-2xl lg:border lg:border-border lg:bg-card lg:p-6 lg:shadow-[0_12px_40px_-20px_oklch(0_0_0/0.25)]">
       {listing.bookingTypes.includes("recurring") && <div role="group" aria-label="Rodzaj rezerwacji" className="flex gap-2">
         <Button type="button" variant={mode === "single" ? "default" : "outline"} aria-pressed={mode === "single"} onClick={() => setMode("single")} className="min-h-12 flex-1">Jeden termin</Button>
         <Button type="button" variant={mode === "recurring" ? "default" : "outline"} aria-pressed={mode === "recurring"} onClick={() => setMode("recurring")} className="min-h-12 flex-1">Co tydzień</Button>
@@ -83,8 +87,10 @@ export function ListingAvailability({ listing, days, introduction, children, ide
           {selected.length > 0 && chosen.length === 0 && <p role="status" className="text-sm text-state-conflict">Wybrany termin nie jest już dostępny. Wybierz ponownie wolną godzinę.</p>}
           <SlotLegend />
         </> : <p>Nie ma jeszcze dostępnych terminów dla tego obiektu.</p>}
+        <div className="hidden flex-col gap-2 border-t border-border pt-4 text-center text-sm text-muted-foreground lg:flex">{hint}{cta}</div>
       </section>}
-      {children}
+      </div>
+      <div className="contents lg:col-start-1 lg:row-start-2 lg:block lg:min-w-0">{children}</div>
     </PortalShell>
   );
 }

@@ -25,7 +25,7 @@ function CurrentNav() {
 
 function NavLinks({ pathname }: { pathname: string }) {
   return (
-    <nav aria-label="Nawigacja główna" className="sticky bottom-0 z-20 mt-auto h-(--portal-nav-height) shrink-0 border-t border-border bg-background/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-md">
+    <nav aria-label="Nawigacja główna" className="sticky bottom-0 z-20 mt-auto h-(--portal-nav-height) shrink-0 lg:hidden border-t border-border bg-background/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-md">
       <div className="mx-auto grid w-full max-w-3xl grid-cols-4">
         {ITEMS.map(({ href, label, Icon }) => {
           const active = pathname === href || (href === "/moje-rezerwacje" && pathname.startsWith("/r/"));

@@ -81,16 +81,16 @@ export function HomeMapHero({ listings, filterLinks, listHref, summary, children
   }, [expanded]);
 
   return (
-    <section aria-labelledby="start-heading">
-      <div ref={slotRef} className="relative h-72 sm:h-80">
+    <section aria-labelledby="start-heading" className="lg:relative">
+      <div ref={slotRef} className="relative h-72 sm:h-80 lg:h-[36rem]">
         <div ref={frameRef} tabIndex={-1} aria-label={expanded ? "Mapa obiektów — pełny ekran" : undefined} role={expanded ? "dialog" : undefined} aria-modal={expanded || undefined}
           className={cn("flex flex-col overflow-hidden outline-none", expanded
-            ? "fixed inset-x-0 top-0 bottom-[var(--portal-nav-height)] z-30 bg-background"
-            : "absolute inset-0 sm:rounded-b-2xl")}>
+            ? "fixed inset-x-0 top-(--portal-header-height) bottom-[var(--portal-nav-height)] z-30 bg-background"
+            : "absolute inset-0 sm:rounded-b-2xl lg:rounded-3xl")}>
           <MapExplorer listings={listings} filterLinks={filterLinks} listHref={listHref} summary={summary}
             compact={!expanded} onExpand={expand} onCollapse={collapse} />
           {!expanded && <>
-            <p className="pointer-events-none absolute top-4 left-4 z-20 inline-flex min-h-11 items-center gap-2 rounded-full bg-background px-4 text-sm font-semibold shadow-sm">
+            <p className="pointer-events-none absolute top-4 left-4 z-20 inline-flex lg:hidden min-h-11 items-center gap-2 rounded-full bg-background px-4 text-sm font-semibold shadow-sm">
               <MapPin className="size-4" aria-hidden /> Sport po dzwonku · Lublin
             </p>
             <button type="button" onClick={expand} aria-label="Otwórz mapę na pełnym ekranie"
@@ -100,9 +100,9 @@ export function HomeMapHero({ listings, filterLinks, listHref, summary, children
           </>}
         </div>
       </div>
-      <div className="home-search relative -mt-6 rounded-t-3xl bg-background px-4 pt-1 shadow-[0_-8px_24px_-12px_oklch(0_0_0/0.25)] sm:mx-auto sm:max-w-xl">
+      <div className="home-search relative -mt-6 rounded-t-3xl bg-background px-4 pt-1 shadow-[0_-8px_24px_-12px_oklch(0_0_0/0.25)] sm:mx-auto sm:max-w-xl lg:absolute lg:top-8 lg:left-8 lg:z-20 lg:mx-0 lg:mt-0 lg:w-[27rem] lg:rounded-3xl lg:p-6 lg:shadow-[0_24px_60px_-24px_oklch(0_0_0/0.45)]">
         <button type="button" onClick={expand} {...pull} tabIndex={-1} aria-hidden
-          className="group mx-auto mb-2 flex h-6 w-24 cursor-grab items-center justify-center active:cursor-grabbing">
+          className="group mx-auto mb-2 flex h-6 w-24 cursor-grab lg:hidden items-center justify-center active:cursor-grabbing">
           <span className="h-1 w-10 rounded-full bg-border transition-[background-color,scale] duration-150 group-hover:bg-muted-foreground group-active:scale-x-125" />
         </button>
         {children}

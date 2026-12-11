@@ -310,6 +310,15 @@
 
 :root {
   --portal-nav-height: calc(3.5rem + 1px + env(safe-area-inset-bottom, 0px));
+  --portal-header-height: 0px;
+}
+
+/* Desktop (lg+): top header replaces the bottom tab bar. Phones are unaffected. */
+@media (min-width: 64rem) {
+  :root {
+    --portal-nav-height: 0px;
+    --portal-header-height: 4.5rem;
+  }
 }
 
 /* Live facility map (/mapa) */
