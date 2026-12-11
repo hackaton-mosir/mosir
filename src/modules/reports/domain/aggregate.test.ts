@@ -6,7 +6,7 @@ import { loadDemoPlans } from "@/src/modules/plans";
 const calendar: CapacityCalendar = { zone: "Europe/Warsaw", operator: [{ days: [1, 2, 3, 4, 5, 6, 7], from: "14:00", to: "18:00" }],
   school: [{ days: [1, 2, 3, 4, 5], from: "08:00", to: "15:00" }], schoolDaysOff: [], blocks: [] };
 const period = (start: string, end: string) => ({ start: new Date(start), end: new Date(end) });
-const baseline = { bookedHours: 20, sellableHours: 100, revenueGrosze: 10000, incidents: { BRUTE_FORCE: 1, LOW_BATTERY: 2, OFFLINE: 3 } };
+const baseline = { bookedHours: 20, sellableHours: 100, revenueGrosze: 10000, incidents: { TAMPER: 0, BRUTE_FORCE: 1, LOW_BATTERY: 2, OFFLINE: 3 } };
 
 test("before-pilot reference covers exactly the facilities enabled for sales", () => {
   const slugs = Object.values(loadDemoPlans()).filter(model => model.booking.types.length > 0).map(model => model.slug);
@@ -65,4 +65,10 @@ test("totals weight utilisation by sellable capacity and handle zero capacity an
   expect(metrics({ ...baseline, bookedHours: 0, sellableHours: 0 }).utilisationPct).toBe(0);
   expect(aggregateReport({ month: "2026-11", facilities: [], terms: [], incidents: [], baselines: {} }))
     .toMatchObject({ baseline: null, bookedHoursChangePct: null, utilisationChangePp: null });
+});
+
+test("tamper incidents contribute to monthly metrics and totals", () => {
+  const row = metrics({ ...baseline, incidents: { ...baseline.incidents, TAMPER: 2 } });
+  expect(row.incidentCount).toBe(8);
+  expect(totalMetrics([row, row]).incidents.TAMPER).toBe(4);
 });

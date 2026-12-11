@@ -1,8 +1,8 @@
 import { retainEventLog } from "./event-retention";
 export { ensureEventLogRetention, retainEventLog } from "./event-retention";
-import { onCredentialsRejected, onBatteryReported, onDeviceOffline, onDeviceOnline, checkOffline, onDamageReported } from "./alerts";
+import { onDeviceTampered, onCredentialsRejected, onBatteryReported, onDeviceOffline, onDeviceOnline, checkOffline, onDamageReported } from "./alerts";
 import { evaluateFacilityLights, onReservationChanged } from "./lights";
-export { ackAlert, resolveAlert, checkOffline, onCredentialsRejected, onBatteryReported, onDeviceOffline, onDeviceOnline } from "./alerts";
+export { ackAlert, resolveAlert, checkOffline, onDeviceTampered, onCredentialsRejected, onBatteryReported, onDeviceOffline, onDeviceOnline } from "./alerts";
 export { onScheduleChanged, onReservationChanged, evaluateFacilityLights } from "./lights";
 export { overview, feed } from "./queries";
 export { describeEvent } from "./domain/events";
@@ -13,6 +13,7 @@ export const dispatchModule = {
   events: {
     "incident.damage_reported": onDamageReported,
     "credentials.rejected": onCredentialsRejected,
+    "device.tampered": onDeviceTampered,
     "device.battery_reported": onBatteryReported,
     "device.offline": onDeviceOffline,
     "device.online": onDeviceOnline,

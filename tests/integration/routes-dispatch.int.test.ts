@@ -12,6 +12,7 @@ import { simSetBattery } from "@/src/modules/access";
 import { DispatchFeedResponseSchema, DispatchOverviewSchema, ServiceCodeResponseSchema } from "@/src/contracts/api";
 import { GET as overview } from "@/app/api/v1/dispatch/overview/route";
 import { GET as feed } from "@/app/api/v1/dispatch/feed/route";
+import { POST as passage } from "@/app/api/v1/dispatch/devices/[id]/passage/route";
 import { POST as unlock } from "@/app/api/v1/dispatch/devices/[id]/unlock/route";
 import { POST as ack } from "@/app/api/v1/dispatch/alerts/[id]/ack/route";
 import { POST as resolve } from "@/app/api/v1/dispatch/alerts/[id]/resolve/route";
@@ -39,7 +40,7 @@ describe("dispatch HTTP routes", () => {
     expect((await overview(request("overview", "GET", undefined, null))).status).toBe(401);
     expect((await overview(request("overview", "GET", undefined, "school_admin"))).status).toBe(403);
     expect((await feed(request("feed", "GET", undefined, "school_admin"))).status).toBe(403);
-    for (const [handler, path, body] of [[unlock, "devices/x/unlock", { reason: "Pomoc" }], [ack, "alerts/x/ack", {}], [resolve, "alerts/x/resolve", {}]] as const) {
+    for (const [handler, path, body] of [[passage, "devices/x/passage", { reason: "Turniej", until: null }], [unlock, "devices/x/unlock", { reason: "Pomoc" }], [ack, "alerts/x/ack", {}], [resolve, "alerts/x/resolve", {}]] as const) {
       expect((await handler(request(path, "POST", body, null), params(newId()))).status).toBe(401);
       expect((await handler(request(path, "POST", body, "school_admin"), params(newId()))).status).toBe(403);
     }
@@ -113,4 +114,18 @@ describe("dispatch HTTP routes", () => {
     expect((await ack(request("alerts/missing/ack", "POST", {}), params(newId()))).status).toBe(404);
     expect((await resolve(request("alerts/missing/resolve", "POST", {}), params(newId()))).status).toBe(404);
   });
+});
+
+it("passage HTTP validates bounds, audits the operator and supports early disable", async () => {
+  const fixture = await accessFixture(database), id = [...fixture.deviceIds.values()][0];
+  const view = DispatchOverviewSchema.parse(await (await overview(request("overview"))).json());
+  const until = new Date(+new Date(view.serverNow) + 7_200_000).toISOString();
+  const path = `devices/${id}/passage`;
+  for (const body of [{ until, reason: " " }, { until: "bad", reason: "Turniej" }, { until, reason: "Turniej", operatorId: "forged" }, { until: new Date(+new Date(view.serverNow) + 46_800_000).toISOString(), reason: "Turniej" }]) {
+    expect((await passage(request(path, "POST", body), params(id))).status).toBe(400);
+  }
+  expect((await passage(request(path, "POST", { until, reason: "Turniej" }), params(id))).status).toBe(204);
+  const [event] = await database.select().from(eventLog).where(eq(eventLog.type, "lock.passage_changed"));
+  expect(event.actor).toEqual({ kind: "staff", id: operatorId });
+  expect((await passage(request(path, "POST", { until: null, reason: "Koniec" }), params(id))).status).toBe(204);
 });

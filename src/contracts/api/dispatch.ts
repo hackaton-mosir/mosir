@@ -4,6 +4,7 @@ import { IdSchema, IntervalShape, ServerTimeShape, UtcInstantSchema } from "./co
 
 export const DeviceStateShape = {
   id: IdSchema, name: z.string(), online: z.boolean(), locked: z.boolean().optional(),
+  passageUntil: UtcInstantSchema.optional(), kind: z.enum(["lock", "switch", "intercom"]).optional(),
   batteryPct: z.number().min(0).max(100).optional(),
 };
 const DispatchReservationSchema = z.object({ shortCode: z.string(), ...IntervalShape });
@@ -22,7 +23,7 @@ export const DispatchOverviewSchema = z.object({
     accessPoints: z.array(z.object({ id: z.uuid(), deviceName: z.string(), online: z.boolean() })),
   })),
   alerts: z.array(z.object({
-    id: IdSchema, type: z.enum(["BRUTE_FORCE", "LOW_BATTERY", "OFFLINE", "DAMAGE"]),
+    id: IdSchema, type: z.enum(["BRUTE_FORCE", "LOW_BATTERY", "OFFLINE", "DAMAGE", "TAMPER"]),
     severity: z.enum(["warning", "error"]), facilitySlug: IdSchema, deviceName: z.string(),
     openedAt: UtcInstantSchema, status: z.enum(["open", "acknowledged"]),
   })),
@@ -70,3 +71,6 @@ export type ServiceTaskStatus = z.infer<typeof ServiceTaskStatusSchema>;
 export type ServiceTasksQuery = z.infer<typeof ServiceTasksQuerySchema>;
 export type ServiceTasksResponse = z.infer<typeof ServiceTasksResponseSchema>;
 export type ServiceTask = ServiceTasksResponse["tasks"][number];
+
+export const PassageRequestSchema = z.object({ reason: z.string().trim().min(1).max(1000), until: UtcInstantSchema.nullable() }).strict();
+export type PassageRequest = z.infer<typeof PassageRequestSchema>;

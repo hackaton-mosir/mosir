@@ -50,6 +50,8 @@ export function DeviceCard({ device, reload }: { device: SimDevice; reload: () =
         {device.locked === undefined ? "Stan zamka niedostępny" : device.locked ? "Zamknięty" : "Otwarty"}
       </div>
       {device.keypadLockedUntil && <p className="text-sm text-state-hold">Blokada klawiatury do <Timestamp value={device.keypadLockedUntil} /></p>}
+      {device.passageUntil && <div className="space-y-2"><p className="text-sm text-state-ok">Tryb stałego otwarcia do <Timestamp value={device.passageUntil} /> — wejście bez PIN-u.</p><Button disabled={action.busy} onClick={() => void enterPin("passage")}>Wejdź bez PIN-u</Button></div>}
+      <Button variant="outline" disabled={action.busy} onClick={() => void mutate(() => devApi.tamper(device.id), "Naruszenie zamka zgłoszone dyspozytorowi.")}>Naruszenie mechaniczne</Button>
       <Keypad id={device.id} disabled={action.busy} onSubmit={enterPin} />
       <div aria-live="polite">{keypadResult && <p className={`rounded-lg p-3 text-sm font-medium ${keypadResult.result === "opened" ? "bg-state-ok/10 text-state-ok" : "bg-state-conflict/10 text-state-conflict"}`}>{keypadResult.result === "opened" ? "✓ " : "✕ "}{keypadMessage(keypadResult, device.keypadLockedUntil)}</p>}</div>
     </>}

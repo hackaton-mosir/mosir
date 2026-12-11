@@ -7,7 +7,7 @@ export type CapacityCalendar = {
   zone: string; operator: WeeklyRule[]; school: WeeklyRule[]; schoolDaysOff: string[];
   blocks: { from: string; to: string }[];
 };
-export const incidentTypes = ["BRUTE_FORCE", "LOW_BATTERY", "OFFLINE"] as const;
+export const incidentTypes = ["BRUTE_FORCE", "LOW_BATTERY", "OFFLINE", "TAMPER"] as const;
 export type IncidentType = typeof incidentTypes[number];
 export type Incidents = Record<IncidentType, number>;
 export type Metrics = {
@@ -79,11 +79,11 @@ export function metrics(input: Baseline): Metrics {
     incidentCount: incidentTypes.reduce((sum, type) => sum + input.incidents[type], 0) };
 }
 const empty = (): Baseline => ({ bookedHours: 0, sellableHours: 0, revenueGrosze: 0,
-  incidents: { BRUTE_FORCE: 0, LOW_BATTERY: 0, OFFLINE: 0 } });
+  incidents: { TAMPER: 0, BRUTE_FORCE: 0, LOW_BATTERY: 0, OFFLINE: 0 } });
 export function totalMetrics(rows: Metrics[]): Metrics {
   return metrics(rows.reduce((sum, row) => ({ bookedHours: sum.bookedHours + row.bookedHours,
     sellableHours: sum.sellableHours + row.sellableHours, revenueGrosze: sum.revenueGrosze + row.revenueGrosze,
-    incidents: { BRUTE_FORCE: sum.incidents.BRUTE_FORCE + row.incidents.BRUTE_FORCE,
+    incidents: { TAMPER: sum.incidents.TAMPER + row.incidents.TAMPER, BRUTE_FORCE: sum.incidents.BRUTE_FORCE + row.incidents.BRUTE_FORCE,
       LOW_BATTERY: sum.incidents.LOW_BATTERY + row.incidents.LOW_BATTERY, OFFLINE: sum.incidents.OFFLINE + row.incidents.OFFLINE } }), empty()));
 }
 

@@ -42,8 +42,8 @@ async function changeTask(ctx: Ctx, id: string, action: ServiceTaskAction, text?
   // The task CAS, battery report and alert resolution commit together in ctx's transaction.
   if (action === "complete" && row.alertId) {
     const [linked] = await ctx.tx.select().from(alert).where(eq(alert.id, row.alertId));
-    if (linked?.type === "LOW_BATTERY" && linked.deviceId) {
-      await simSetBattery(ctx, linked.deviceId, 100);
+    if ((linked?.type === "LOW_BATTERY" || linked?.type === "TAMPER") && linked.deviceId) {
+      if (linked.type === "LOW_BATTERY") await simSetBattery(ctx, linked.deviceId, 100);
       const [resolved] = await ctx.tx.update(alert).set({ status: "resolved", resolvedAt: ctx.now })
         .where(and(eq(alert.id, linked.id), inArray(alert.status, ["open", "acknowledged"]))).returning();
       if (resolved) await ctx.emit("alert.resolved", { alertId: linked.id, type: linked.type, deviceId: linked.deviceId },

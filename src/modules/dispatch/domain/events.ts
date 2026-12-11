@@ -7,12 +7,14 @@ export function describeEvent(event: { type: string; payload: Record<string, unk
     case "incident.damage_reported": return { text: "Zgłoszono szkodę na obiekcie", severity: "warning" };
     case "credentials.accepted": return { text: "Poprawny kod dostępu", severity: "success" };
     case "credentials.rejected": return { text: "Odrzucono próbę użycia kodu", severity: "warning" };
-    case "lock.opened": return { text: event.payload.by === "remote" ? "Operator otworzył zamek zdalnie" : "Otwarto zamek kodem", severity: "success" };
+    case "lock.opened": return { text: event.payload.by === "passage" ? "Otwarto zamek w trybie stałego otwarcia" : event.payload.by === "remote" ? "Operator otworzył zamek zdalnie" : "Otwarto zamek kodem", severity: "success" };
+    case "device.tampered": return { text: "Naruszenie zamka", severity: "error" };
+    case "lock.passage_changed": return { text: event.payload.until ? "Włączono tryb stałego otwarcia" : "Zakończono tryb stałego otwarcia", severity: "info" };
     case "device.online": return { text: "Urządzenie odzyskało połączenie", severity: "success" };
     case "device.offline": return { text: "Urządzenie utraciło połączenie", severity: "warning" };
     case "device.battery_reported": return { text: "Zaktualizowano stan baterii", severity: "info" };
     case "intercom.called": return { text: "Wezwanie z domofonu", severity: "warning" };
-    case "alert.opened": return { text: event.payload.type === "DAMAGE" ? "Alarm: zgłoszona szkoda" : event.payload.type === "BRUTE_FORCE" ? "Alarm: wielokrotne błędne próby dostępu" : event.payload.type === "LOW_BATTERY" ? "Alarm: niski poziom baterii" : "Alarm: urządzenie bez połączenia", severity: event.payload.type === "BRUTE_FORCE" ? "error" : "warning" };
+    case "alert.opened": return { text: event.payload.type === "TAMPER" ? "Alarm: naruszenie zamka" : event.payload.type === "DAMAGE" ? "Alarm: zgłoszona szkoda" : event.payload.type === "BRUTE_FORCE" ? "Alarm: wielokrotne błędne próby dostępu" : event.payload.type === "LOW_BATTERY" ? "Alarm: niski poziom baterii" : "Alarm: urządzenie bez połączenia", severity: (event.payload.type === "BRUTE_FORCE" || event.payload.type === "TAMPER") ? "error" : "warning" };
     case "alert.acknowledged": return { text: "Operator przyjął alert", severity: "info" };
     case "alert.resolved": return { text: "Zamknięto alert", severity: "success" };
     case "service_task.created": return { text: "Utworzono zadanie serwisowe", severity: "warning" };

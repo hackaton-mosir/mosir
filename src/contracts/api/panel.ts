@@ -60,7 +60,7 @@ export const ReportQuerySchema = z.object({
 const ReportMetricsShape = {
   bookedHours: z.number().nonnegative(), sellableHours: z.number().nonnegative(),
   utilisationPct: z.number().nonnegative(), revenueGrosze: z.number().int().nonnegative(),
-  incidents: z.object({ BRUTE_FORCE: z.number().int().nonnegative(), LOW_BATTERY: z.number().int().nonnegative(), OFFLINE: z.number().int().nonnegative() }),
+  incidents: z.object({ TAMPER: z.number().int().nonnegative(), BRUTE_FORCE: z.number().int().nonnegative(), LOW_BATTERY: z.number().int().nonnegative(), OFFLINE: z.number().int().nonnegative() }),
   incidentCount: z.number().int().nonnegative(),
 };
 const ReportCostShape = {

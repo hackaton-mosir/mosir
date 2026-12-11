@@ -18,6 +18,6 @@ export async function ticket(database: AccessDatabase, reservationId: string) {
   return { pin: derivePin(getEnv().PIN_SECRET_V1, record.grant.id, record.grant.pinVersion, record.grant.pinLength), windows, entryPath: model.access.paths.find(p => p.name === record.grant.pathName)?.label ?? [] };
 }
 export async function deviceStatuses(database: AccessDatabase, facilityId: string) {
-  const rows = await executor(database).select({ device, locked: simDevice.locked }).from(device).leftJoin(simDevice, eq(simDevice.deviceId, device.id)).where(eq(device.facilityId, facilityId)).orderBy(device.name);
-  return rows.map(({ device: row, locked }) => ({ id: row.id, name: row.name, online: row.online, ...(locked !== null ? { locked } : {}), ...(row.batteryPct !== null ? { batteryPct: row.batteryPct } : {}) }));
+  const rows = await executor(database).select({ device, locked: simDevice.locked, passageUntil: simDevice.passageUntil }).from(device).leftJoin(simDevice, eq(simDevice.deviceId, device.id)).where(eq(device.facilityId, facilityId)).orderBy(device.name);
+  return rows.map(({ device: row, locked, passageUntil }) => ({ id: row.id, name: row.name, kind: (row.config.kind as "lock" | "switch" | "intercom") ?? "lock", ...(passageUntil ? { passageUntil: passageUntil.toISOString() } : {}), online: row.online, ...(locked !== null ? { locked } : {}), ...(row.batteryPct !== null ? { batteryPct: row.batteryPct } : {}) }));
 }

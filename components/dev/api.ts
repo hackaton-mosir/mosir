@@ -93,6 +93,7 @@ export const devApi = {
   keypad: (id: string, pin: string) => request(devicePath(id, "keypad"), KeypadResponseSchema, post(KeypadRequestSchema.parse({ pin }))),
   connectivity: (id: string, online: boolean) => request(devicePath(id, "connectivity"), null, post(ConnectivityRequestSchema.parse({ online }))),
   battery: (id: string, pct: number) => request(devicePath(id, "battery"), null, post(BatteryRequestSchema.parse({ pct }))),
+  tamper: (id: string) => request(devicePath(id, "tamper"), null, post(IntercomRequestSchema.parse({}))),
   intercom: (id: string) => request(devicePath(id, "intercom"), null, post(IntercomRequestSchema.parse({}))),
   gatewaySession: (id: string, signal?: AbortSignal) => request(gatewayPath(id), GatewaySessionResponseSchema, { signal }),
   gatewayAction: (id: string, action: "pay" | "fail" | "resend-webhook") => request(

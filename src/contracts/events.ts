@@ -46,7 +46,9 @@ export interface EventMap {
   "access.code_removed": CodeEvent;
   "credentials.accepted": { deviceId: string; grantId: string };
   "credentials.rejected": { deviceId: string; reason: string };
-  "lock.opened": { deviceId: string; by: "credential" | "remote"; operatorId?: string; reason?: string };
+  "lock.opened": { deviceId: string; by: "credential" | "remote" | "passage"; operatorId?: string; reason?: string };
+  "device.tampered": DeviceEvent;
+  "lock.passage_changed": { deviceId: string; until: string | null; reason: string; operatorId?: string };
   "device.online": DeviceEvent;
   "device.offline": DeviceEvent;
   "device.battery_reported": { deviceId: string; pct: number };
