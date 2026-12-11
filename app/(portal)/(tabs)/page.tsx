@@ -7,6 +7,7 @@ import { ListingCard } from "@/components/portal/listing-card/ListingCard";
 import { HomeMapHero } from "@/components/portal/map/HomeMapHero";
 import { mapFilterLinks } from "@/components/portal/map/filters";
 import { PortalShell } from "@/components/portal/portal-shell/PortalShell";
+import { StaffFooter } from "@/components/portal/staff-entry/StaffEntry";
 import { SearchPanel } from "@/components/portal/search/SearchPanel";
 import { ResultsSkeleton } from "@/components/portal/search/ResultsSkeleton";
 import { DISCIPLINES, searchDates, searchHref, searchSummary } from "@/components/portal/search/query";
@@ -79,6 +80,8 @@ async function HomeContent() {
           </li>)}
         </ul>
       </section>
+
+      <StaffFooter className="mx-4 mb-6 lg:hidden" />
     </PortalShell>
   );
 }
