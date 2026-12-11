@@ -31,9 +31,8 @@ function clipTo(slot: DOMRect, frame: DOMRect): string {
 const FULL_CLIP = "inset(0px 0px 0px 0px round 0px)";
 
 /**
- * Live map preview on the home screen. Tap it, press „Otwórz mapę” or pull down
- * (on the map or the sheet handle) to expand it full screen in place; one map
- * instance survives both states, only its frame and padding change.
+ * The interactive home map can expand in place from the map button, a marker
+ * or the search sheet handle. Both layouts share the same map instance.
  */
 export function HomeMapHero({ listings, filterLinks, listHref, summary, children }: HomeMapHeroProps) {
   const [expanded, setExpanded] = useState(false);
@@ -89,20 +88,15 @@ export function HomeMapHero({ listings, filterLinks, listHref, summary, children
             ? "fixed inset-x-0 top-0 bottom-[var(--portal-nav-height)] z-30 bg-background"
             : "absolute inset-0 sm:rounded-b-2xl")}>
           <MapExplorer listings={listings} filterLinks={filterLinks} listHref={listHref} summary={summary}
-            compact={!expanded} onCollapse={collapse} />
+            compact={!expanded} onExpand={expand} onCollapse={collapse} />
           {!expanded && <>
-            <button type="button" onClick={expand} {...pull} aria-label="Powiększ mapę obiektów"
-              className="absolute inset-0 z-10 cursor-zoom-in focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-ring" />
             <p className="pointer-events-none absolute top-4 left-4 z-20 inline-flex min-h-11 items-center gap-2 rounded-full bg-background px-4 text-sm font-semibold shadow-sm">
               <MapPin className="size-4" aria-hidden /> Sport po dzwonku · Lublin
             </p>
-            <button type="button" onClick={expand} tabIndex={-1} aria-hidden
-              className="portal-press absolute top-4 right-4 z-20 inline-flex min-h-11 items-center gap-2 rounded-full bg-primary px-4 text-sm font-semibold text-primary-foreground shadow-md">
+            <button type="button" onClick={expand} aria-label="Otwórz mapę na pełnym ekranie"
+              className="portal-press absolute top-4 right-4 z-20 inline-flex min-h-11 items-center gap-2 rounded-full bg-primary px-4 text-sm font-semibold text-primary-foreground shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
               <MapIcon className="size-4" aria-hidden /> Mapa
             </button>
-            <p className="pointer-events-none absolute inset-x-0 bottom-8 z-20 flex justify-center" aria-hidden>
-              <span className="map-pull-hint rounded-full bg-background/90 px-3 py-1 text-xs font-medium text-muted-foreground shadow-sm">Przeciągnij w dół, by powiększyć</span>
-            </p>
           </>}
         </div>
       </div>

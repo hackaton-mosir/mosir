@@ -20,7 +20,6 @@ const MAX_FIT_ZOOM = 14.5;
 const FOCUS_ZOOM = 13;
 
 export interface Padding { readonly top: number; readonly bottom: number; readonly left: number; readonly right: number }
-const HANDLERS = ["dragPan", "scrollZoom", "touchZoomRotate", "doubleClickZoom", "keyboard", "boxZoom"] as const;
 
 export interface FacilityMapProps {
   readonly places: readonly Place[];
@@ -29,8 +28,6 @@ export interface FacilityMapProps {
   readonly renderMarker: (place: Place, selected: boolean) => ReactNode;
   readonly onSelect: (key: string) => void;
   readonly className?: string;
-  /** false = static preview (home hero): no gestures, no zoom buttons. */
-  readonly interactive?: boolean;
   /** Space covered by overlays; the view refits whenever it changes. */
   readonly padding?: Padding;
 }
@@ -40,7 +37,7 @@ type Status = "loading" | "ready" | "failed";
 const prefersReducedMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 /** MapLibre is loaded on demand; markers are React portals so they share the portal design tokens. */
-export function FacilityMap({ places, selectedKey, user, renderMarker, onSelect, className, interactive = true, padding = FIT_PADDING }: FacilityMapProps) {
+export function FacilityMap({ places, selectedKey, user, renderMarker, onSelect, className, padding = FIT_PADDING }: FacilityMapProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MapLibreMap | null>(null);
   const libRef = useRef<typeof import("maplibre-gl") | null>(null);
@@ -121,15 +118,6 @@ export function FacilityMap({ places, selectedKey, user, renderMarker, onSelect,
 
   useEffect(() => {
     const map = mapRef.current;
-    if (status !== "ready" || !map) return;
-    for (const name of HANDLERS) {
-      if (interactive) map[name].enable(); else map[name].disable();
-    }
-    if (interactive) map.touchZoomRotate.disableRotation();
-  }, [interactive, status]);
-
-  useEffect(() => {
-    const map = mapRef.current;
     const place = places.find((p) => p.key === selectedKey);
     if (status !== "ready" || !map || !place) return;
     map.easeTo({ center: [place.lng, place.lat], zoom: Math.max(map.getZoom(), FOCUS_ZOOM), padding, duration: prefersReducedMotion() ? 0 : 500 });
@@ -150,7 +138,7 @@ export function FacilityMap({ places, selectedKey, user, renderMarker, onSelect,
   }, [user, status]);
 
   return (
-    <div className={cn("facility-map relative size-full bg-[var(--mk-map-land)]", className)} data-static={interactive ? undefined : ""}>
+    <div className={cn("facility-map relative size-full bg-[var(--mk-map-land)]", className)}>
       <div ref={containerRef} className="size-full" role="region" aria-label="Mapa obiektów sportowych w Lublinie" />
       {status === "loading" && <div className="map-loading absolute inset-0" aria-hidden />}
       {status === "failed" && (
