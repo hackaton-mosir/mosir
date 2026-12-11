@@ -20,7 +20,8 @@
     "db:migrate": "tsx --env-file-if-exists=.env.local src/db/migrate.ts",
     "db:seed": "tsx --env-file-if-exists=.env.local src/db/seed/index.ts",
     "db:reset": "tsx --env-file-if-exists=.env.local src/db/reset.ts",
-    "staff:create": "tsx --env-file-if-exists=.env.local scripts/staff-create.ts"
+    "staff:create": "tsx --env-file-if-exists=.env.local scripts/staff-create.ts",
+    "db:seed:catalog": "tsx --env-file-if-exists=.env.local scripts/seed-facilities.ts"
   },
   "dependencies": {
     "@date-fns/tz": "^1.5.0",

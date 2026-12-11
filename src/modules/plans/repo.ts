@@ -16,6 +16,8 @@ export type FacilityRecord = {
   timezone: string;
   planVersionId: string;
   disabledAt: Date | null;
+  /** WGS84 position from the CMS; null for facilities placed by the portal's pilot table. */
+  coords: { lat: number; lng: number } | null;
   model: FacilityModel;
 };
 
@@ -34,6 +36,7 @@ async function toRecord(db: DbExecutor, row: typeof facility.$inferSelect | unde
   return {
     id: row.id,
     disabledAt: row.disabledAt,
+    coords: row.lat !== null && row.lng !== null ? { lat: row.lat, lng: row.lng } : null,
     slug: row.slug,
     schoolId: row.schoolId,
     timezone: row.timezone,
