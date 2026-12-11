@@ -7,8 +7,14 @@ export const DeviceStateShape = {
   batteryPct: z.number().min(0).max(100).optional(),
 };
 const DispatchReservationSchema = z.object({ shortCode: z.string(), ...IntervalShape });
+export const DispatchKpisSchema = z.object({
+  date: z.string(), bookedHours: z.number().nonnegative(), revenueGrosze: z.number().int().nonnegative(),
+  startedOccurrences: z.number().int().nonnegative(), attendedOccurrences: z.number().int().nonnegative(),
+  damageReports: z.number().int().nonnegative(), openAlerts: z.number().int().nonnegative(),
+});
 export const DispatchOverviewSchema = z.object({
   ...ServerTimeShape,
+  kpis: DispatchKpisSchema,
   facilities: z.array(z.object({
     slug: IdSchema, name: z.string(), light: z.enum(["on", "off"]).nullable(),
     current: DispatchReservationSchema.optional(), next: DispatchReservationSchema.optional(),

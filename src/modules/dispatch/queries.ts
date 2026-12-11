@@ -7,6 +7,7 @@ import { listFacilities } from "@/src/modules/plans";
 import { deviceStatuses } from "@/src/modules/access";
 import { providers } from "./ports";
 import { describeEvent } from "./domain/events";
+import { dailyKpis } from "./kpis";
 import { lightDeviceName } from "./lights";
 
 export async function overview(ctx: Ctx): Promise<DispatchOverview> {
@@ -41,7 +42,7 @@ export async function overview(ctx: Ctx): Promise<DispatchOverview> {
   const intercomCalls = recent.filter(call => call.type === "intercom.called" && call.facilityId && byId.has(call.facilityId) &&
     !recent.some(event => event.type === "lock.opened" && event.payload.by === "remote" && event.facilityId === call.facilityId && event.id > call.id && event.occurredAt >= call.occurredAt))
     .map(call => ({ id: String(call.id), facilitySlug: byId.get(call.facilityId!)!.slug, at: call.occurredAt.toISOString() }));
-  return { serverNow: ctx.now.toISOString(), facilities, alerts, intercomCalls };
+  return { serverNow: ctx.now.toISOString(), facilities, alerts, intercomCalls, kpis: await dailyKpis(ctx, records.map(record => record.id)) };
 }
 export async function feed(ctx: Ctx, input: { since?: string | Date; facilityId?: string } = {}): Promise<DispatchFeedResponse> {
   const since = input.since ? new Date(input.since) : new Date(+ctx.now - 30_000);

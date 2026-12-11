@@ -83,7 +83,8 @@ describe("frozen API response contracts", () => {
 
   it("parses dispatcher overview and feed", () => {
     expect(api.DispatchOverviewSchema.parse({
-      serverNow, facilities: [{ slug: card.slug, name: card.name, light: "off",
+      serverNow, kpis: { date: "2026-12-15", bookedHours: 2, revenueGrosze: 12000, startedOccurrences: 1, attendedOccurrences: 1, damageReports: 0, openAlerts: 1 },
+      facilities: [{ slug: card.slug, name: card.name, light: "off",
         accessPoints: [{ id: pointId, deviceName: "Brama", online: true }],
         devices: [{ id: "dev-1", name: "Brama", online: true, batteryPct: 18 }] }],
       alerts: [{ id: "alert-1", type: "LOW_BATTERY", severity: "warning", facilitySlug: card.slug,
