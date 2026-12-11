@@ -37,6 +37,7 @@ jobs:
       # Public, isolated CI demo values; never use these in a deployment.
       SESSION_SECRET: ci-demo-session-secret-at-least-32-characters
       PIN_SECRET_V1: ci-demo-pin-secret-v1-at-least-32-characters
+      LOCK_CHANNEL_SECRET: ci-demo-lock-channel-secret-at-least-32-characters
       PIN_LOOKUP_SECRET: ci-demo-pin-lookup-secret-at-least-32-characters
       TOKEN_PEPPER: ci-demo-token-pepper-at-least-32-characters
       MOCK_GATEWAY_SECRET: ci-demo-gateway-secret-at-least-32-characters

@@ -10,6 +10,7 @@ x-app: &app
     DEV_MODULES: "1"
     SESSION_SECRET: demo-only-session-secret-change-before-deploy
     PIN_SECRET_V1: demo-only-pin-secret-v1-change-before-deploy
+    LOCK_CHANNEL_SECRET: demo-only-lock-channel-secret-change-before-deploy
     PIN_LOOKUP_SECRET: demo-only-pin-lookup-secret-change-before-deploy
     TOKEN_PEPPER: demo-only-token-pepper-change-before-deploy
     MOCK_GATEWAY_SECRET: demo-only-gateway-secret-change-before-deploy

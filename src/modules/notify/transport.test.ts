@@ -49,7 +49,7 @@ describe("mailTransportFromEnv", () => {
   it("uses Resend with a key; in dev mode mail also lands in the inbox", () => {
     expect(mailTransportFromEnv(env({ RESEND_API_KEY: "re_test" }))).toBeInstanceOf(FanOutTransport);
     expect(mailTransportFromEnv(env({ RESEND_API_KEY: "re_test", DEV_MODULES: "0", DATABASE_URL: "postgres://x@y/z", APP_URL: "https://a.pl",
-      SESSION_SECRET: "s".repeat(32), PIN_SECRET_V1: "s".repeat(32), PIN_LOOKUP_SECRET: "s".repeat(32), TOKEN_PEPPER: "s".repeat(32), MOCK_GATEWAY_SECRET: "s".repeat(32) })))
+      SESSION_SECRET: "s".repeat(32), LOCK_CHANNEL_SECRET: "s".repeat(32), PIN_SECRET_V1: "s".repeat(32), PIN_LOOKUP_SECRET: "s".repeat(32), TOKEN_PEPPER: "s".repeat(32), MOCK_GATEWAY_SECRET: "s".repeat(32) })))
       .toBeInstanceOf(ResendTransport);
   });
   it("defaults the sender to Resend's test address", () => {

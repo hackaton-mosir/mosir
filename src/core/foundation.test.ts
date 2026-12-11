@@ -8,7 +8,10 @@ describe("foundation", () => {
     expect(() => parseEnv({})).toThrow();
     expect(parseEnv({ DEV_MODULES: "1" }).APP_URL).toBe("http://localhost:3000");
     expect(() => parseEnv({ DEV_MODULES: "1", PIN_SECRET_V1: "short" })).toThrow();
+    expect(() => parseEnv({ DEV_MODULES: "1", LOCK_CHANNEL_SECRET: "short" })).toThrow();
     const demo = parseEnv({ DEV_MODULES: "1" });
+    expect(demo.LOCK_CHANNEL_SECRET.length).toBeGreaterThanOrEqual(32);
+    expect(() => parseEnv({ ...demo, DEV_MODULES: "0", LOCK_CHANNEL_SECRET: undefined })).toThrow();
     expect(parseEnv({ ...demo, DEV_MODULES: "0" }).DEV_MODULES).toBe("0");
   });
   it("finds wrapped Postgres errors and handles cyclic causes", () => {

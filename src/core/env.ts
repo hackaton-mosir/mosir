@@ -12,6 +12,7 @@ const envSchema = z.object({
   SESSION_SECRET: secret,
   SESSION_SECRET_PREVIOUS: secret.optional(),
   PIN_SECRET_V1: secret,
+  LOCK_CHANNEL_SECRET: secret,
   PIN_LOOKUP_SECRET: secret,
   TOKEN_PEPPER: secret,
   MOCK_GATEWAY_SECRET: secret,
@@ -22,7 +23,7 @@ const envSchema = z.object({
   MAIL_REPLY_TO: z.string().optional().transform((value) => value?.trim() || undefined),
 });
 export type Env = z.infer<typeof envSchema>;
-const secretKeys = ["SESSION_SECRET", "PIN_SECRET_V1", "PIN_LOOKUP_SECRET", "TOKEN_PEPPER", "MOCK_GATEWAY_SECRET"] as const;
+const secretKeys = ["SESSION_SECRET", "PIN_SECRET_V1", "LOCK_CHANNEL_SECRET", "PIN_LOOKUP_SECRET", "TOKEN_PEPPER", "MOCK_GATEWAY_SECRET"] as const;
 
 /** No fallback credentials or secrets unless the demo flag is explicitly enabled. */
 export function parseEnv(source: Record<string, string | undefined> = process.env): Env {
