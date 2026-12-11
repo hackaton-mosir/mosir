@@ -25,7 +25,7 @@ export interface SearchFilters {
   readonly discipline?: string; readonly amenities?: readonly string[];
   readonly sort?: "nearest_free" | "cheapest" | "earliest"; readonly page?: number;
 }
-export interface SearchResult { readonly listings: readonly Listing[]; readonly total: number; readonly today: string }
+export interface SearchResult { readonly listings: readonly Listing[]; readonly total: number; readonly today: string; /** Minuty od północy (Europe/Warsaw) wg zegara biznesowego. */ readonly nowMinutes: number }
 export interface Quote {
   readonly slug: string; readonly start: string; readonly end: string;
   readonly slots: number; readonly priceGrosze: number;

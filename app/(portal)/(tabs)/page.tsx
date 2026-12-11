@@ -11,6 +11,7 @@ import { SearchPanel } from "@/components/portal/search/SearchPanel";
 import { ResultsSkeleton } from "@/components/portal/search/ResultsSkeleton";
 import { DISCIPLINES, searchDates, searchHref, searchSummary } from "@/components/portal/search/query";
 import { CHIP_CLASS, SECTION_TITLE_CLASS } from "@/components/portal/ui";
+import { nearbyHeading } from "@/components/portal/home/time-of-day";
 import { formatDay } from "@/lib/format";
 import { searchListings } from "@/lib/portal";
 
@@ -34,6 +35,7 @@ async function HomeContent() {
     searchListings({ timeFrom: "17:00", sort: "nearest_free" }), searchListings(),
   ]);
   const today = catalog.today;
+  const heading = nearbyHeading(catalog.nowMinutes);
   const dates = searchDates(today);
   const chips = [
     { label: "Dziś wieczorem", href: searchHref({ dateFrom: today, timeFrom: "17:00" }) },
@@ -50,14 +52,14 @@ async function HomeContent() {
         <p className="mt-3 text-xs leading-relaxed text-muted-foreground">Dostępność: {formatDay(`${dates[0]}T12:00:00Z`)} – {formatDay(`${dates[6]}T12:00:00Z`)}.</p>
       </HomeMapHero>
 
-      <nav aria-label="Skróty wyszukiwania" className="mk-scroll-x flex gap-2 overflow-x-auto px-4 pt-4 pb-1 lg:px-0 lg:pt-8">
+      <nav aria-label="Skróty wyszukiwania" className="mk-scroll-x flex gap-2 overflow-x-auto scroll-px-4 px-4 pt-4 pb-1 sm:mx-auto sm:w-full sm:max-w-xl lg:mx-0 lg:max-w-none lg:px-0 lg:pt-8">
         {chips.map((chip) => <Link key={chip.label} href={chip.href} className={CHIP_CLASS}>{chip.label}</Link>)}
       </nav>
 
       <section aria-labelledby="wolne-dzis" className="min-w-0 pt-7">
         <div className="mb-3 flex items-start justify-between gap-3 px-4 lg:px-0">
-          <h2 id="wolne-dzis" className={SECTION_TITLE_CLASS}>Wolne dziś wieczorem w pobliżu</h2>
-          <Link href="/szukaj?time_from=17%3A00" className="flex size-11 shrink-0 items-center justify-center rounded-full bg-secondary hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring" aria-label="Zobacz wszystkie wolne terminy wieczorem"><ArrowUpRight className="size-5" aria-hidden /></Link>
+          <h2 id="wolne-dzis" className={SECTION_TITLE_CLASS}>{heading.title}</h2>
+          <Link href="/szukaj?time_from=17%3A00" className="flex size-11 shrink-0 items-center justify-center rounded-full bg-secondary hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring" aria-label={heading.linkLabel}><ArrowUpRight className="size-5" aria-hidden /></Link>
         </div>
         {nearby.listings.length > 0 ? (
           <ul className="mk-scroll-x flex gap-4 overflow-x-auto scroll-px-4 px-4 pb-1 sm:grid sm:grid-cols-2 sm:gap-3 sm:overflow-visible lg:grid-cols-3 lg:gap-5 lg:px-0">

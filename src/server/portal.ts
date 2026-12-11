@@ -51,7 +51,7 @@ async function listing(ctx: Ctx, entry: CatalogEntry, availability?: DaySlots[])
 /** `catalog` may come from a cache; free slots are always read live. */
 export async function searchListings(filters: SearchFilters = {}, catalog?: Catalog) {
   return run(async ctx => {
-    const today = instantToLocal(ctx.now).date;
+    const { date: today, minutes: nowMinutes } = instantToLocal(ctx.now);
     const found: Listing[] = [];
     const active = new Set((await ctx.tx.select({ id: facility.id }).from(facility).where(isNull(facility.disabledAt))).map(row => row.id));
     for (const entry of catalog ?? await loadCatalog(ctx.tx)) {
@@ -73,7 +73,7 @@ export async function searchListings(filters: SearchFilters = {}, catalog?: Cata
     }
     found.sort((a, b) => (filters.sort === "cheapest" ? a.priceFromGrosze / a.facility.slotMinutes - b.priceFromGrosze / b.facility.slotMinutes : filters.sort !== "earliest" ? a.facility.distanceKm - b.facility.distanceKm : 0) || a.nextFree[0].start.localeCompare(b.nextFree[0].start));
     const page = Math.max(1, filters.page ?? 1);
-    return { listings: found.slice((page - 1) * 20, page * 20), total: found.length, today };
+    return { listings: found.slice((page - 1) * 20, page * 20), total: found.length, today, nowMinutes };
   });
 }
 export async function getListing(slug: string, catalog?: Catalog) {

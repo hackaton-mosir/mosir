@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 
 import { cn } from "@/lib/utils";
 import { countExploreClick } from "@/components/portal/pink-theme";
+import { StaffLoginButton } from "@/components/portal/staff-entry/StaffEntry";
 
 const ITEMS = [
   { href: "/", label: "Odkrywaj" },
@@ -51,6 +52,8 @@ function HeaderBar({ pathname }: { readonly pathname: string }) {
                 </li>
               );
             })}
+            <li aria-hidden className="mx-2 h-6 w-px bg-border" />
+            <li><StaffLoginButton /></li>
           </ul>
         </nav>
       </div>

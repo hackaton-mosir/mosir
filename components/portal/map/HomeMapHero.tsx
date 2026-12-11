@@ -5,6 +5,7 @@ import { flushSync } from "react-dom";
 import { Map as MapIcon, MapPin } from "lucide-react";
 import type { Listing } from "@/lib/portal/types";
 import { cn } from "@/lib/utils";
+import { StaffLoginIconLink } from "@/components/portal/staff-entry/StaffEntry";
 import { MapExplorer, type MapFilterLink } from "./MapExplorer";
 import { usePullDown } from "./usePullDown";
 
@@ -90,13 +91,16 @@ export function HomeMapHero({ listings, filterLinks, listHref, summary, children
           <MapExplorer listings={listings} filterLinks={filterLinks} listHref={listHref} summary={summary}
             compact={!expanded} onExpand={expand} onCollapse={collapse} />
           {!expanded && <>
-            <p className="pointer-events-none absolute top-4 left-4 z-20 inline-flex lg:hidden min-h-11 items-center gap-2 rounded-full bg-background px-4 text-sm font-semibold shadow-sm">
-              <MapPin className="size-4" aria-hidden /> Sport po dzwonku · Lublin
-            </p>
-            <button type="button" onClick={expand} aria-label="Otwórz mapę na pełnym ekranie"
-              className="portal-press absolute top-4 right-4 z-20 inline-flex min-h-11 items-center gap-2 rounded-full bg-primary px-4 text-sm font-semibold text-primary-foreground shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
-              <MapIcon className="size-4" aria-hidden /> Mapa
-            </button>
+            <div className="pointer-events-none absolute inset-x-4 top-4 z-20 flex items-center gap-2">
+              <p className="inline-flex min-h-11 min-w-0 items-center gap-2 rounded-full bg-background px-4 text-sm font-semibold shadow-sm lg:hidden">
+                <MapPin className="size-4 shrink-0" aria-hidden /> <span className="truncate"><span className="max-[399px]:hidden">Sport po dzwonku · </span>Lublin</span>
+              </p>
+              <StaffLoginIconLink className="pointer-events-auto ml-auto shrink-0 lg:hidden" />
+              <button type="button" onClick={expand} aria-label="Otwórz mapę na pełnym ekranie"
+                className="portal-press pointer-events-auto inline-flex min-h-11 shrink-0 items-center gap-2 rounded-full bg-primary px-4 text-sm font-semibold text-primary-foreground shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring lg:ml-auto">
+                <MapIcon className="size-4" aria-hidden /> Mapa
+              </button>
+            </div>
           </>}
         </div>
       </div>
