@@ -111,7 +111,16 @@ export function PlanBlocks({ facilityId, yaml, visible, readOnly = false, onAppl
         workspace.current = ws;
         if (!readOnly) ws.updateToolbox(plan.toolbox as never);
         B.Events.disable();
-        try { B.serialization.workspaces.load(plan.workspace, ws, { recordUndo: false }); } finally { B.Events.enable(); }
+        try {
+          B.serialization.workspaces.load(plan.workspace, ws, { recordUndo: false });
+          // The server cannot measure blocks; stack them by their rendered height so tall rules do not overlap.
+          let top = 24;
+          for (const block of ws.getTopBlocks(true)) {
+            const at = block.getRelativeToSurfaceXY();
+            block.moveBy(24 - at.x, top - at.y);
+            top += block.getHeightWidth().height + 40;
+          }
+        } finally { B.Events.enable(); }
         ws.clearUndo();
         synced.current = text;
         setIssues([]);
