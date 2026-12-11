@@ -182,7 +182,15 @@ Testy: `I-D2`, `I-D5`, `I-D6`, `service-tasks.int.test.ts`, `service-codes.int.t
 2. W [symulatorze Kraśnickiej](http://localhost:3000/dev/symulator?facility=orlik-krasnicka) przy urządzeniu „Domofon” kliknij **„Naciśnij domofon”**. Jeśli urządzenie jest offline, wcześniej połącz je. Wezwanie z nazwą obiektu pojawi się w panelu dyspozytora; operator może zdalnie otworzyć wskazany zamek z powodem.
 3. Kliknij **„S8 · 21:06”**. Światło jest wyłączone, a zdarzenie wyłączenia ma czas **21:05**, ponieważ przewijanie wykonuje zadania na ich granicach czasowych. Przy przyległych rezerwacjach system sprawdza cały aktualny grafik i nie gasi światła w trakcie kolejnego terminu.
 
-Testy: `I-D4`, `dispatch.int.test.ts`. Bezpośrednio po 21:00 panel nie powinien przedstawiać zakończonej rezerwacji jako trwającej.
+Na karcie obiektu jest **„Kamera (symulacja)”**: scena z godziną zegara silnika, stanem światła i trwającą rezerwacją (godziny i krótki kod), więc dyspozytor widzi obiekt i rezerwację na jednym ekranie. Nad listą obiektów pasek wskaźników dnia: opłacone godziny, przychód, frekwencja potwierdzona wejściem PIN-em oraz szkody zgłoszone dziś z liczbą nierozwiązanych alertów. Dzień liczony jest w `Europe/Warsaw` według zegara silnika.
+
+Testy: `I-D4`, `dispatch.int.test.ts`, `dispatch-kpis.int.test.ts`. Bezpośrednio po 21:00 panel nie powinien przedstawiać zakończonej rezerwacji jako trwającej.
+
+### Dodatkowo: naruszenie zamka i tryb stałego otwarcia
+
+**Naruszenie zamka.** W [symulatorze](http://localhost:3000/dev/symulator) na karcie zamka kliknij **„Naruszenie mechaniczne”**. W [/dyspozytor](http://localhost:3000/dyspozytor) pojawi się krytyczny alert **„Naruszenie zamka”** (`TAMPER`), zdarzenie w sekcji „Na żywo” i zadanie serwisowe z listą wyposażenia. Kolejne kliknięcia nie powielają otwartego alertu. Po przyjęciu i zakończeniu zadania alert zostaje zamknięty. Raport S9 i CSV mają osobną kolumnę „Naruszenie zamka”.
+
+**Tryb stałego otwarcia (passage mode)** na czas lekcji wychowania fizycznego lub turnieju. W panelu dyspozytora przy zamku online wpisz powód, ustaw czas trwania w minutach (domyślnie 120, najwyżej 720) i kliknij **„Włącz stałe otwarcie”**. Karta pokaże godzinę końca, a w symulatorze przycisk **„Wejdź bez PIN-u”** otwiera zamek. Wcześniejsze zakończenie: powód i **„Zakończ stałe otwarcie”**. Automatyczne zamknięcie wykonuje worker o godzinie końca według zegara silnika; aktor i powód trafiają do `event_log`.
 
 ### S9 — listopadowy raport dla gminy
 
@@ -190,6 +198,7 @@ Testy: `I-D4`, `dispatch.int.test.ts`. Bezpośrednio po 21:00 panel nie powinien
 2. Sprawdź KPI, wykres wykorzystania i tabelę czterech obiektów dostępnych w sprzedaży: **552 h / 1062 h, 52%, 56 487,50 zł i 22 incydenty** (7 prób włamania, 8 niskich baterii, 7 offline). Basen „wkrótce” jest poza pilotażem i nie wchodzi do raportu ani historii sprzedaży.
 3. Porównanie „przed pilotażem” to stałe, przykładowe wartości miesięczne dla tych samych czterech obiektów: **247 h, 23,3%, 24 930 zł i 25 incydentów**. Zmiana wykorzystania na ekranie wynosi **+28,7 p.p.**, liczby godzin **+123,5%**. To dane demonstracyjne, nie wyniki rzeczywistego pilotażu miasta.
 4. Kliknij **„Pobierz CSV”**. Plik zawiera te same wyniki, sumę i wartości odniesienia; ma UTF-8 i polski separator `;`. CSV zapisuje procenty do dwóch miejsc: **51,98%** i **23,26%**, ekran do jednego. Dyrektor SP 31 widzi tylko swoje dwa obiekty, także w CSV i sumach.
+5. Koszty: koszt miesięczny **13 547,32 zł**, koszt godziny udostępnionej **12,76 zł**, wykorzystanej **24,54 zł**, wynik **42 940,18 zł**. Koszty wynikają z jawnych założeń demonstracyjnych pokazanych w raporcie ([costs.ts](src/modules/reports/domain/costs.ts)): udział centrum zdalnego 1000 zł, energia i serwis 1800 zł (Orlik) / 2500 zł (sala), baterie 20/30 zł i prowizja bramki 1,5% przychodu na obiekt miesięcznie.
 
 Historia listopada powstaje deterministycznie (`mulberry32`, ziarno 42): 452 zakończone rezerwacje i płatności oraz 22 rozwiązane alerty. Jest wstawiana partiami bez odtwarzania dawnych zadań, maili, kodów i zajętości kalendarza; grudniowe S1–S8 pozostają dostępne. Obiekty z pustym `booking.types` w opublikowanym planie nie generują historii i nie wchodzą do sum ani mianownika wykorzystania. Ponowny seed uzupełni brakującą historię na istniejącym, kompletnym wolumenie demo; po aktualizacji starszej historii wykonaj reset demo.
 
@@ -399,6 +408,7 @@ Tabela aktualizuje założenia z [pierwotnej wizji](docs/Tab_1.md) do stanu impl
 | Wiadomość nie zostanie wysłana | Bilet jest dostępny na stronie. Zadanie wysyłki ma ponowienia i stan `failed` po wyczerpaniu prób. | Transport wysyła przez Resend; w demo kopia jest widoczna na `/dev/poczta`. Reset hasła personelu można ponowić z formularza, zaproszenie z panelu kont. |
 | Bateria poniżej 20% | Alert `LOW_BATTERY` i zadanie w panelu dyspozytora: przyjęcie przez operatora, zakończenie z notatką lub anulowanie z powodem. | Zakończenie wymiany w symulatorze przywraca 100% baterii i rozwiązuje powiązany alert. Fizyczną wymianę wykonuje serwis. |
 | Kod nie działa na miejscu | Domofon zgłasza wezwanie; operator może zlecić zdalne otwarcie albo wydać kod serwisowy na jeden punkt na 30 min, zawsze z powodem. | Nowy kod wymaga łączności do instalacji; przy offline poczeka na powrót zamka bez przedłużania ważności. |
+| Mechaniczne naruszenie kłódki | Alert `TAMPER` i zadanie serwisowe z listą wyposażenia w panelu dyspozytora. | Symulator zgłasza naruszenie przyciskiem; prawdziwy czujnik dostarcza sterownik producenta. |
 | Brak prądu lub uszkodzony zamek | Symulator nie realizuje fizycznego obejścia. | Proponowana procedura pilotażu: klucz awaryjny w kontrolowanym depozycie, weryfikacja rezerwacji przez dyspozytora i zapis interwencji. Nie jest to wdrożona funkcja. |
 
 ### Plan obiektu: tekst jest źródłem prawdy, przepływ jest widokiem
@@ -426,6 +436,10 @@ Portal jest projektowany najpierw na telefon (dolny pasek, bilet z PIN-em). Od 1
 - Sprzedaż wejść na basen („wkrótce”), karnety, faktury i podział płatności między graczy.
 - Procentowe zwroty zależne od czasu. Dostępny jest pełny zwrot za anulowany lub kolidujący termin; w serii może to stanowić część sumy całej płatności.
 - Anulowanie nieopłaconych lub zakończonych rezerwacji przez personel. Panel anuluje opłacone aktywne lub kolidujące terminy z wymaganym powodem i pełnym zwrotem, także po terminie anulowania dostępnym klientowi. API `POST /api/v1/panel/reservations/:id/cancel` przyjmuje `{ reason, occurrenceIds? }`; brak listy oznacza wszystkie pozostałe aktywne lub kolidujące terminy.
+- Kołowroty i szafki basenowe oraz integracja z ESOK: basen ma w planie trzy zamki ścieżki, ale nie jest w sprzedaży.
+- Kody jednorazowe dla pojedynczego wejścia; są kody czasowe rezerwacji, cykliczne dla serii i serwisowe.
+- Osobna encja klienta z typem (mieszkaniec, klub, grupa, firma) i cennikiem grupy; klient to e-mail rezerwacji.
+- Prawdziwe kamery; podgląd w panelu dyspozytora jest symulacją.
 - CEL, Monaco, broker i mikroserwisy. Edytor planu w panelu pracuje na tekście YAML (widoki opisane wyżej), bez osobnego modelu danych dla przepływów.
 - TOTP 2FA operatorów i współdzielony limit wszystkich tras HTTP (reset hasła oraz odzyskiwanie linków mają limity w Postgresie).
 
@@ -445,7 +459,9 @@ Sesja personelu ma podpis HMAC i zawiera tylko `userId`, `sv` oraz termin ważno
 
 Zadanie retencji usuwa e-mail, kopie wiadomości i linki w bramce mocka 30 dni po ostatnim zakończonym terminie (lub po wygaśnięciu/anulowaniu, jeśli żaden termin się nie odbył). Zachowuje hash e-maila oraz kwoty, terminy i statusy do raportów; działa także z zegarem demo. Zdjęcia i opisy szkód pozostają w historii — MVP nie usuwa ich ani nie oczyszcza metadanych zdjęcia.
 
-AES-128 i SHA-256 w komunikacji z prawdziwymi zamkami to wymagania przyszłej integracji, nie funkcja obecnego sterownika `sim`. Publiczne wartości demo w Compose i CI nie są sekretami produkcyjnymi. [ADR 0003 — dwa zegary](docs/adr/0003-dwa-zegary.md) wyjaśnia, dlaczego przesunięcie czasu demo nie unieważnia podpisów i sesji.
+Dziennik zdarzeń (`event_log`) ma retencję **400 dni** według zegara silnika (`EVENT_LOG_RETENTION_DAYS`). Codzienne zadanie usuwa starsze wpisy, ale zachowuje te powiązane z otwartymi alertami i zgłoszeniami szkód, żeby dało się ustalić odpowiedzialność za mienie.
+
+Komendy instalacji i usuwania kodów, zdalnego otwarcia oraz sterowania światłem są szyfrowane AES-128-CTR i uwierzytelniane HMAC-SHA256 (encrypt-then-MAC) przed przekazaniem do symulatora urządzenia. HKDF-SHA256 wyprowadza z sekretu `LOCK_CHANNEL_SECRET` osobne klucze szyfrowania i uwierzytelniania dla każdego urządzenia. Odbiornik sprawdza integralność, adres urządzenia, ważność czasową i nonce, więc odrzuca zmienione i powtórzone komendy. Ochrona przed powtórzeniem działa w pamięci procesu symulatora; integracja z TTLock wymaga protokołu producenta, bezpiecznego provisioningu i rotacji kluczy oraz trwałego stanu anty-replay. [ADR 0006](docs/adr/0006-szyfrowanie-komend-zamkow.md). Publiczne wartości demo w Compose i CI nie są sekretami produkcyjnymi. [ADR 0003 — dwa zegary](docs/adr/0003-dwa-zegary.md) wyjaśnia, dlaczego przesunięcie czasu demo nie unieważnia podpisów i sesji.
 
 ## Testy i jakość
 
@@ -518,6 +534,6 @@ W [rejestrze błędów AI](docs/ai-bledy.md) zapisaliśmy rzeczywiste pomyłki, 
 - [Plan pracy: kontrakty, testy, demo i pytania jury](docs/plan-pracy.md).
 - [Plan implementacji](docs/plan-implementacji.md) oraz [krytyka architektury i cięcia MVP](docs/krytyka-architektury.md).
 - [Pierwotna wizja](docs/Tab_1.md) — zawiera także funkcje odłożone; aktualny zakres opisuje ten README.
-- ADR: [dwa EXCLUDE](docs/adr/0001-dwa-ograniczenia-exclude.md), [transakcje i outbox](docs/adr/0002-zdarzenia-i-outbox.md), [dwa zegary](docs/adr/0003-dwa-zegary.md), [PIN z HMAC](docs/adr/0004-pin-z-hmac.md), [Next.js i worker](docs/adr/0005-nextjs-i-worker.md).
+- ADR: [dwa EXCLUDE](docs/adr/0001-dwa-ograniczenia-exclude.md), [transakcje i outbox](docs/adr/0002-zdarzenia-i-outbox.md), [dwa zegary](docs/adr/0003-dwa-zegary.md), [PIN z HMAC](docs/adr/0004-pin-z-hmac.md), [Next.js i worker](docs/adr/0005-nextjs-i-worker.md), [szyfrowanie komend zamków](docs/adr/0006-szyfrowanie-komend-zamkow.md).
 - [Błędy AI i ich weryfikacja](docs/ai-bledy.md), [plany pięciu obiektów](plans/demo), [makiety](http://localhost:3000/makiety).
 - Język planów obiektów: [opis języka](docs/dsl/jezyk.md), [jak pisać plan](docs/dsl/jak-pisac.md), [jak działa wykonanie](docs/dsl/jak-dziala.md), [wtyczki](docs/dsl/wtyczki.md); sprawdzenie planu: `npx tsx scripts/check-plan.ts <plan.yaml>`.
