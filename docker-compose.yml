@@ -5,6 +5,8 @@ x-app: &app
   environment: &demo-env
     DATABASE_URL: postgres://mosir:mosir@postgres:5432/mosir_core
     APP_URL: http://localhost:${MOSIR_HTTP_PORT:-3000}
+    # Webhooks of the mock gateway stay inside the compose network, whatever the published port.
+    INTERNAL_APP_URL: http://web:3000
     DEV_MODULES: "1"
     SESSION_SECRET: demo-only-session-secret-change-before-deploy
     PIN_SECRET_V1: demo-only-pin-secret-v1-change-before-deploy

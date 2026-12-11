@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { bootstrap } from "@/src/composition";
 import { now, wallNowMs } from "@/src/core/clock";
+import { getEnv } from "@/src/core/env";
 import { withCtx, type Ctx } from "@/src/core/ctx";
 import { DomainError, mapPgError } from "@/src/core/errors";
 import { newId } from "@/src/core/ids";
@@ -40,6 +41,13 @@ export function rateLimit(key: string, limit: number, windowMs: number): void {
   if (bucket.count >= limit) throw new DomainError("rate_limited");
   bucket.count++;
 }
+/** A mutation comes from our own pages: its Origin is the request's origin or the public APP_URL (they differ behind a port mapping or proxy). */
+export function isSameOrigin(req: Request): boolean {
+  const origin = req.headers.get("origin");
+  if (!origin) return process.env.NODE_ENV === "test";
+  return origin === new URL(req.url).origin || origin === new URL(getEnv().APP_URL).origin;
+}
+
 export function clientIp(req: Request): string {
   return req.headers.get("x-forwarded-for")?.split(",")[0].trim() || req.headers.get("x-real-ip") || "unknown";
 }
@@ -75,10 +83,7 @@ export function route<B = undefined, Q = undefined, T extends boolean = true, R 
           : await resolveStaffSession(readSession(req));
       if (typeof options.auth === "object" && session && !can({ id: session.userId, ...session }, options.auth.permission)) throw new DomainError("forbidden");
       // SameSite cookies plus an origin check protect cookie-authenticated mutations.
-      if (session && !["GET", "HEAD", "OPTIONS"].includes(req.method)) {
-        const origin = req.headers.get("origin");
-        if ((!origin && process.env.NODE_ENV !== "test") || (origin && origin !== new URL(req.url).origin)) throw new DomainError("forbidden");
-      }
+      if (session && !["GET", "HEAD", "OPTIONS"].includes(req.method) && !isSameOrigin(req)) throw new DomainError("forbidden");
       rateLimit(`${new URL(req.url).pathname}:${clientIp(req)}`, 120, 60_000);
       const pathParams = await next?.params ?? {};
       if (Object.values(pathParams).some(Array.isArray)) throw new DomainError("validation_failed");

@@ -44,7 +44,7 @@ export async function createPaymentSession(database: Db, reservationId: string, 
   const record = await retryablePayment(database, reservationId);
   if (!record) return null;
   try {
-    const session = await createMockProvider(database).createSession({ paymentId: record.id, amount: record.amount, currency: "PLN", expiresAt: record.expiresAt, returnUrl, webhookUrl: `${getEnv().APP_URL}/api/v1/payments/mock/webhook`, description: "Rezerwacja Sport po dzwonku" });
+    const session = await createMockProvider(database).createSession({ paymentId: record.id, amount: record.amount, currency: "PLN", expiresAt: record.expiresAt, returnUrl, webhookUrl: `${getEnv().INTERNAL_APP_URL ?? getEnv().APP_URL}/api/v1/payments/mock/webhook`, description: "Rezerwacja Sport po dzwonku" });
     await database.update(payment).set({ externalId: session.externalId }).where(and(eq(payment.id, record.id), eq(payment.status, "pending")));
     return { paymentUrl: session.redirectUrl };
   } catch { return null; }

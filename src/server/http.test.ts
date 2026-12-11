@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { z } from "zod";
-import { route, json, rateLimit } from "./http";
+import { route, json, rateLimit, isSameOrigin } from "./http";
 import { DomainError } from "@/src/core/errors";
 import { logger } from "@/src/core/logger";
 import { encodeSession } from "./session";
@@ -64,6 +64,15 @@ it("checks staff/operator authorization and origin before executing mutations", 
   const post = route({ auth: "staff", transaction: false, handler });
   expect((await post(new Request("http://localhost/api", { method: "POST", headers: { cookie: `session=${session}`, origin: "https://evil.example" } }))).status).toBe(403);
   expect(handler).not.toHaveBeenCalled();
+});
+it("accepts the public APP_URL origin behind a port mapping, but no other origin", () => {
+  vi.stubEnv("APP_URL", "http://localhost:3100");
+  vi.stubEnv("NODE_ENV", "production");
+  const from = (origin?: string) => new Request("http://localhost:3000/api", { method: "POST", headers: origin ? { origin } : {} });
+  expect(isSameOrigin(from("http://localhost:3000"))).toBe(true);
+  expect(isSameOrigin(from("http://localhost:3100"))).toBe(true);
+  expect(isSameOrigin(from("https://evil.example"))).toBe(false);
+  expect(isSameOrigin(from())).toBe(false);
 });
 it("validates parsed webhook JSON while retaining the signed original bytes", async () => {
   const post = route({ auth: "public", transaction: false, rawBody: true, body: z.object({ amount: z.number().int() }),
