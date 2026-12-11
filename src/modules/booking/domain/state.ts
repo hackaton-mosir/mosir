@@ -10,7 +10,7 @@ const reservations: Record<ReservationState, Partial<Record<ReservationEvent, Re
   completed: {}, expired: {}, cancelled: {},
 };
 const occurrences: Record<OccurrenceState, Partial<Record<OccurrenceEvent, OccurrenceState>>> = {
-  active: { complete: "completed", cancel: "cancelled", conflict: "conflicted" },
+  active: { complete: "completed", cancel: "cancelled", conflict: "conflicted", rebook: "rebooked" },
   conflicted: { rebook: "rebooked", refund: "refunded" },
   completed: {}, cancelled: {}, rebooked: {}, refunded: {},
 };

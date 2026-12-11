@@ -28,7 +28,7 @@ describe("reservation state machine", () => {
 describe("occurrence state machine", () => {
   it.each<[OccurrenceState, OccurrenceEvent, OccurrenceState]>([
     ["active", "complete", "completed"], ["active", "cancel", "cancelled"],
-    ["active", "conflict", "conflicted"], ["conflicted", "rebook", "rebooked"],
+    ["active", "conflict", "conflicted"], ["active", "rebook", "rebooked"], ["conflicted", "rebook", "rebooked"],
     ["conflicted", "refund", "refunded"],
   ])("%s + %s → %s", (state, event, expected) => {
     expect(transitionOccurrence(state, event)).toBe(expected);
@@ -40,8 +40,7 @@ describe("occurrence state machine", () => {
       }
     },
   );
-  it("rejects direct refund/rebook of an active occurrence", () => {
+  it("rejects direct refund of an active occurrence (only a conflict is refundable)", () => {
     expect(transitionOccurrence("active", "refund")).toEqual({ error: "wrong_status" });
-    expect(transitionOccurrence("active", "rebook")).toEqual({ error: "wrong_status" });
   });
 });

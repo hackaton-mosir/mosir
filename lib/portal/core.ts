@@ -34,6 +34,7 @@ const MESSAGES: Partial<Record<ErrorCode, string>> = {
   too_few_occurrences: "Wybierz więcej wolnych terminów w serii.",
   maintenance: "Obiekt jest w tym czasie zamknięty na przerwę techniczną.",
   too_late: "Minął termin anulowania lub zmiany rezerwacji.",
+  amount_mismatch: "Ten termin ma inną cenę. Wybierz termin w tej samej cenie albo anuluj rezerwację i zarezerwuj nowy.",
 };
 export function portalError(code: ErrorCode): PortalError {
   const message = MESSAGES[code] ?? ERROR_MESSAGES[code];

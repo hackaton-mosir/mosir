@@ -85,3 +85,33 @@ test("conflicted occurrence can request a refund explicitly", async () => {
   expect(result.occurrences[0].status).toBe("refunded");
   await expect(withCtx({ db, now: demoNow }, (ctx) => refundOccurrence(ctx, token(held.manageUrl), held.occurrences[0].id))).rejects.toMatchObject({ code: "wrong_status" });
 });
+const activeBookings = () => db.select().from(calendarEntry).where(and(eq(calendarEntry.layer, 1), eq(calendarEntry.active, true)));
+test("customer reschedules an active paid occurrence: old term is released, new one occupied, grant update emitted", async () => {
+  const held = await create();
+  await pay(held.reservationId);
+  const result = await withCtx({ db, now: demoNow }, (ctx) => rebook(ctx, token(held.manageUrl), held.occurrences[0].id, "2026-12-19T10:30:00Z"));
+  expect(result.occurrences.map((item) => item.status).sort()).toEqual(["active", "rebooked"]);
+  expect(result.occurrences.find((item) => item.status === "active")!.start).toBe("2026-12-19T10:30:00.000Z");
+  expect(result.reservation.status).toBe("confirmed");
+  const occupied = await activeBookings();
+  expect(occupied.map((entry) => entry.startsAt.toISOString())).toEqual(["2026-12-19T10:30:00.000Z"]);
+  expect(await db.select().from(eventLog).where(eq(eventLog.type, "occurrence.rebooked"))).toHaveLength(1);
+});
+test("customer reschedule rejects a taken term and leaves the original untouched", async () => {
+  const held = await create();
+  await pay(held.reservationId);
+  const other = await withCtx({ db, now: demoNow }, (ctx) => hold(ctx, { type: "single", facilitySlug: "sala-husarska", start: "2026-12-19T12:00:00Z", slots: 1, email: "other@example.test", termsAccepted: true }, { idempotencyKey: newId() }));
+  expect(other.reservationId).toBeTruthy();
+  await expect(withCtx({ db, now: demoNow }, (ctx) => rebook(ctx, token(held.manageUrl), held.occurrences[0].id, "2026-12-19T12:00:00Z"))).rejects.toMatchObject({ code: "slot_taken" });
+  expect((await db.select().from(occurrence).where(eq(occurrence.id, held.occurrences[0].id)))[0].status).toBe("active");
+});
+test("customer cannot reschedule after the cancellation deadline", async () => {
+  const held = await create();
+  await pay(held.reservationId);
+  await expect(withCtx({ db, now: new Date("2026-12-18T12:00:00Z") }, (ctx) => rebook(ctx, token(held.manageUrl), held.occurrences[0].id, "2026-12-19T10:30:00Z")))
+    .rejects.toMatchObject({ code: "too_late" });
+});
+test("unpaid hold cannot be rescheduled", async () => {
+  const held = await create();
+  await expect(withCtx({ db, now: demoNow }, (ctx) => rebook(ctx, token(held.manageUrl), held.occurrences[0].id, "2026-12-19T10:30:00Z"))).rejects.toMatchObject({ code: "wrong_status" });
+});

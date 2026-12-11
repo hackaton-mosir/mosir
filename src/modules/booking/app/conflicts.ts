@@ -7,7 +7,8 @@ import { lockKeys } from "@/src/core/locks";
 import { addMinutes } from "@/src/core/time";
 import type { ManageView } from "@/src/contracts/api/reservations";
 import { occurrence, reservation } from "@/src/db/schema";
-import { checkPeriods, occupy } from "@/src/modules/calendar";
+import { checkPeriods, occupy, release } from "@/src/modules/calendar";
+import { quoteFor } from "@/src/modules/pricing";
 import { getFacilityById } from "@/src/modules/plans";
 import { getSettingValues } from "@/src/modules/settings";
 import { findByToken, occurrencesFor, type OccurrenceRow, type ReservationRow } from "../db";
@@ -47,26 +48,37 @@ export const conflictDeadline: JobHandler = async (ctx, payload) => {
   if (row.status !== "confirmed" || current.status !== "conflicted") return;
   await refundConflict(ctx, row, current);
 };
+/** Conflicted terms move freely until their start; active (paid) terms move only before the cancellation deadline and at the same price. */
 export async function rebook(ctx: Ctx, token: string, occurrenceId: string, startValue: string | Date): Promise<ManageView> {
   const row = await findByToken(ctx, token);
   await lockKeys(ctx, [`resource:${row.resourceId}`]);
   const [item] = await ctx.tx.select().from(occurrence).where(and(eq(occurrence.id, occurrenceId), eq(occurrence.reservationId, row.id)));
   if (!item) throw new DomainError("not_found");
-  if (row.status !== "confirmed" || item.status !== "conflicted") throw new DomainError("wrong_status");
-  if (ctx.now >= item.startsAt) throw new DomainError("too_late", { deadline: item.startsAt.toISOString() });
+  const voluntary = item.status === "active";
+  if (row.status !== "confirmed" || !voluntary && item.status !== "conflicted") throw new DomainError("wrong_status");
   const record = await getFacilityById(ctx.tx, row.facilityId);
   if (!record || record.disabledAt) throw new DomainError("not_found");
+  const deadline = voluntary ? addMinutes(item.startsAt, -record.model.booking.cancelUntilHours * 60) : item.startsAt;
+  if (ctx.now >= deadline) throw new DomainError("too_late", { deadline: deadline.toISOString() });
   const start = new Date(startValue);
+  if (Number.isNaN(+start)) throw new DomainError("validation_failed");
+  if (voluntary && +start === +item.startsAt) throw new DomainError("validation_failed");
   const end = addMinutes(start, item.slotsCount * record.model.booking.slotMinutes);
   const values = await getSettingValues(ctx.tx, row.facilityId);
+  // Free the current term first so a short shift may overlap it; the transaction rolls this back on any error below.
+  if (voluntary) await release(ctx, [item.id]);
   const [state] = await checkPeriods(ctx, row.resourceId, [{ start, end }]);
   if (state.state !== "free") throw new DomainError(state.state === "taken" ? "slot_taken" : state.state === "school" ? "school_time" : "maintenance");
   validatePeriods(ctx, record.model, values, { type: "single", slots: item.slotsCount, email: row.email ?? "anonymous@example.test", termsAccepted: true }, [{ start, end }]);
+  if (voluntary) {
+    const quote = quoteFor(record.model, values, { start, end });
+    if (!("amount" in quote) || quote.amount !== item.priceAmount) throw new DomainError("amount_mismatch");
+  }
   const id = newId();
   try {
     await ctx.tx.insert(occurrence).values({ id, reservationId: row.id, startsAt: start, endsAt: end, slotsCount: item.slotsCount,
       priceAmount: item.priceAmount, status: "active", createdAt: ctx.now });
-    const [changed] = await ctx.tx.update(occurrence).set({ status: "rebooked", replacedById: id }).where(and(eq(occurrence.id, item.id), eq(occurrence.status, "conflicted"))).returning();
+    const [changed] = await ctx.tx.update(occurrence).set({ status: "rebooked", replacedById: id }).where(and(eq(occurrence.id, item.id), eq(occurrence.status, item.status))).returning();
     if (!changed) throw new DomainError("wrong_status");
     await occupy(ctx, row.resourceId, [{ occurrenceId: id, start, end }]);
     await ctx.cancelJobs(`conflict:${item.id}`);

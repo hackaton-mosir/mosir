@@ -10,6 +10,8 @@ import { CTA_CLASS } from "@/components/portal/ui";
 import { AlternativeSlots } from "@/components/portal/reservation/AlternativeSlots";
 import { findAlternativeQuotes } from "@/lib/portal/alternatives";
 import { ConditionCheckIn } from "@/components/portal/reservation/ConditionCheckIn";
+import { RescheduleOptions } from "@/components/portal/reservation/RescheduleOptions";
+import { rescheduleOptions } from "@/lib/portal/reschedule";
 import { ReservationCountdown } from "@/components/portal/reservation/ReservationCountdown";
 import { ReservationTicket } from "@/components/portal/ticket/ReservationTicket";
 import { AddToCalendarButton } from "@/components/portal/ticket/AddToCalendarButton";
@@ -35,6 +37,12 @@ async function ReservationContent({ params, searchParams }: PageProps<"/r/[token
   const error = typeof query.error === "string" && ERROR_CODES.includes(query.error as ErrorCode) ? portalError(query.error as ErrorCode).message : undefined;
   const alternatives = r.status === "expired" ? findAlternativeQuotes(r.slug, await getAvailability(r.slug) ?? [], r.slots, { disjoint: true }).slice(0, 3) : [];
   const manage = manageReservationAction.bind(null, token);
+  // A paid term can move until the same deadline as cancellation; the server re-checks every rule.
+  const movable = r.status === "confirmed" && r.actions.cancel.allowed ? r.occurrences.filter(o => o.status === "active"
+    && Date.parse(o.start) - listing.cancelUntilHours * 3_600_000 > Date.parse(r.serverNow)) : [];
+  const days = movable.length ? await getAvailability(r.slug) ?? [] : [];
+  const reschedule = (o: (typeof movable)[number]) => <RescheduleOptions key={`move-${o.id}`} occurrenceId={o.id} current={o} action={manage}
+    days={rescheduleOptions(days, { start: o.start, end: o.end, amount: o.amount })} />;
   return <PortalShell header={<AppBar title={r.status === "confirmed" ? "Bilet" : "Twoja rezerwacja"} backHref="/moje-rezerwacje" />} footer={r.status === "held" && r.actions.pay ?
     <StickyCta><form action={payAndReturnAction.bind(null, token)}><Button type="submit" className={CTA_CLASS}>Zapłać · {formatAmount(r.priceGrosze)}</Button></form></StickyCta> : <BottomNav />}>
     {error && <p role="alert" className="rounded-xl bg-state-conflict/10 p-4 text-state-conflict">{error}</p>}
@@ -47,6 +55,7 @@ async function ReservationContent({ params, searchParams }: PageProps<"/r/[token
     </> : r.status === "confirmed" ? <>
       {r.pin ? <ReservationTicket reservation={r} listing={listing} /> : <><h2 className="mk-heading text-2xl">Rezerwacja opłacona</h2><p>Kod do kolidującego terminu jest nieaktywny. Wybierz zmianę lub zwrot poniżej.</p></>}
       {r.pin && <AddToCalendarButton event={{ id: r.id, name: listing.title, address: listing.facility.address, start: r.start, end: r.end }} />}
+      {r.type !== "recurring" && movable.map(reschedule)}
       {r.actions.cancel.allowed && <form action={manage} className="flex flex-col gap-3 rounded-xl border p-4">
         <p>Anulowanie do {r.actions.cancel.until && formatDateRange(r.actions.cancel.until, r.actions.cancel.until)}. Zwrot: {formatAmount(r.actions.cancel.refundAmount ?? 0)}.</p>
         <Button type="submit" name="operation" value="cancel" variant="outline" className="min-h-12">Anuluj rezerwację</Button>
@@ -70,6 +79,7 @@ async function ReservationContent({ params, searchParams }: PageProps<"/r/[token
           </form>)}
           <form action={manage}><input type="hidden" name="occurrenceId" value={o.id} /><Button name="operation" value="refund" variant="outline" className="min-h-12 w-full">Zwrot pieniędzy · {formatAmount(o.amount)}</Button></form>
         </> : <p className="text-sm text-muted-foreground">{{ active: "Zarezerwowany", completed: "Zakończony", cancelled: "Anulowany", refunded: "Zwrócony", rebooked: "Przeniesiony", conflicted: "Konflikt" }[o.status]} · {formatAmount(o.amount)}</p>}
+        {r.type === "recurring" && movable.some(m => m.id === o.id) && reschedule(o)}
       </article>)}
     </section>}
     {["confirmed", "completed"].includes(r.status) && <ConditionCheckIn token={token} />}
