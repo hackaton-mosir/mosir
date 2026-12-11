@@ -63,8 +63,9 @@ async function request<T>(path: string, schema: z.ZodType<T> | null, init: Reque
   if (!response.ok) {
     const parsed = ErrorSchema.safeParse(await response.json().catch(() => null));
     const code = parsed.success ? parsed.data.error : undefined;
+    // The server message carries parameters such as the error id of internal_error.
     const message = code && ERROR_CODES.includes(code as ErrorCode)
-      ? formatErrorMessage(code as ErrorCode)
+      ? parsed.data?.message ?? formatErrorMessage(code as ErrorCode)
       : `API jest niedostępne (HTTP ${response.status}). Sprawdź, czy moduły demo są włączone.`;
     throw new DevApiError(message, response.status, code);
   }
