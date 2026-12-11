@@ -62,6 +62,7 @@ setReservationContactProvider(async (db, reservationId) => {
     occurrences: contact.occurrences
       .filter((o) => o.status === "active")
       .map((o) => ({ start: o.startsAt.toISOString(), end: o.endsAt.toISOString() })),
+    allOccurrences: contact.occurrences.map((o) => ({ id: o.id, start: o.startsAt.toISOString(), end: o.endsAt.toISOString() })),
   };
 });
 

@@ -113,7 +113,8 @@ async function embed(name: string, args: ExprArg[], scope: Scope, extras: Messag
   }
 }
 
-const tidy = (text: string) => text.replace(/[ \t]+\n/g, "\n").replace(/\n{3,}/g, "\n\n").trim();
+/** A blank value leaves its spacing behind: `Cześć {{ customer.name }}!` must read „Cześć!”, not „Cześć !”. */
+const tidy = (text: string) => text.replace(/[ \t]+([!?.,;:])(?=\s|$)/g, "$1").replace(/[ \t]+\n/g, "\n").replace(/\n{3,}/g, "\n\n").trim();
 
 /**
  * Renders a plan message (`{{ }}`, `{% if %}`, `@wstawki`) once, then emits plain text and HTML.
@@ -126,8 +127,8 @@ export async function renderDslMessage(spec: MessageSpec, scope: Scope, extras: 
   const raw = tidy(await renderTemplate(parseTemplate(spec.body), scope, hooks));
   const subjectRaw = spec.subject ? await renderTemplate(parseTemplate(spec.subject), scope, hooks) : fallbackSubject;
   const asText = (s: string) => s.replace(MARK, (_, i) => blocks[Number(i)].text);
-  const subject = asText(subjectRaw).replace(/\s+/g, " ").trim() || fallbackSubject;
-  return { subject, body: asText(raw), html: mailLayout(inlineHtml(raw).replace(MARK, (_, i) => blocks[Number(i)].html), subject) };
+  const subject = tidy(asText(subjectRaw).replace(/\s+/g, " ")).replace(/[\s,;:–-]+$/, "") || fallbackSubject;
+  return { subject, body: asText(raw).replace(/[ \t]+\n/g, "\n"), html: mailLayout(inlineHtml(raw).replace(MARK, (_, i) => blocks[Number(i)].html), subject) };
 }
 
 /** Footer every customer mail carries: the manage link (also the erasure anchor) and the sender line. */

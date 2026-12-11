@@ -41,8 +41,11 @@ export async function sendNotification(ctx: Ctx, payload: Record<string, unknown
   const token = await getManageToken(ctx, data.reservationId);
   if (!token) throw new Error("Brak linku zarządzania dla rezerwacji; mail czeka na ponowienie");
   const url = `${getEnv().APP_URL.replace(/\/$/, "")}/r/${encodeURIComponent(token)}`;
+  // Cancelled/conflicted occurrences are no longer active: take them by id so the mail says which dates.
+  const affected = data.occurrenceIds?.length ? (contact.allOccurrences ?? []).filter((o) => data.occurrenceIds!.includes(o.id))
+    .map(({ start, end }) => ({ start, end })) : [];
   const selected = data.occurrenceStart ? { ...contact, occurrences: contact.occurrences.filter((item) =>
-    new Date(item.start).getTime() === new Date(data.occurrenceStart!).getTime()) } : contact;
+    new Date(item.start).getTime() === new Date(data.occurrenceStart!).getTime()) } : affected.length ? { ...contact, occurrences: affected } : contact;
   if (!selected.occurrences.length && data.kind === "reminder") return;
   const standard = renderMail(data.kind, selected, url, ticket ?? undefined);
   // The facility plan (DSL `messages:`) may override ticket, reminder and cancelled.

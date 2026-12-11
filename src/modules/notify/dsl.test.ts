@@ -50,10 +50,17 @@ describe("renderDslMessage", () => {
     expect(out.html).not.toContain("<script>");
   });
 
+  it("leaves no stray spacing where a value is blank", async () => {
+    const out = await renderDslMessage({ subject: "Odwołane: {{ facility.name }}, {{ booking.start | date }}", body: "Cześć {{ customer.name }}!\nTerminy: {{ @dates }}\nKoniec." },
+      reservationScope({ ...contact, occurrences: [] }, null, now), { dates: contact.occurrences });
+    expect(out.subject).toBe("Odwołane: Orlik Kraśnicka");
+    expect(out.body).toBe("Cześć!\nTerminy:\nwt 15 gru, 19:00–20:00\nKoniec.");
+  });
+
   it("lists series dates and drops embeds with no data", async () => {
     const dates = [...contact.occurrences, { start: "2026-12-22T18:00:00.000Z", end: "2026-12-22T19:00:00.000Z" }];
     const out = await renderDslMessage({ body: "Terminy: {{ @dates }}\n\n\n\n{{ @map }}{{ @button(\"X\", brama.open) }}" }, scope, { dates });
-    expect(out.body).toBe("Terminy: \nwt 15 gru, 19:00–20:00\nwt 22 gru, 19:00–20:00\n\nX");
+    expect(out.body).toBe("Terminy:\nwt 15 gru, 19:00–20:00\nwt 22 gru, 19:00–20:00\n\nX");
   });
 });
 

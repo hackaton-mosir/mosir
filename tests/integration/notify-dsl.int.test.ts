@@ -34,6 +34,11 @@ messages:
       {{ booking.start | date }}, {{ booking.start | time }}
       {{ @button("Otwórz bramę", brama.open) }}
       Kod: {{ @code(ticket.code) }}
+  cancelled:
+    subject: "Odwołane: {{ facility.name }}, {{ booking.start | date }}"
+    body: |
+      Cześć {{ customer.name }}!
+      Odwołany termin: {{ @dates }}
   po_meczu:
     subject: "Dzięki za grę, {{ booking.start | date }}"
     body: "Brama: {{ @code(ticket.code) }}"
@@ -146,4 +151,13 @@ it("I-ND5: non-mail steps are left to the interpreter; anonymised customers get 
     await expect(runDslMailStep(ctx, step("customer", "notify", { text: "x" }), env("k", false))).rejects.toThrow("brak rezerwacji");
   });
   expect(await db.select().from(devMailbox)).toHaveLength(0);
+});
+
+it("I-ND6: a plan's cancelled message names the cancelled dates, although no occurrence is active any more", async () => {
+  contact = { ...contact, occurrences: [], allOccurrences: [occurrence] };
+  await withCtx({ db, now: base }, (ctx) => ctx.emit("reservation.cancelled", { reservationId, occurrenceIds: [occurrence.id], by: "customer", reason: "cancelled" }));
+  await runDueJobs(base, { db });
+  const [mail] = await db.select().from(devMailbox);
+  expect(mail.subject).toBe("Odwołane: Orlik Kraśnicka, wt 15 gru");
+  expect(mail.body).toContain("Cześć!\nOdwołany termin:\nwt 15 gru, 20:00–21:00");
 });

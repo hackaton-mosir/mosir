@@ -6,6 +6,8 @@ export type ReservationContact = {
   occurrences: { start: string; end: string }[]; amount: number;
   /** Lets mail pick up `messages:` overrides from the facility plan (DSL). */
   facilityId?: string; recurring?: boolean; cancelReason?: string | null;
+  /** Every occurrence, whatever its status: cancelled/conflicted mails name the dates they are about. */
+  allOccurrences?: { id: string; start: string; end: string }[];
 };
 export type Ticket = { pin: string; windows: { from: string; to: string }[]; entryPath: string[] };
 export type ReservationContactProvider = (db: DbExecutor, reservationId: string) => Promise<ReservationContact | null>;
