@@ -35,7 +35,7 @@ test("reset refuses to run outside demo mode and leaves the data alone", async (
   // Outside demo mode the env has no fallback secrets, so give it a complete production-like one.
   vi.stubEnv("DEV_MODULES", "0");
   vi.stubEnv("APP_URL", "https://example.test");
-  for (const key of ["SESSION_SECRET", "PIN_SECRET_V1", "PIN_LOOKUP_SECRET", "TOKEN_PEPPER", "MOCK_GATEWAY_SECRET"]) vi.stubEnv(key, SECRET);
+  for (const key of ["SESSION_SECRET", "PIN_SECRET_V1", "LOCK_CHANNEL_SECRET", "PIN_LOOKUP_SECRET", "TOKEN_PEPPER", "MOCK_GATEWAY_SECRET"]) vi.stubEnv(key, SECRET);
 
   await expect(resetDb()).rejects.toMatchObject({ name: "DomainError", code: "not_found" });
 
