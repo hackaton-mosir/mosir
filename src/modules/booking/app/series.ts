@@ -50,7 +50,7 @@ export async function seriesPreview(ctx: Ctx, slug: string, request: SeriesPrevi
   const parsed = SeriesPreviewRequestSchema.safeParse(request);
   if (!parsed.success) throw new DomainError("validation_failed", parsed.error.issues);
   const record = await getFacilityBySlug(ctx.tx, slug);
-  if (!record) throw new DomainError("not_found");
+  if (!record || record.disabledAt) throw new DomainError("not_found");
   if (!record.model.booking.types.includes("recurring")) throw new DomainError("type_not_allowed");
   const resource = await firstResource(ctx.tx, record.id, record.model.resources[0]?.name);
   return previewFor(ctx, record.model, resource.id, await getSettingValues(ctx.tx, record.id), request);

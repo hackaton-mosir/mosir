@@ -17,6 +17,7 @@ for (const file of readdirSync(root, { recursive: true }).map(String).filter((fi
 }
 const fixture = httpSetup();
 const mutationBodies: Record<string, unknown> = {
+  "PATCH panel/onboarding/facilities/[id]": { disabled: true },
   "PUT panel/facilities/[id]/settings/[key]": { value: [], expectedVersion: 0 },
   "POST panel/facilities/[id]/plan/validate": { yaml: "" },
   "POST panel/facilities/[id]/plan/publish": { yaml: "", expectedVersion: 1 },

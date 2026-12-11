@@ -1,5 +1,5 @@
 import { createHmac } from "node:crypto";
-import { eq, lte } from "drizzle-orm";
+import { and, eq, like, lte, or } from "drizzle-orm";
 import type { Ctx } from "@/src/core/ctx";
 import { wallNow } from "@/src/core/clock";
 import { getEnv } from "@/src/core/env";
@@ -15,7 +15,8 @@ export async function requestReservationLinks(ctx: Ctx, email: string, ip: strin
   const buckets = [{ key: `email:${emailHash}`, max: 5 }, { key: `ip:${ipHash}`, max: 20 }];
   await lockKeys(ctx, buckets.map((b) => `recovery-limit:${b.key}`));
   const now = wallNow();
-  await ctx.tx.delete(recoveryLimit).where(lte(recoveryLimit.expiresAt, now));
+  await ctx.tx.delete(recoveryLimit).where(and(lte(recoveryLimit.expiresAt, now),
+    or(like(recoveryLimit.key, "email:%"), like(recoveryLimit.key, "ip:%"))));
   let allowed = true;
   for (const bucket of buckets) {
     const [existing] = await ctx.tx.select().from(recoveryLimit).where(eq(recoveryLimit.key, bucket.key));

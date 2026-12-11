@@ -14,7 +14,8 @@ export async function proxy(request: NextRequest) {
   }
 
   const isLogin = pathname === "/panel/logowanie" || pathname === "/panel/logowanie/";
-  const needsSession = (pathname === "/panel" || pathname.startsWith("/panel/")) && !isLogin
+  const isPasswordPage = pathname.startsWith("/panel/haslo/") || pathname === "/panel/logowanie/reset" || pathname === "/panel/logowanie/reset/";
+  const needsSession = (pathname === "/panel" || pathname.startsWith("/panel/")) && !isLogin && !isPasswordPage
     || pathname === "/dyspozytor" || pathname.startsWith("/dyspozytor/");
 
   if (isLogin && request.cookies.get("session")?.value) {

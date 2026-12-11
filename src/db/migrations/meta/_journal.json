@@ -78,6 +78,13 @@
       "when": 1796945797228,
       "tag": "0010_resident_recovery",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1796946662779,
+      "tag": "0011_happy_reaper",
+      "breakpoints": true
     }
   ]
 }

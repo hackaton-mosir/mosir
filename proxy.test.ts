@@ -38,3 +38,13 @@ it("propagates database failures and hides demo tools when disabled", async () =
   expect((await proxy(request("/api/v1/dev/mailbox"))).status).toBe(404);
   expect((await proxy(request("/panel/logowanie"))).headers.get("location")).toBeNull();
 });
+
+it("allows password setup and reset pages without a session, including with a revoked cookie", async () => {
+  for (const path of ["/panel/haslo/private-link", "/panel/logowanie/reset", "/panel/logowanie/reset/"]) {
+    for (const cookie of [undefined, "session=revoked"]) {
+      const response = await proxy(request(path, cookie));
+      expect(response.headers.get("location")).toBeNull();
+    }
+  }
+  expect(requireStaff).not.toHaveBeenCalled();
+});

@@ -1,6 +1,6 @@
 # Login system plan
 
-Status: proposal, 2026-12-11. Covers every actor that touches the system: MOSiR staff, school administrators, residents and clubs.
+Status: phases 1, 2, 2b and 3 implemented, 2026-12-11; phase 4 remains planned. Covers every actor that touches the system: MOSiR staff, school administrators, residents and clubs.
 
 ## 1. Where we are today
 
@@ -209,7 +209,7 @@ E2E (Playwright, `tests/e2e`):
 | **3. Account lifecycle** | Tokens, invite, set/reset password, `/panel/konta`, disable, `staff:create` script, operator onboarding of schools and facilities | 4–5 h | Matches decision 8: MOSiR admits facilities and creates school admin accounts |
 | **4. Hardening and later** | `authz.ts` migration of every route to permissions, `__Host-` cookie, secret rotation, TOTP 2FA for operators (`input-otp` is already installed), `service` role, shared rate limiter | open | Nice to have |
 
-Decision of 2026-12-11: no code before the submission. This plan goes into the repo as is, and the README "Co dalej" section lists phases 1 to 3.
+The original proposal deferred implementation until after submission. Phases 1–3 are now implemented; README "Co dalej" retains phase 4. Phase 3 includes creating disabled facilities from published plan templates, followed by school review and operator activation.
 
 ## 10. Resolved questions (2026-12-11)
 

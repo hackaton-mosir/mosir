@@ -15,3 +15,4 @@ export const DELETE = route({ auth: "public", transaction: false, handler: async
   response.headers.set("set-cookie", sessionCookie(ctx.request, "", 0));
   return response;
 } });
+export const GET = route({ auth: "staff", handler: (_input, ctx) => ({ user: { userId: ctx.session!.userId, role: ctx.session!.role } }) });
