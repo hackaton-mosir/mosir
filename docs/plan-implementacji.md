@@ -726,15 +726,15 @@ yaml → parseDocument(src, { lineCounter }) → błędy składni z linią
 
 | Typ | Wartość | Właściciel w planie Orlika i sali |
 | --- | --- | --- |
-| `weekly_schedule` | `[{ days: [1..7], from, to }]` | `godziny_operatora`: operator |
-| `date_blocks` | `[{ id, from, to, note_internal, note_public }]` | `blokady_szkoly`: szkoła; `przerwy_serwisowe`: operator |
+| `weekly_schedule` | `[{ days: [1..7], from, to }]` | `godziny_dostepnosci`: szkoła |
+| `date_blocks` | `[{ id, from, to, note_internal, note_public }]` | `blokady_szkoly`: szkoła; `przerwy_serwisowe`: szkoła |
 | `date_list` | `[LocalDate]` | `dni_wolne_od_szkoly`: szkoła (ferie, przerwa świąteczna; wtedy stały grafik szkoły nie obowiązuje) |
-| `price_table` | `[{ days, from, to, price_per_hour }]` | `cennik`: operator |
-| `duration` | minuty | `czas_na_platnosc`: operator |
-| `number` | liczba z limitami | `dlugosc_pinu` (4–8): operator |
+| `price_table` | `[{ days, from, to, price_per_hour }]` | `cennik`: szkoła |
+| `duration` | minuty | `czas_na_platnosc`: szkoła |
+| `number` | liczba z limitami | `dlugosc_pinu` (4–8): szkoła |
 
 - Każdy typ to `{ schema: zod, component: 'WeeklySchedule' | …, validate(value, limits) }`. Panel renderuje formularz po nazwie komponentu.
-- Zapis (`PUT …/settings/[key]`): sprawdzenie roli i właściciela, walidacja, nowa wersja w `setting_value`, `emit('settings.changed', { key })`. Handler kalendarza przelicza blokady, jeśli klucz jest użyty w `calendar`. Wszystko w jednej transakcji: dyrektor zapisuje dzień otwarty, a konflikty, maile i zdjęcie okien z kodów dzieją się atomowo.
+- Zapis (`PUT …/settings/[key]`): sprawdzenie roli `school_admin` i własnej szkoły, walidacja, nowa wersja w `setting_value`, `emit('settings.changed', { key })`. Handler kalendarza przelicza blokady, jeśli klucz jest użyty w `calendar`. Wszystko w jednej transakcji: dyrektor zapisuje dzień otwarty, a konflikty, maile i zdjęcie okien z kodów dzieją się atomowo.
 - `id` każdej blokady nadaje serwer przy pierwszym zapisie. Dzięki temu `source_key` w kalendarzu jest stabilny.
 
 ### Gotowość obiektu

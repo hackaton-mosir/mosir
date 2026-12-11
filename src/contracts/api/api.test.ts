@@ -70,7 +70,7 @@ describe("frozen API response contracts", () => {
       editable: true, value: 15, version: 1, limits: { min: 5, max: 30 },
     }], calendar: {
       timezone: "Europe/Warsaw", schoolWeekly: [{ days: [1, 2, 3, 4, 5], from: "08:00", to: "15:00" }],
-      keys: { schoolBlocks: ["blokady_szkoly"], maintenance: "przerwy_serwisowe", schoolDaysOff: null, operatorHours: "godziny_operatora" },
+      keys: { schoolBlocks: ["blokady_szkoly"], maintenance: "przerwy_serwisowe", schoolDaysOff: null, operatorHours: "godziny_dostepnosci" },
     } }).items[0].value).toBe(15);
     expect(() => api.SettingsResponseSchema.parse({ serverNow, items: [] })).toThrow();
     expect(api.UpdateSettingResponseSchema.parse({ serverNow, version: 2, conflicts: 1 }).conflicts).toBe(1);

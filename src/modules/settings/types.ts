@@ -1,3 +1,4 @@
+/** DSL metadata retained for legacy extra fields; editing is scoped to the school admin. */
 export type SettingOwner = "school" | "operator";
 export type SettingType = "weekly_schedule" | "date_blocks" | "date_list" | "price_table" | "duration" | "number";
 /** Date limits use the caller's business clock; validation never reads the wall clock. */

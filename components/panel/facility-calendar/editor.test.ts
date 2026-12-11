@@ -124,14 +124,15 @@ describe("editing", () => {
       school: [{ id: "s", from: "2027-01-14T16:00", to: "2027-01-14T20:00" }],
       maintenance: [{ id: "m", from: "2027-01-14T06:00", to: "2027-01-14T10:00" }],
     };
-    expect(applyToDates(layers, ["2027-01-14"], { type: "reset" }, "school")).toEqual({ ...layers, daysOff: [], school: [] });
-    expect(applyToDates(layers, ["2027-01-14"], { type: "reset" }, "operator")).toEqual({ ...layers, maintenance: [] });
+    expect(applyToDates(layers, ["2027-01-14"], { type: "reset" }, "school")).toEqual({ daysOff: [], school: [], maintenance: [] });
+    expect(() => applyToDates(layers, ["2027-01-14"], { type: "reset" }, "operator")).toThrow();
   });
 
-  test("roles cannot write each other's layers", () => {
+  test("school edits maintenance too, operators cannot write any layer", () => {
     expect(() => applyToDates(empty, ["2027-01-14"], { type: "free" }, "operator")).toThrow();
     expect(() => applyToDates(empty, ["2027-01-14"], { type: "busy", kind: "school" }, "operator")).toThrow();
-    expect(() => applyToDates(empty, ["2027-01-14"], { type: "busy", kind: "maintenance" }, "school")).toThrow();
+    expect(applyToDates(empty, ["2027-01-14"], { type: "busy", kind: "maintenance" }, "school").maintenance).toHaveLength(1);
+    expect(() => applyToDates(empty, ["2027-01-14"], { type: "busy", kind: "maintenance" }, "operator")).toThrow();
   });
 
   test("cut leaves untouched blocks as they are", () => {

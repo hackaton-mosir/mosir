@@ -42,23 +42,23 @@ test("settings enforce owner, expectedVersion, current price and editable flags"
   expect(result.calendar).toEqual({
     timezone: "Europe/Warsaw",
     schoolWeekly: [{ days: [1, 2, 3, 4, 5], from: "08:00", to: "15:00" }],
-    keys: { schoolBlocks: ["blokady_szkoly"], maintenance: "przerwy_serwisowe", schoolDaysOff: "dni_wolne_od_szkoly", operatorHours: "godziny_operatora" },
+    keys: { schoolBlocks: ["blokady_szkoly"], maintenance: "przerwy_serwisowe", schoolDaysOff: "dni_wolne_od_szkoly", operatorHours: "godziny_dostepnosci" },
   });
   const price = result.items.find((item) => item.key === "cennik")!;
   const input = { value: [{ days: [1, 2, 3, 4, 5, 6, 7], from: "08:30", to: "22:30", price_per_hour: 12300 }], expectedVersion: price.version };
   const path = `panel/facilities/${id}/settings/cennik`;
   vi.mocked(revalidateTag).mockClear();
-  expect(await responseBody(await update(request(path, "PUT", input, { cookie: director }), params({ id, key: "cennik" })), 403)).toMatchObject({ error: "setting_forbidden" });
+  expect(await responseBody(await update(request(path, "PUT", input, { cookie: operator }), params({ id, key: "cennik" })), 403)).toMatchObject({ error: "forbidden" });
   expect(revalidateTag).not.toHaveBeenCalled();
-  expect(await responseBody(await update(request(path, "PUT", input, { cookie: operator }), params({ id, key: "cennik" })))).toMatchObject({ version: price.version + 1, conflicts: 0 });
+  expect(await responseBody(await update(request(path, "PUT", input, { cookie: director }), params({ id, key: "cennik" })))).toMatchObject({ version: price.version + 1, conflicts: 0 });
   expect(revalidateTag).toHaveBeenCalledExactlyOnceWith("facility-catalog", { expire: 0 });
   const publicView = FacilityDetailResponseSchema.parse(await responseBody(await detail(request("facilities/sala-husarska"), params({ slug: "sala-husarska" }))));
   expect(publicView.priceFromPerHour).toBe(12300);
-  expect(await responseBody(await update(request(path, "PUT", input, { cookie: operator }), params({ id, key: "cennik" })), 409)).toMatchObject({ error: "setting_version_conflict" });
-  expect(await responseBody(await update(request(path, "PUT", { expectedVersion: 0 }, { cookie: operator }), params({ id, key: "cennik" })), 400)).toMatchObject({ error: "validation_failed" });
+  expect(await responseBody(await update(request(path, "PUT", input, { cookie: director }), params({ id, key: "cennik" })), 409)).toMatchObject({ error: "setting_version_conflict" });
+  expect(await responseBody(await update(request(path, "PUT", { expectedVersion: 0 }, { cookie: director }), params({ id, key: "cennik" })), 400)).toMatchObject({ error: "validation_failed" });
   const block = result.items.find((item) => item.key === "blokady_szkoly")!;
-  expect(await responseBody(await update(request(path, "PUT", { value: block.value, expectedVersion: block.version }, { cookie: operator }), params({ id, key: "blokady_szkoly" })), 403)).toMatchObject({ error: "setting_forbidden" });
-  expect(await responseBody(await update(request(path, "PUT", input, { cookie: operator, origin: "https://external.example" }), params({ id, key: "cennik" })), 403)).toMatchObject({ error: "forbidden" });
+  expect(await responseBody(await update(request(path, "PUT", { value: block.value, expectedVersion: block.version }, { cookie: operator }), params({ id, key: "blokady_szkoly" })), 403)).toMatchObject({ error: "forbidden" });
+  expect(await responseBody(await update(request(path, "PUT", input, { cookie: director, origin: "https://external.example" }), params({ id, key: "cennik" })), 403)).toMatchObject({ error: "forbidden" });
 });
 
 test("plan extra_fields and extra_schedules become settings the director edits without publishing the plan", async () => {
@@ -72,7 +72,14 @@ test("plan extra_fields and extra_schedules become settings the director edits w
 
   const pool = fixture.seed.facilities["basen-rury"];
   const pools = SettingsResponseSchema.parse(await responseBody(await settings(request(`panel/facilities/${pool}/settings`, "GET", undefined, { cookie: director }), params({ id: pool }))));
-  expect(pools.items.find((item) => item.key === "grafik_ratownicy")).toMatchObject({ type: "date_blocks", label: "Dyżury ratowników", value: [] });
+  const lifeguards = pools.items.find((item) => item.key === "grafik_ratownicy")!;
+  expect(lifeguards).toMatchObject({ type: "date_blocks", label: "Dyżury ratowników", owner: "operator", editable: true, value: [] });
+  // Legacy DSL ownership is metadata: the school manages these extra schedules too.
+  const schedulePath = `panel/facilities/${pool}/settings/grafik_ratownicy`;
+  const scheduleInput = { value: [], expectedVersion: lifeguards.version };
+  const operator = await loginHttp(fixture.seed.users.operator);
+  expect(await responseBody(await update(request(schedulePath, "PUT", scheduleInput, { cookie: operator }), params({ id: pool, key: "grafik_ratownicy" })), 403)).toMatchObject({ error: "forbidden" });
+  expect(await responseBody(await update(request(schedulePath, "PUT", scheduleInput, { cookie: director }), params({ id: pool, key: "grafik_ratownicy" })))).toMatchObject({ version: lifeguards.version + 1 });
 });
 
 test("week view serializes occurrences and contains no customer details", async () => {
@@ -162,4 +169,22 @@ test("staff cancellation requires authentication, reason, valid selection and sa
   expect(await responseBody(await staffCancel(request(path, "POST", { reason: "Awaria" }, { cookie: operator }), params({ id: "invalid" })), 404)).toMatchObject({ error: "not_found" });
   expect(await responseBody(await staffCancel(request(path, "POST", { reason: "Awaria", occurrenceIds: [fixture.seed.facilities["sala-rury"]] }, { cookie: operator }), params({ id })), 404)).toMatchObject({ error: "not_found" });
   expect((await manageHttp(tokenOf(held))).reservation.status).toBe("confirmed");
+});
+
+test("all built-in settings are school-managed; operator and other schools cannot write", async () => {
+  const id = fixture.seed.facilities["orlik-husarska"];
+  const own = await loginHttp(fixture.seed.users.sp31);
+  const operator = await loginHttp(fixture.seed.users.operator);
+  const other = await loginHttp(fixture.seed.users.lo9);
+  const read = async (cookie: string) => SettingsResponseSchema.parse(await responseBody(await settings(request(`panel/facilities/${id}/settings`, "GET", undefined, { cookie }), params({ id }))));
+  expect((await read(operator)).items.every(item => !item.editable)).toBe(true);
+  for (const item of (await read(own)).items) {
+    expect(item).toMatchObject({ owner: "school", editable: true });
+    const path = `panel/facilities/${id}/settings/${item.key}`;
+    const body = { value: item.value, expectedVersion: item.version };
+    for (const cookie of [operator, other]) {
+      expect(await responseBody(await update(request(path, "PUT", body, { cookie }), params({ id, key: item.key })), 403)).toMatchObject({ error: "forbidden" });
+    }
+    expect(await responseBody(await update(request(path, "PUT", body, { cookie: own }), params({ id, key: item.key })))).toMatchObject({ version: item.version + 1 });
+  }
 });

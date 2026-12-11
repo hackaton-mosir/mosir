@@ -17,7 +17,7 @@ function days(list: number[]): string {
 }
 const minutes = (value: number) => value % 1440 === 0 && value ? `${value / 1440} d` : value % 60 === 0 && value ? `${value / 60} h` : `${value} min`;
 const settingRef = (key?: string) => key ? <code className="rounded bg-amber-100 px-1.5 py-0.5 text-xs text-amber-900">settings.{key}</code> : null;
-const OWNER = { school: "Szkoła", operator: "MOSiR" } as const;
+const OWNER = { school: "Szkoła", operator: "Szkoła (dane MOSiR)" } as const;
 const KIND = { lock: "zamek", switch: "przełącznik", intercom: "domofon" } as Record<string, string>;
 
 function Row({ label, children }: { label: string; children: ReactNode }) {

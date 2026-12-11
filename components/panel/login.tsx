@@ -1,5 +1,7 @@
 "use client";
 
+import { StaffLoginForm } from "./staff-login";
+import { sanitizeNext } from "@/lib/auth-next";
 import { useState } from "react";
 import { ArrowRight, School, ShieldCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -26,8 +28,7 @@ export function LoginScreen() {
     try {
       await command("/panel/session", "POST", { userId });
       // Reload also clears the previous user's in-memory client router cache.
-      // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- Session changes must discard the previous user's client state.
-      window.location.assign("/panel");
+      window.location.assign(sanitizeNext(new URLSearchParams(window.location.search).get("next")));
     } catch (error) {
       setError(error);
       setSelected(undefined);
@@ -87,6 +88,7 @@ export function LoginScreen() {
         <p className="text-xs text-muted-foreground">
           Logowanie demonstracyjne jest dostępne w środowisku prezentacyjnym.
         </p>
+        <div className="border-t"><StaffLoginForm /></div>
       </div>
     </PanelFrame>
   );

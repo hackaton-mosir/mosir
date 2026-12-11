@@ -29,7 +29,7 @@ const keypad = (deviceId: string, pin: string, at: string) => withCtx({ db: data
 describe("access assignments and device reconciliation", () => {
   it.each([4, 5, 6, 7, 8])("installs and opens a %i-digit PIN and snapshots settings before confirmation", async (length) => {
     const fixture = await accessFixture(database);
-    const actor = { role: "operator" as const };
+    const actor = { role: "school_admin" as const, schoolId: fixture.schoolId };
     await withCtx({ db: database, now: TEST_NOW }, ctx => putSetting(ctx, { facilityId: fixture.facilityId,
       key: "dlugosc_pinu", value: length, expectedVersion: 0, actor }));
     const booking = await fixtureReservation(database, fixture); await booking.emitHeld();

@@ -31,7 +31,7 @@ it("lists demo accounts without emails and creates a signed session based on the
   const response = await login(director);
   const cookie = response.headers.get("set-cookie")!;
   expect(cookie).toContain("HttpOnly; SameSite=Lax; Max-Age=43200");
-  expect(readSession(new Request("http://localhost/api", { headers: { cookie } }))).toMatchObject({ userId: director, role: "school_admin", schoolId });
+  expect(readSession(new Request("http://localhost/api", { headers: { cookie } }))).toMatchObject({ userId: director, sv: 1 });
   const secure = await login(operator, "https://sport.example/api/v1/panel/session");
   expect(secure.headers.get("set-cookie")).toContain("Secure");
 });

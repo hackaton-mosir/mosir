@@ -20,3 +20,29 @@ export function renderMail(kind: MailKind, contact: ReservationContact, manageUr
   lines.push("", "Sport po dzwonku · MOSiR Lublin");
   return { subject: `${subject} · ${contact.shortCode}`, body: lines.join("\n") };
 }
+
+export type ReservationLink = {
+  facilityName: string; url: string; occurrences: { start: string; end: string }[];
+};
+
+/** One message, one capability per reservation (including the entire club series). */
+export function renderReservationLinks(links: ReservationLink[]): { subject: string; body: string } {
+  return { subject: "Twoje rezerwacje · Sport po dzwonku", body: [
+    "Oto linki do zarządzania Twoimi rezerwacjami:", "",
+    ...links.flatMap((link) => [link.facilityName,
+      ...link.occurrences.map((item) => formatDateRange(item.start, item.end)),
+      `Zarządzaj rezerwacją: ${link.url}`, ""]),
+    "Poprzednie linki do tych rezerwacji straciły ważność.",
+    "Zachowaj te linki dla siebie — dają dostęp do Twoich rezerwacji.", "",
+    "Sport po dzwonku · MOSiR Lublin",
+  ].join("\n") };
+}
+
+export function renderStaffMail(kind: "staff_invite" | "staff_password_reset", url: string): { subject: string; body: string } {
+  const invite = kind === "staff_invite";
+  return { subject: invite ? "Ustaw hasło do panelu Sport po dzwonku" : "Zresetuj hasło do panelu Sport po dzwonku",
+    body: [invite ? "Zapraszamy do panelu Sport po dzwonku." : "Otrzymaliśmy prośbę o zmianę hasła do panelu Sport po dzwonku.", "",
+      `Ustaw hasło: ${url}`, "", `Link jest jednorazowy i ważny przez ${invite ? "72 godziny" : "1 godzinę"}.`,
+      "Hasło musi mieć co najmniej 12 znaków. Nie udostępniaj tego linku innym.",
+      ...(!invite ? ["Jeśli nie prosisz o zmianę hasła, pomiń tę wiadomość."] : []), "", "Sport po dzwonku · MOSiR Lublin"].join("\n") };
+}
