@@ -31,6 +31,11 @@ test("S9 November history has stable totals across four sellable facilities and 
   ]);
   expect(report.totals).toMatchObject({ bookedHours: 552, sellableHours: 1062, revenueGrosze: 5648750,
     incidents: { BRUTE_FORCE: 7, LOW_BATTERY: 8, OFFLINE: 7 }, incidentCount: 22 });
+  expect(report.totals.operatingCostGrosze).toBe(1354732);
+  expect(report.totals.resultGrosze).toBe(4294018);
+  expect(report.totals.costPerSellableHourGrosze).toBeCloseTo(1354732 / 1062);
+  expect(report.totals.costPerBookedHourGrosze).toBeCloseTo(1354732 / 552);
+  expect(report.totals.operatingCostGrosze).toBe(report.facilities.reduce((sum, row) => sum + row.operatingCostGrosze, 0));
   expect(report.totals.utilisationPct).toBeCloseTo(51.97740113);
   expect(report.baseline).toMatchObject({ bookedHours: 247, revenueGrosze: 2493000, incidentCount: 25 });
   expect(report.utilisationChangePp).toBeCloseTo(28.71939736);

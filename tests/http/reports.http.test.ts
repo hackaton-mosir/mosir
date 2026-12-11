@@ -26,12 +26,15 @@ test("operator JSON and CSV agree; directors see only their own facilities and s
   expect(report.month).toBe("2026-11");
   expect(report.facilities).toHaveLength(4);
   expect(report.totals.revenueGrosze).toBe(5648750);
+  expect(report.totals.operatingCostGrosze).toBe(1354732);
+  expect(report.totals.resultGrosze).toBe(4294018);
   const csvResponse = await reports(request("panel/reports?month=2026-11&format=csv", "GET", undefined, { cookie: operator }));
   expect(csvResponse.status).toBe(200);
   expect(csvResponse.headers.get("content-type")).toBe("text/csv; charset=utf-8");
   expect(csvResponse.headers.get("content-disposition")).toContain("raport-pilotazu-2026-11.csv");
   const csv = await csvResponse.text();
   expect(csv).toContain('"552,00";"1062,00";"51,98";"56487,50"');
+  expect(csv).toContain('"13547,32";"12,76";"24,54";"42940,18"');
   expect(csv).not.toMatch(/@|email|pin|token/i);
   const director = await loginHttp(fixture.seed.users.sp31);
   const own = MonthlyReportResponseSchema.parse(await responseBody(await reports(request("panel/reports?month=2026-11", "GET", undefined, { cookie: director }))));

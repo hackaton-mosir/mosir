@@ -37,7 +37,7 @@ export async function monthlyReport(db: DbExecutor, month: string, scope: { scho
       sql`${eventLog.payload}->>'alertId' = ${alert.id}::text`))
     .where(and(inArray(alert.facilityId, ids), gte(eventLog.occurredAt, range.start), lt(eventLog.occurredAt, range.end)));
   return aggregateReport({ month, terms, incidents, baselines: beforePilot, facilities: records.map(record => ({
-    id: record.id, slug: record.slug, name: record.model.name, calendar: reportCalendar(record.model, values.get(record.id)),
+    id: record.id, slug: record.slug, name: record.model.name, type: record.model.type, calendar: reportCalendar(record.model, values.get(record.id)),
     resourceCount: resources.filter(item => item.facilityId === record.id).length,
   })) });
 }

@@ -8,6 +8,8 @@ const envSchema = z.object({
   INTERNAL_APP_URL: z.url().optional(),
   /** Per-process pool size; keep small behind the Supabase pooler on serverless. */
   DATABASE_POOL_MAX: z.string().regex(/^\d+$/).refine((value) => Number(value) >= 1 && Number(value) <= 50, "Expected 1-50").default("10"),
+  /** Audit event retention in elapsed days; default preserves a full pilot year. */
+  EVENT_LOG_RETENTION_DAYS: z.string().regex(/^[1-9]\d*$/).refine(value => Number.isSafeInteger(Number(value)) && Number(value) <= 36500, "Expected 1-36500 days").default("400"),
   DEV_MODULES: z.enum(["0", "1"]).default("0"),
   SESSION_SECRET: secret,
   SESSION_SECRET_PREVIOUS: secret.optional(),

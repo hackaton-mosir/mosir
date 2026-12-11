@@ -1,3 +1,4 @@
+import { costMetrics, monthlyOperatingCost, type demoMonthlyCosts } from "./costs";
 import { addLocalDays, localToInstant, weekdayOf } from "@/src/core/time";
 
 export type Period = { start: Date; end: Date };
@@ -14,7 +15,7 @@ export type Metrics = {
   incidents: Incidents; incidentCount: number;
 };
 export type Baseline = Omit<Metrics, "utilisationPct" | "incidentCount">;
-export type ReportFacility = { id: string; slug: string; name: string; calendar: CapacityCalendar; resourceCount: number };
+export type ReportFacility = { id: string; slug: string; name: string; type: keyof typeof demoMonthlyCosts; calendar: CapacityCalendar; resourceCount: number };
 export type CompletedTerm = Period & { id: string; facilityId: string; revenueGrosze: number };
 export type Incident = { id: string; facilityId: string; type: string; at: Date };
 
@@ -108,9 +109,12 @@ export function aggregateReport(input: {
         incidentTypes.includes(incident.type as IncidentType)) value.incidents[incident.type as IncidentType]++;
     }
     const baseline = input.baselines[facility.slug];
-    return { id: facility.id, slug: facility.slug, name: facility.name, ...metrics(value), baseline: baseline ? metrics(baseline) : null };
+    return { id: facility.id, slug: facility.slug, name: facility.name, ...metrics(value),
+      ...costMetrics(monthlyOperatingCost(facility.type, value.revenueGrosze), value.revenueGrosze, value.sellableHours, value.bookedHours), baseline: baseline ? metrics(baseline) : null };
   });
-  const totals = totalMetrics(facilities);
+  const total = totalMetrics(facilities);
+  const totals = { ...total, ...costMetrics(facilities.reduce((sum, row) => sum + row.operatingCostGrosze, 0),
+    total.revenueGrosze, total.sellableHours, total.bookedHours) };
   const knownBaselines = facilities.flatMap(f => f.baseline ? [f.baseline] : []);
   const baseline = facilities.length && knownBaselines.length === facilities.length ? totalMetrics(knownBaselines) : null;
   return { month: input.month, timezone: "Europe/Warsaw" as const, facilities, totals, baseline,

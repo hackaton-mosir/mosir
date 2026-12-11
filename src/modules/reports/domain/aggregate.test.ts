@@ -45,7 +45,7 @@ test("half-open intervals exclude touching endpoints and clip terms and revenue 
   const range = monthPeriod("2026-11");
   expect(intersect(range, period("2026-10-31T22:00Z", "2026-10-31T23:00Z"))).toBeNull();
   const term = { ...period("2026-10-31T22:00Z", "2026-11-01T00:00Z"), id: "a", facilityId: "f", revenueGrosze: 10000 };
-  const report = aggregateReport({ month: "2026-11", facilities: [{ id: "f", slug: "f", name: "Orlik", resourceCount: 1, calendar }],
+  const report = aggregateReport({ month: "2026-11", facilities: [{ id: "f", slug: "f", name: "Orlik", type: "orlik", resourceCount: 1, calendar }],
     terms: [term, term, { ...term, id: "b", ...period("2026-11-30T23:00Z", "2026-12-01T00:00Z") }],
     incidents: [
       { id: "1", facilityId: "f", type: "OFFLINE", at: range.start },
